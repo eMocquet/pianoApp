@@ -10,8 +10,9 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Élément #app introuvable');
 
 app.innerHTML = `
+  <div class="topbar">
   <header class="toolbar">
-    <h1>pianoApp</h1>
+    <img class="app-icon" src="${import.meta.env.BASE_URL}icon.svg" alt="pianoApp" title="pianoApp" />
     <label class="button" title="Ouvrir une partition (.musicxml, .xml, .mxl)">
       Ouvrir…
       <input id="file" type="file" accept=".musicxml,.xml,.mxl" hidden />
@@ -27,6 +28,7 @@ app.innerHTML = `
     <button id="zoom-in" type="button" title="Zoom avant (+)">+</button>
     <button id="names" type="button" title="Noms des notes sous les têtes (N)"></button>
     <button id="hands" type="button" title="Couleur par main : droite en bleu, gauche en violet (M)">Mains</button>
+    <button id="loop-toggle" type="button" title="Boucle sur un passage (B)" aria-expanded="false">Boucle</button>
     <span class="separator"></span>
     <button id="connect" type="button" title="Connecter le piano (MIDI)">Piano</button>
     <button id="practice" type="button" disabled>Mode attente</button>
@@ -34,8 +36,19 @@ app.innerHTML = `
     <a class="button" href="${import.meta.env.BASE_URL}entrainement.html" title="Entraînement aux accords">Accords</a>
     <a class="button" href="${import.meta.env.BASE_URL}midi-test.html" title="Test de la liaison MIDI">MIDI</a>
   </header>
-  <p id="status" class="status" role="status"></p>
+  <div id="loop-panel" class="subbar" hidden>
+    <span>Boucle : mesures</span>
+    <input id="loop-from" type="number" inputmode="numeric" min="1" value="1" aria-label="Première mesure" />
+    <button id="loop-from-cursor" type="button" title="Première mesure = mesure du curseur">A = curseur</button>
+    <span>à</span>
+    <input id="loop-to" type="number" inputmode="numeric" min="1" value="1" aria-label="Dernière mesure" />
+    <button id="loop-to-cursor" type="button" title="Dernière mesure = mesure du curseur">B = curseur</button>
+    <span id="loop-count" class="muted"></span>
+    <button id="loop-apply" type="button">Activer</button>
+  </div>
   <p id="practice-status" class="status practice-status" role="status" hidden></p>
+  </div>
+  <p id="status" class="status" role="status"></p>
   <main id="score" class="score"></main>
   <footer id="keyboard" class="keyboard-dock"></footer>
 `;
@@ -78,6 +91,67 @@ function applyHandColors(on: boolean): void {
   refreshKeyboard();
 }
 const toggleHandColors = () => applyHandColors(!view.handColorsOn);
+
+// Boucle sur un passage : panneau sous la barre d'outils.
+const loopToggle = $<HTMLButtonElement>('loop-toggle');
+const loopPanel = $<HTMLDivElement>('loop-panel');
+const loopFrom = $<HTMLInputElement>('loop-from');
+const loopTo = $<HTMLInputElement>('loop-to');
+const loopApply = $<HTMLButtonElement>('loop-apply');
+
+function showLoop(): void {
+  const loop = view.loop;
+  loopToggle.classList.toggle('active', !!loop);
+  loopToggle.textContent = loop ? `Boucle ${loop.from}–${loop.to}` : 'Boucle';
+  loopApply.textContent = loop ? 'Désactiver' : 'Activer';
+  loopApply.classList.toggle('active', !!loop);
+  const count = view.measureCount;
+  loopFrom.max = loopTo.max = String(count);
+  $('loop-count').textContent = `(sur ${count})`;
+  if (loop) {
+    loopFrom.value = String(loop.from);
+    loopTo.value = String(loop.to);
+  }
+}
+
+function toggleLoopPanel(): void {
+  loopPanel.hidden = !loopPanel.hidden;
+  loopToggle.setAttribute('aria-expanded', String(!loopPanel.hidden));
+  if (!loopPanel.hidden && !view.loop) {
+    // Proposition par défaut : 4 mesures à partir de celle du curseur.
+    const from = Math.max(1, view.currentMeasure);
+    loopFrom.value = String(from);
+    loopTo.value = String(Math.min(from + 3, view.measureCount));
+  }
+  showLoop();
+}
+
+function changeLoop(range: { from: number; to: number } | undefined): void {
+  view.setLoop(range);
+  if (practice.state.active) practice.restartLoop();
+  else if (range) view.goToMeasure(view.loop!.from);
+  showLoop();
+  showStatus();
+}
+
+loopToggle.addEventListener('click', toggleLoopPanel);
+$('loop-from-cursor').addEventListener('click', () => {
+  loopFrom.value = String(view.currentMeasure);
+  if (view.loop) changeLoop({ from: view.currentMeasure, to: view.loop.to });
+});
+$('loop-to-cursor').addEventListener('click', () => {
+  loopTo.value = String(view.currentMeasure);
+  if (view.loop) changeLoop({ from: view.loop.from, to: view.currentMeasure });
+});
+loopApply.addEventListener('click', () => {
+  changeLoop(view.loop ? undefined : { from: Number(loopFrom.value), to: Number(loopTo.value) });
+});
+// Bornes modifiées pendant que la boucle est active : appliquées tout de suite.
+for (const input of [loopFrom, loopTo]) {
+  input.addEventListener('change', () => {
+    if (view.loop) changeLoop({ from: Number(loopFrom.value), to: Number(loopTo.value) });
+  });
+}
 handsButton.addEventListener('click', toggleHandColors);
 applyHandColors(localStorage.getItem(HANDS_KEY) === 'on');
 const savedNames = localStorage.getItem(NAMES_KEY) as NoteNames | null;
@@ -118,7 +192,8 @@ function showPractice(state: PracticeState): void {
   practiceButton.classList.toggle('active', state.active);
   practiceStatus.hidden = !state.active && state.stats.hits + state.stats.lateHits + state.stats.wrongs === 0;
   const { hits, lateHits, wrongs } = state.stats;
-  const counters = `justes ${hits} · après erreur ${lateHits} · fausses notes ${wrongs}`;
+  const loop = view.loop ? `Boucle ${view.loop.from}–${view.loop.to}, passage ${state.loopPass} · ` : '';
+  const counters = `${loop}justes ${hits} · après erreur ${lateHits} · fausses notes ${wrongs}`;
   if (state.finished) {
     practiceStatus.textContent = `Terminé ! ${counters}`;
   } else if (state.active) {
@@ -141,6 +216,7 @@ async function open(content: string | Blob, title?: string): Promise<void> {
   try {
     practice.stop();
     timingsText = formatTimings(await view.load(content, title));
+    showLoop();
     showStatus();
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') return; // une autre partition a été ouverte entre-temps
@@ -219,6 +295,8 @@ const keys: Record<string, () => void> = {
   N: cycleNoteNames,
   m: toggleHandColors,
   M: toggleHandColors,
+  b: toggleLoopPanel,
+  B: toggleLoopPanel,
 };
 document.addEventListener('keydown', (event) => {
   const action = keys[event.key];

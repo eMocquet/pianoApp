@@ -152,6 +152,7 @@ body {
 }
 
 .practice-status {
+  background: #f5f7fa; /* dans le bloc fixe : fond opaque au-dessus de la partition qui défile */
   font-size: 1.1rem;
   font-weight: 600;
   color: #1f2933;
@@ -339,4 +340,69 @@ body:has(.keyboard-dock) {
   stroke-width: 2.5px;
   stroke-linejoin: round;
   pointer-events: none;
+}
+
+.app-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-right: 0.25rem;
+}
+
+/* Barre secondaire (boucle), sous la barre d'outils. */
+.subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  background: #323f4b;
+  color: #f5f7fa;
+}
+
+.subbar[hidden] {
+  display: none;
+}
+
+.subbar input[type='number'] {
+  width: 4.5rem;
+  min-height: 2.5rem;
+  padding: 0 0.4rem;
+  border: 1px solid #52606d;
+  border-radius: 0.4rem;
+  font: inherit;
+}
+
+.subbar button {
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border: 1px solid #52606d;
+  border-radius: 0.4rem;
+  background: #1f2933;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.subbar button.active {
+  background: #1e7a46;
+  border-color: #2f9e5f;
+}
+
+.subbar .muted {
+  color: #9aa5b1;
+}
+
+/* Mesures de la boucle, surlignées derrière la partition. */
+.loop-zone {
+  fill: #fff4cc;
+  stroke: #f0b429;
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+/* Barre d'outils et barre secondaire restent ensemble en haut de l'écran quand la page défile. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
 }

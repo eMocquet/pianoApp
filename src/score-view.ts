@@ -104,6 +104,8 @@ export class ScoreView {
   private readonly marks = new Map<Note, NoteMark>();
   private noteNames: NoteNames = 'off';
   private handColors = false;
+  /** Boucle sur un passage : mesures de `from` à `to` (numérotées à partir de 1), bornes comprises. */
+  private loopRange?: { from: number; to: number };
   private readonly container: HTMLElement;
 
   /** `compact` : sans titre, compositeur ni curseur (accord isolé du mode entraînement). */
@@ -124,6 +126,7 @@ export class ScoreView {
       followCursor: full,
       // Un rendu recrée tous les dessins, y compris ceux qu'OSMD lance seul (autoResize) : on repeint les couleurs.
       onRender: () => {
+        this.drawLoopZone();
         this.paintHands();
         this.repaintMarks();
         this.drawNoteNames();
@@ -135,6 +138,7 @@ export class ScoreView {
   async load(content: string | Blob, title?: string): Promise<RenderTimings> {
     this.loaded = false;
     this.marks.clear();
+    this.loopRange = undefined; // une boucle ne vaut que pour la partition où elle a été posée
     const t0 = performance.now();
     await this.osmd.load(content, title);
     const t1 = performance.now();
@@ -152,10 +156,88 @@ export class ScoreView {
     return this.loaded;
   }
 
-  next(): void {
-    if (!this.loaded || this.osmd.cursor.Iterator.EndReached) return;
+  /**
+   * Avance d'une position. Avec une boucle active, dépasser sa dernière mesure ramène au début de sa première :
+   * renvoie alors true (un passage de la boucle vient de se terminer).
+   */
+  next(): boolean {
+    if (!this.loaded || this.osmd.cursor.Iterator.EndReached) return false;
     this.osmd.cursor.next();
+    if (this.loopRange && (this.atEnd || this.currentMeasure > this.loopRange.to)) {
+      this.goToMeasure(this.loopRange.from);
+      return true;
+    }
+    return false;
   }
+
+  /** Revient au point de départ : début de la boucle si elle est active, sinon début de la partition. */
+  restart(): void {
+    if (this.loopRange) this.goToMeasure(this.loopRange.from);
+    else this.reset();
+  }
+
+  /** Place le curseur sur la première position de la mesure donnée (numérotée à partir de 1). */
+  goToMeasure(measure: number): void {
+    if (!this.loaded) return;
+    const cursor = this.osmd.cursor;
+    cursor.reset();
+    while (!cursor.Iterator.EndReached && cursor.Iterator.CurrentMeasureIndex + 1 < measure) cursor.next();
+  }
+
+  get measureCount(): number {
+    return this.loaded ? this.osmd.Sheet.SourceMeasures.length : 0;
+  }
+
+  get loop(): { from: number; to: number } | undefined {
+    return this.loopRange;
+  }
+
+  /** Active la boucle sur les mesures `from` à `to` (bornes remises dans l'ordre et dans la partition), ou la retire. */
+  setLoop(range: { from: number; to: number } | undefined): void {
+    if (range) {
+      const clamp = (measure: number) => Math.min(Math.max(1, Math.round(measure)), Math.max(1, this.measureCount));
+      const [from, to] = [clamp(range.from), clamp(range.to)].sort((a, b) => a - b);
+      this.loopRange = { from, to };
+    } else {
+      this.loopRange = undefined;
+    }
+    if (this.loaded) this.drawLoopZone();
+  }
+
+  /** Surligne les mesures de la boucle, derrière la partition : un cadre par ligne de partition (système), toutes portées comprises. */
+  private drawLoopZone(): void {
+    for (const zone of this.container.querySelectorAll('.loop-zone')) zone.remove();
+    if (!this.loopRange || !this.osmd.GraphicSheet) return;
+    const measures = this.osmd.GraphicSheet.MeasureList;
+    // Cadres des mesures de la boucle, regroupés par système (une boucle peut s'étendre sur plusieurs lignes).
+    const systems = new Map<unknown, { svg: SVGSVGElement; boxes: DOMRect[] }>();
+    for (let index = this.loopRange.from - 1; index < this.loopRange.to && index < measures.length; index++) {
+      for (const measure of measures[index] ?? []) {
+        const group = measure?.getSVGGElement?.();
+        const svg = group?.ownerSVGElement;
+        if (!group || !svg) continue;
+        const key = measure.ParentStaffLine?.ParentMusicSystem ?? group;
+        const system = systems.get(key) ?? { svg, boxes: [] };
+        system.boxes.push(group.getBBox());
+        systems.set(key, system);
+      }
+    }
+    for (const { svg, boxes } of systems.values()) {
+      const top = Math.min(...boxes.map((box) => box.y));
+      const bottom = Math.max(...boxes.map((box) => box.y + box.height));
+      const left = Math.min(...boxes.map((box) => box.x));
+      const right = Math.max(...boxes.map((box) => box.x + box.width));
+      const zone = document.createElementNS(SVG_NS, 'rect');
+      zone.classList.add('loop-zone');
+      zone.setAttribute('x', String(left));
+      zone.setAttribute('y', String(top - 4));
+      zone.setAttribute('width', String(right - left));
+      zone.setAttribute('height', String(bottom - top + 8));
+      zone.setAttribute('rx', '4');
+      svg.insertBefore(zone, svg.firstChild);
+    }
+  }
+
 
   previous(): void {
     if (!this.loaded || this.osmd.cursor.Iterator.FrontReached) return;
