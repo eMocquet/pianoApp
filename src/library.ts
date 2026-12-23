@@ -66,6 +66,10 @@ export interface ScoreEntry {
   model?: ScoreModel;
   /** Conversion MIDI : ce qui a été lu, deviné ou perdu (montré à l'import et dans « Modifier »). */
   conversionNotes?: string[];
+  /** Conversion MIDI : le fichier MIDI d'origine, en base64 (pour reconvertir, avec une autre levée par exemple). */
+  midiData?: string;
+  /** Conversion MIDI : levée réglée à la main, en doubles croches (0 ou absent : pas de levée). */
+  pickup?: number;
   size: number;
   /** Empreinte SHA-256 du fichier importé (le MIDI d'origine pour une conversion), pour refuser les doublons exacts. */
   hash: string;
@@ -201,6 +205,41 @@ export async function saveScoreModel(id: string, model?: ScoreModel): Promise<Sc
   return entry;
 }
 
+/** Conversion MIDI d'une fiche avec la levée donnée (sans rien enregistrer) ; undefined sans MIDI d'origine gardé. */
+export async function convertMidiEntry(entry: ScoreEntry, pickup = entry.pickup ?? 0) {
+  if (!entry.midiData) return undefined;
+  const { midiToMusicXml } = await import('./midi-to-musicxml');
+  const bytes = new Uint8Array(await fromBase64(entry.midiData).arrayBuffer());
+  return midiToMusicXml(bytes, entry.fileName, { pickup });
+}
+
+/**
+ * Change la levée d'une partition convertie depuis le MIDI : reconversion depuis le MIDI d'origine, fichier remplacé,
+ * remarques et nombre de mesures mis à jour ; mesure du curseur et boucle oubliées (les numéros changent). Le titre
+ * choisi par l'utilisateur est gardé.
+ */
+export async function setMidiPickup(id: string, pickup: number): Promise<ScoreEntry | undefined> {
+  const entry = await getScore(id);
+  const result = entry && (await convertMidiEntry(entry, pickup));
+  if (!entry || !result) return entry;
+  const data = new Blob([result.xml], { type: 'application/vnd.recordare.musicxml+xml' });
+  const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
+  const scores = tx.objectStore(SCORES);
+  const current = await request(scores.get(id) as IDBRequest<ScoreEntry | undefined>);
+  if (current) {
+    current.pickup = pickup || undefined;
+    current.conversionNotes = result.remarks;
+    current.measures = result.measures;
+    current.size = data.size;
+    current.settings.loop = undefined;
+    current.settings.measure = undefined;
+    scores.put(current);
+    tx.objectStore(FILES).put({ id, data } satisfies FileRecord);
+  }
+  await finished(tx);
+  return current;
+}
+
 export async function deleteScore(id: string): Promise<void> {
   const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
   tx.objectStore(SCORES).delete(id);
@@ -253,12 +292,14 @@ export async function importScore(file: File, difficulty?: Difficulty): Promise<
 
   let data: Blob = file;
   let conversion: { title: string; remarks: string[] } | undefined;
+  let midiData: string | undefined;
   if (hasExtension(file.name, MIDI_EXTENSIONS)) {
     const { midiToMusicXml } = await import('./midi-to-musicxml');
     try {
       const result = midiToMusicXml(await file.arrayBuffer(), file.name);
       data = new Blob([result.xml], { type: 'application/vnd.recordare.musicxml+xml' });
       conversion = result;
+      midiData = await toBase64(file);
     } catch (error) {
       return { status: 'error', message: errorMessage(error) };
     }
@@ -279,6 +320,7 @@ export async function importScore(file: File, difficulty?: Difficulty): Promise<
     fileName: file.name,
     source: conversion ? 'midi' : 'musicxml',
     conversionNotes: conversion?.remarks,
+    midiData,
     size: data.size,
     hash,
     measures: info.measures,

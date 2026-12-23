@@ -30,6 +30,11 @@ export interface PianoScore {
   left: VoiceEvent[];
   /** Longueur minimale (en unités) : une mesure vide de plus pour la saisie, par exemple. */
   minLength?: number;
+  /**
+   * Levée (anacrouse), en unités : la partition commence par une mesure incomplète de cette durée, numérotée 0, et
+   * les barres suivantes sont décalées d'autant. 0 ou absent : pas de levée.
+   */
+  pickup?: number;
 }
 
 /** Valeurs de notes écrites, en noires, de la plus longue à la plus courte (pointées comprises). */
@@ -74,8 +79,14 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
     Number.isInteger(value.units),
   );
   const length = Math.max(score.minLength ?? 0, ...[...score.right, ...score.left].map((event) => event.end), 1);
-  const measures = Math.ceil(length / measureUnits);
-  const total = measures * measureUnits;
+  const pickup = score.pickup && score.pickup > 0 && score.pickup < measureUnits ? score.pickup : 0;
+  // Bornes des mesures : la levée d'abord (si elle existe), puis des mesures entières.
+  const bounds: { from: number; to: number }[] = pickup ? [{ from: 0, to: pickup }] : [];
+  for (let from = pickup; from < length || bounds.length === 0; from += measureUnits) {
+    bounds.push({ from, to: from + measureUnits });
+  }
+  const measures = bounds.length;
+  const total = bounds[bounds.length - 1].to;
   const right = complete(score.right, total);
   const left = complete(score.left, total);
 
@@ -99,7 +110,14 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
   };
 
   /** Une main sur une mesure : événements coupés à la barre (notes liées), durées écrites en valeurs de notes. */
-  const voice = (events: VoiceEvent[], from: number, to: number, where: { voice: number; staff: number }) => {
+  const voice = (
+    events: VoiceEvent[],
+    from: number,
+    to: number,
+    where: { voice: number; staff: number },
+    /** Position dans la mesure du début de la portion (la levée occupe la fin d'une mesure). */
+    phase: number,
+  ) => {
     const inMeasure = events.filter((event) => event.end > from && event.start < to);
     const tail = `<voice>${where.voice}</voice>`;
     const staff = `<staff>${where.staff}</staff>`;
@@ -110,7 +128,7 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
     for (const event of inMeasure) {
       const start = Math.max(event.start, from);
       const end = Math.min(event.end, to);
-      const pieces = written(start - from, end - start);
+      const pieces = written(start - from + phase, end - start);
       pieces.forEach((value, index) => {
         const type = `<type>${value.type}</type>${value.dot ? '<dot/>' : ''}`;
         if (event.pitches.length === 0) {
@@ -133,9 +151,8 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
   };
 
   const parts: string[] = [];
-  for (let index = 0; index < measures; index++) {
-    const from = index * measureUnits;
-    const to = from + measureUnits;
+  bounds.forEach(({ from, to }, index) => {
+    const phase = measureUnits - (to - from);
     let body = '';
     if (index === 0) {
       body +=
@@ -149,11 +166,12 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
           `<per-minute>${score.bpm}</per-minute></metronome></direction-type><staff>1</staff><sound tempo="${score.bpm}"/></direction>`
         : `<sound tempo="${score.bpm}"/>`;
     }
-    body += voice(right, from, to, { voice: 1, staff: 1 });
-    body += `<backup><duration>${measureUnits}</duration></backup>`;
-    body += voice(left, from, to, { voice: 5, staff: 2 });
-    parts.push(`<measure number="${index + 1}">${body}</measure>`);
-  }
+    body += voice(right, from, to, { voice: 1, staff: 1 }, phase);
+    body += `<backup><duration>${to - from}</duration></backup>`;
+    body += voice(left, from, to, { voice: 5, staff: 2 }, phase);
+    const number = pickup ? index : index + 1;
+    parts.push(`<measure number="${number}"${pickup && index === 0 ? ' implicit="yes"' : ''}>${body}</measure>`);
+  });
 
   const composer = score.composer ? `<creator type="composer">${escapeXml(score.composer)}</creator>` : '';
   const xml =

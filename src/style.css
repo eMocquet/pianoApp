@@ -698,6 +698,24 @@ body.dropping .library {
   margin-bottom: 0.5rem;
 }
 
+/* Import MIDI : réglage de la levée et aperçu du début (barres de mesure comprises). */
+.edit-dialog label.pickup {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
+  color: inherit;
+}
+
+.pickup-preview {
+  margin: 0.3rem 0 0.8rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.4rem;
+  background: #f0f4f8;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Saisie au piano (saisie.html). */
 .editor-bar .duration {
   min-width: 2.75rem;

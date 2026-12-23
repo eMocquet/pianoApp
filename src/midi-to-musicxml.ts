@@ -1,4 +1,5 @@
 import { MidiFileError, parseMidiFile, type MidiFileNote } from './midi-file';
+import { frenchNoteName } from './midi';
 import { measureUnitsOf, writePianoScore, type VoiceEvent } from './musicxml-writer';
 
 /**
@@ -12,6 +13,29 @@ export interface MidiConversion {
   measures: number;
   /** Ce qui a été lu, deviné ou perdu, à montrer à l'utilisateur. */
   remarks: string[];
+  /** Durée d'une mesure, en doubles croches (pour proposer les levées possibles : de 1 à measureUnits - 1). */
+  measureUnits: number;
+  /** Début de la partition en noms de notes, barres de mesure comprises, pour vérifier la levée d'un coup d'œil. */
+  preview: string;
+}
+
+export interface MidiConversionOptions {
+  /** Levée, en doubles croches : le morceau commence par une mesure incomplète de cette durée (0 : pas de levée). */
+  pickup?: number;
+}
+
+/** Durée en doubles croches dite en valeur de note : « croche », « noire pointée », sinon « 5 doubles croches ». */
+export function sixteenthsName(units: number): string {
+  const names: Record<number, string> = {
+    1: 'double croche',
+    2: 'croche',
+    3: 'croche pointée',
+    4: 'noire',
+    6: 'noire pointée',
+    8: 'blanche',
+    12: 'blanche pointée',
+  };
+  return names[units] ?? `${units} doubles croches`;
 }
 
 /** Grille de quantification : la double croche (4 unités par noire). La division MusicXML vaut donc 4. */
@@ -28,7 +52,11 @@ interface GridNote {
 
 type Hand = 'right' | 'left';
 
-export function midiToMusicXml(data: ArrayBuffer | Uint8Array, fileName: string): MidiConversion {
+export function midiToMusicXml(
+  data: ArrayBuffer | Uint8Array,
+  fileName: string,
+  options: MidiConversionOptions = {},
+): MidiConversion {
   const file = parseMidiFile(data);
   const remarks: string[] = [];
 
@@ -105,8 +133,15 @@ export function midiToMusicXml(data: ArrayBuffer | Uint8Array, fileName: string)
   }
 
   const lastEnd = Math.max(...[...hands.right, ...hands.left].map((note) => note.end));
-  const measures = Math.max(1, Math.ceil(lastEnd / measureUnits));
-  const length = measures * measureUnits;
+  const pickup = Math.max(0, Math.min(measureUnits - 1, Math.round(options.pickup ?? 0)));
+  const fullMeasures = Math.max(1, Math.ceil((lastEnd - pickup) / measureUnits));
+  const measures = fullMeasures + (pickup ? 1 : 0);
+  const length = pickup + fullMeasures * measureUnits;
+  remarks.push(
+    pickup
+      ? `Levée ${/^\d/.test(sixteenthsName(pickup)) ? 'de' : "d'une"} ${sixteenthsName(pickup)} (réglée à la main) : première mesure incomplète, numérotée 0. Si les barres se décalent plus loin, c'est souvent une fin de reprise incomplète (1re fois), jouée telle quelle dans le MIDI.`
+      : 'Pas de levée : la première note tombe sur le premier temps. Si le morceau commence par une levée, la régler (le MIDI ne le dit pas).',
+  );
   let shortened = 0;
   const voices: Record<Hand, VoiceEvent[]> = { right: [], left: [] };
   for (const hand of ['right', 'left'] as const) {
@@ -134,8 +169,9 @@ export function midiToMusicXml(data: ArrayBuffer | Uint8Array, fileName: string)
     unitsPerQuarter: UNITS_PER_QUARTER,
     right: voices.right,
     left: voices.left,
+    pickup,
   });
-  return { xml, title, measures, remarks };
+  return { xml, title, measures, remarks, measureUnits, preview: previewOf(voices, pickup, measureUnits) };
 }
 
 /**
@@ -160,6 +196,20 @@ function singleVoice(notes: GridNote[], length: number): { events: VoiceEvent[];
   });
   if (time < length) events.push({ start: time, end: length, pitches: [] });
   return { events, shortened };
+}
+
+/** Trois premières mesures (levée comprise) de la main droite, ou de la gauche si la droite ne joue pas encore. */
+function previewOf(voices: Record<Hand, VoiceEvent[]>, pickup: number, measureUnits: number): string {
+  const end = pickup + (pickup ? 2 : 3) * measureUnits;
+  const played = (hand: Hand) => voices[hand].filter((event) => event.pitches.length > 0 && event.start < end);
+  const events = played('right').length ? played('right') : played('left');
+  const barOf = (time: number) => (time < pickup ? 0 : Math.floor((time - pickup) / measureUnits) + (pickup ? 1 : 0));
+  const bars: string[][] = [];
+  for (const event of events) {
+    const name = [...event.pitches].sort((a, b) => a - b).map(frenchNoteName).join('+');
+    (bars[barOf(event.start)] ??= []).push(name);
+  }
+  return [...bars].map((bar) => (bar ?? ['—']).join(' ')).join(' | ') + ' …';
 }
 
 /**

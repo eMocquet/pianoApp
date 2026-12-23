@@ -4,7 +4,9 @@ import {
   DIFFICULTY_LABELS,
   SCORE_EXTENSIONS,
   bestAccuracy,
+  convertMidiEntry,
   deleteScore,
+  setMidiPickup,
   exportLibrary,
   importScore,
   listScores,
@@ -18,6 +20,7 @@ import {
   type ScoreEntry,
 } from './library';
 
+import { sixteenthsName } from './midi-to-musicxml';
 import { emptyModel } from './score-model';
 
 const base = import.meta.env.BASE_URL;
@@ -264,7 +267,7 @@ function renderEntry(entry: ScoreEntry): HTMLLIElement {
   const edit = document.createElement('button');
   edit.type = 'button';
   edit.textContent = 'Modifier';
-  edit.addEventListener('click', () => editEntry(entry));
+  edit.addEventListener('click', () => void editEntry(entry));
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.textContent = 'Supprimer';
@@ -308,14 +311,58 @@ function conversionList(entry: ScoreEntry): HTMLElement[] {
   return [list];
 }
 
+/**
+ * Remarques d'une conversion MIDI et réglage de la levée (le MIDI ne dit pas si le morceau commence par une mesure
+ * incomplète) : chaque choix reconvertit et enregistre tout de suite, l'aperçu du début montre où tombent les barres.
+ */
+async function conversionBlock(entry: ScoreEntry): Promise<HTMLElement> {
+  const block = document.createElement('div');
+  const remarks = document.createElement('div');
+  remarks.append(...conversionList(entry));
+  block.append(remarks);
+  const conversion = await convertMidiEntry(entry);
+  if (!conversion) {
+    if (entry.source === 'midi') {
+      const note = document.createElement('p');
+      note.className = 'muted';
+      note.textContent = 'Levée : réimporter le fichier MIDI pour pouvoir la régler (fichier d’origine non gardé à son import).';
+      block.append(note);
+    }
+    return block;
+  }
+  const label = document.createElement('label');
+  label.className = 'pickup';
+  label.textContent = 'Levée ';
+  const select = document.createElement('select');
+  select.add(new Option('aucune (commence sur le temps)', '0'));
+  for (let units = 1; units < conversion.measureUnits; units++) select.add(new Option(sixteenthsName(units), String(units)));
+  select.value = String(entry.pickup ?? 0);
+  label.append(select);
+  const preview = document.createElement('p');
+  preview.className = 'pickup-preview';
+  const showPreview = (text: string) => (preview.textContent = `Début : ${text}`);
+  showPreview(conversion.preview);
+  select.addEventListener('change', async () => {
+    const updated = await setMidiPickup(entry.id, Number(select.value));
+    const again = updated && (await convertMidiEntry(updated));
+    if (!updated || !again) return;
+    showPreview(again.preview);
+    remarks.replaceChildren(...conversionList(updated));
+    if (editing?.id === updated.id) editing = updated;
+    void refresh();
+  });
+  block.append(label, preview);
+  return block;
+}
+
 /** Fenêtre montrée après l'import de fichiers MIDI : ce qui a été deviné, partition par partition. */
-function showMidiReport(converted: ScoreEntry[]): void {
+async function showMidiReport(converted: ScoreEntry[]): Promise<void> {
   const details = $('midi-details');
   details.replaceChildren();
   for (const entry of converted) {
     const heading = document.createElement('h3');
     heading.textContent = `« ${entry.title} » (${entry.fileName}, ${plural(entry.measures, 'mesure')})`;
-    details.append(heading, ...conversionList(entry));
+    details.append(heading, await conversionBlock(entry));
   }
   $<HTMLDialogElement>('midi-report').showModal();
 }
@@ -324,7 +371,7 @@ function showMidiReport(converted: ScoreEntry[]): void {
 const editDialog = $<HTMLDialogElement>('edit');
 let editing: ScoreEntry | undefined;
 
-function editEntry(entry: ScoreEntry): void {
+async function editEntry(entry: ScoreEntry): Promise<void> {
   editing = entry;
   $<HTMLInputElement>('edit-title').value = entry.title;
   $<HTMLInputElement>('edit-composer').value = entry.composer;
@@ -332,7 +379,7 @@ function editEntry(entry: ScoreEntry): void {
   $('edit-file').textContent = `Fichier : ${entry.fileName}${entry.source === 'midi' ? ', converti en MusicXML' : ''} (${Math.ceil(entry.size / 1000)} Ko), ajouté le ${formatDate(entry.addedAt)}`;
   const conversion = $('edit-conversion');
   conversion.hidden = !entry.conversionNotes?.length;
-  conversion.replaceChildren(...conversionList(entry));
+  conversion.replaceChildren(await conversionBlock(entry));
   editDialog.returnValue = '';
   editDialog.showModal();
 }
@@ -415,7 +462,7 @@ async function importFiles(files: File[]): Promise<void> {
   showMessage(`${parts.join(' · ')}.`, errors.length > 0);
   if (added.length) void protectStorage().then(refresh);
   await refresh();
-  if (converted.length) showMidiReport(converted);
+  if (converted.length) await showMidiReport(converted);
 }
 
 $<HTMLInputElement>('import').addEventListener('change', (event) => {
