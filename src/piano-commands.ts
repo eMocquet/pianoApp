@@ -1,0 +1,96 @@
+import type { MidiEvent, MidiInput } from './midi';
+
+/** Commandes données depuis le piano, sans toucher la tablette. */
+export type PianoCommand = 'previous' | 'restart' | 'next' | 'exercise' | 'play' | 'loop';
+
+/** Commandes dans l'ordre des touches blanches qui suivent la touche de commande (1re, 2e…). */
+export const COMMANDS: { command: PianoCommand; label: string }[] = [
+  { command: 'previous', label: 'mesure précédente' },
+  { command: 'restart', label: 'recommencer' },
+  { command: 'next', label: 'mesure suivante' },
+  { command: 'exercise', label: 'exercice (démarrer, arrêter)' },
+  { command: 'play', label: 'lecture ou pause' },
+  { command: 'loop', label: 'boucle sur la mesure (ou la retirer)' },
+];
+
+/** Touche de commande par défaut : la0, la plus grave d'un piano de 88 touches. */
+export const DEFAULT_COMMAND_KEY = 21;
+
+const WHITE = new Set([0, 2, 4, 5, 7, 9, 11]);
+const isWhite = (note: number) => WHITE.has(note % 12);
+
+/** Commande donnée par `note` jouée pendant que `key` est tenue : la n-ième touche blanche au-dessus de `key`. */
+export function commandFor(key: number, note: number): PianoCommand | undefined {
+  if (note <= key || !isWhite(note)) return undefined;
+  let rank = 0;
+  for (let midi = key + 1; midi <= note; midi++) if (isWhite(midi)) rank++;
+  return COMMANDS[rank - 1]?.command;
+}
+
+/** Touche blanche qui donne `command` avec la touche de commande `key`. */
+export function keyFor(key: number, command: PianoCommand): number {
+  const rank = COMMANDS.findIndex((entry) => entry.command === command) + 1;
+  let midi = key;
+  for (let found = 0; found < rank; ) if (isWhite(++midi)) found++;
+  return midi;
+}
+
+/**
+ * Touches de commande : tant que la touche de commande est tenue, la touche suivante donne une commande au lieu
+ * d'une note. Ces touches (et la touche de commande elle-même) sont gardées pour elles : ni jugées, ni montrées.
+ */
+export class PianoCommands {
+  /** Touches enfoncées gardées pour les commandes, dont le relâchement doit être gardé aussi. */
+  private readonly swallowed = new Set<number>();
+  private held = false;
+  private learning?: (key: number) => void;
+  enabled = true;
+  commandKey = DEFAULT_COMMAND_KEY;
+
+  constructor(
+    midi: MidiInput,
+    private readonly onCommand: (command: PianoCommand) => void,
+  ) {
+    midi.setInterceptor((event) => this.intercept(event));
+  }
+
+  /** La prochaine touche enfoncée devient la touche de commande (et n'est pas jouée). */
+  learn(onLearned: (key: number) => void): void {
+    this.learning = onLearned;
+  }
+
+  cancelLearning(): void {
+    this.learning = undefined;
+  }
+
+  get isLearning(): boolean {
+    return this.learning !== undefined;
+  }
+
+  private intercept(event: MidiEvent): boolean {
+    if (event.kind === 'sustain') return false;
+    if (event.kind === 'note-off') {
+      if (event.note === this.commandKey) this.held = false;
+      return this.swallowed.delete(event.note);
+    }
+    if (this.learning) {
+      const learned = this.learning;
+      this.learning = undefined;
+      this.commandKey = event.note;
+      this.swallowed.add(event.note);
+      learned(event.note);
+      return true;
+    }
+    if (!this.enabled) return false;
+    if (event.note === this.commandKey) {
+      this.held = true;
+      this.swallowed.add(event.note);
+      return true;
+    }
+    if (!this.held) return false;
+    this.swallowed.add(event.note);
+    const command = commandFor(this.commandKey, event.note);
+    if (command) this.onCommand(command);
+    return true;
+  }
+}

@@ -4,6 +4,7 @@ import { VirtualKeyboard } from './keyboard';
 import { Player, type MyHands, type PlayerState } from './player';
 import { Practice, type PracticeReport, type PracticeState } from './practice';
 import { Metronome, SoundChooser } from './sound';
+import { COMMANDS, DEFAULT_COMMAND_KEY, PianoCommands, keyFor, type PianoCommand } from './piano-commands';
 import { TempoPractice, type TempoReport, type TempoState } from './tempo-practice';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
 import { bestAccuracy, getFile, getScore, updateScore, type ExerciseMode, type ScoreSettings } from './library';
@@ -68,16 +69,27 @@ app.innerHTML = `
       <label title="Tic sur chaque temps pendant le mode en mesure (le décompte d'une mesure a toujours lieu)">
         <input id="metronome" type="checkbox" checked /> métronome
       </label>
+      <label title="Mode attente : après une fausse note, la partition revient au début de la mesure">
+        <input id="restart-on-wrong" type="checkbox" /> reprendre la mesure après une faute
+      </label>
+    </span>
+    <span class="group">
+      <label title="Tenir la touche de commande du piano, puis enfoncer une touche blanche au-dessus pour donner un ordre">
+        <input id="piano-commands" type="checkbox" checked /> touches de commande
+      </label>
+      <button id="command-key" type="button" title="Choisir la touche de commande en l'enfonçant sur le piano"></button>
     </span>
     <span class="group">
       <label>Tempo : <input id="tempo" type="range" min="50" max="120" step="5" value="100" /></label>
       <span id="tempo-value" class="value"></span>
     </span>
     <span class="group">Son : <span id="sound-label"></span></span>
+    <p id="command-help" class="command-help muted"></p>
   </div>
   <p id="practice-status" class="status practice-status" role="status" hidden></p>
   </div>
   <p id="status" class="status" role="status"></p>
+  <p id="toast" class="toast" role="status" hidden></p>
   <dialog id="report" class="report" aria-labelledby="report-title">
     <h2 id="report-title"></h2>
     <p id="report-accuracy" class="report-accuracy"></p>
@@ -377,6 +389,10 @@ function showTempoReport(report: TempoReport): void {
     ],
     measures: report.measuresToRework.map(({ measure, problems }) => ({ measure, label: plural(problems, 'erreur') })),
   });
+  if (report.partial) {
+    $('report-best').textContent = 'Commencé en cours de partition : non enregistré.';
+    return;
+  }
   void recordResult('mesure', {
     accuracy: report.accuracy,
     notes: stats.onTime + stats.early + stats.late,
@@ -514,7 +530,7 @@ function showPracticeButton(): void {
 }
 
 /** Démarre un exercice (mode attente ou en mesure), en arrêtant ce qui tourne. */
-async function startExercise(mode: ExerciseMode): Promise<void> {
+async function startExercise(mode: ExerciseMode, fromCursor = false): Promise<void> {
   if (mode !== exercise) {
     exercise = mode;
     exerciseSelect.value = mode;
@@ -526,7 +542,7 @@ async function startExercise(mode: ExerciseMode): Promise<void> {
   if (mode === 'mesure') {
     const sound = await sounds.prepare(); // dans le geste de l'utilisateur : son et métronome autorisés
     await metronome.resume();
-    tempo.start(sound, metronome);
+    tempo.start(sound, metronome, { fromCursor });
   } else {
     if (practice.myHands !== 'both') await sounds.prepare(); // l'accompagnement a besoin du son
     practice.start();
@@ -649,6 +665,108 @@ const zoom = (change: () => void) => () => {
   showStatus();
 };
 
+// Touches de commande du piano : tenir la touche de commande (la0 par défaut), puis une touche blanche au-dessus.
+const COMMANDS_KEY = 'pianoApp.pianoCommands';
+const COMMAND_KEY_KEY = 'pianoApp.commandKey';
+const RESTART_KEY = 'pianoApp.restartOnWrong';
+const commands = new PianoCommands(midi, (command) => void runCommand(command));
+const commandsBox = $<HTMLInputElement>('piano-commands');
+const commandKeyButton = $<HTMLButtonElement>('command-key');
+const restartBox = $<HTMLInputElement>('restart-on-wrong');
+commands.enabled = commandsBox.checked = localStorage.getItem(COMMANDS_KEY) !== 'off';
+commands.commandKey = Number(localStorage.getItem(COMMAND_KEY_KEY)) || DEFAULT_COMMAND_KEY;
+practice.restartOnWrong = restartBox.checked = localStorage.getItem(RESTART_KEY) === 'on';
+
+function showCommands(): void {
+  const key = commands.commandKey;
+  commandKeyButton.textContent = commands.isLearning ? 'Enfoncer une touche du piano…' : `Touche : ${frenchNoteName(key)}`;
+  commandKeyButton.classList.toggle('active', commands.isLearning);
+  const help = $('command-help');
+  help.hidden = !commands.enabled;
+  help.textContent =
+    `Tenir ${frenchNoteName(key)} puis : ` +
+    COMMANDS.map(({ command, label }) => `${frenchNoteName(keyFor(key, command))} ${label}`).join(' · ');
+}
+commandsBox.addEventListener('change', () => {
+  commands.enabled = commandsBox.checked;
+  localStorage.setItem(COMMANDS_KEY, commandsBox.checked ? 'on' : 'off');
+  showCommands();
+});
+commandKeyButton.addEventListener('click', () => {
+  if (commands.isLearning) commands.cancelLearning();
+  else
+    commands.learn((key) => {
+      localStorage.setItem(COMMAND_KEY_KEY, String(key));
+      showCommands();
+      showToast(`Touche de commande : ${frenchNoteName(key)}`);
+    });
+  showCommands();
+});
+restartBox.addEventListener('change', () => {
+  practice.restartOnWrong = restartBox.checked;
+  localStorage.setItem(RESTART_KEY, restartBox.checked ? 'on' : 'off');
+});
+showCommands();
+
+/** Bulle brève au milieu de l'écran : confirme une commande donnée depuis le piano. */
+const toast = $('toast');
+let toastTimer: number | undefined;
+function showToast(text: string): void {
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (toast.hidden = true), 1500);
+}
+
+/**
+ * Saut de mesure (précédente, suivante) ou retour au début, sans casser ce qui tourne : le mode attente reprend à la
+ * nouvelle position, le mode en mesure repart de là après un décompte, la lecture continue de là.
+ */
+function jump(command: 'previous' | 'next' | 'restart'): void {
+  const tempoRunning = tempo.state.active;
+  const playing = player.state.playing && !tempoRunning;
+  if (playing) player.pause();
+  tempo.stop();
+  if (command === 'restart') view.restart();
+  else view.moveMeasure(command === 'previous' ? -1 : 1);
+  if (command === 'restart' && practice.state.active) practice.start();
+  else practice.syncToCursor();
+  if (tempoRunning) void startExercise('mesure', command !== 'restart');
+  if (playing) player.start(sounds.current);
+  const where = view.atEnd ? 'fin' : `mesure ${view.currentMeasure}`;
+  showToast(command === 'restart' ? `⏮ ${where}` : command === 'previous' ? `◀ ${where}` : `▶ ${where}`);
+  showStatus();
+}
+
+async function runCommand(command: PianoCommand): Promise<void> {
+  if (!view.isLoaded) return;
+  switch (command) {
+    case 'previous':
+    case 'next':
+    case 'restart':
+      jump(command);
+      return;
+    case 'exercise': {
+      const running = practice.state.active || tempo.state.active;
+      practiceButton.click();
+      showToast(running ? 'Exercice arrêté' : exercise === 'mesure' ? 'En mesure : décompte…' : 'Mode attente');
+      return;
+    }
+    case 'play':
+      await togglePlay();
+      showToast(player.state.playing && !tempo.state.active ? '▶ Lecture' : '⏸ Pause');
+      return;
+    case 'loop': {
+      const tempoRunning = tempo.state.active;
+      const measure = view.currentMeasure;
+      changeLoop(view.loop ? undefined : { from: measure, to: measure });
+      if (tempoRunning) void startExercise('mesure');
+      showToast(view.loop ? `Boucle sur la mesure ${measure}` : 'Boucle retirée');
+      return;
+    }
+  }
+}
+
 const actions: Record<string, () => void> = {
   reset: moveCursor(() => view.reset()),
   prev: moveCursor(() => view.previous()),
@@ -662,6 +780,8 @@ const keys: Record<string, () => void> = {
   ArrowRight: actions.next,
   ' ': actions.next,
   ArrowLeft: actions.prev,
+  PageUp: () => jump('previous'),
+  PageDown: () => jump('next'),
   Home: actions.reset,
   '+': actions['zoom-in'],
   '-': actions['zoom-out'],

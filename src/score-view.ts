@@ -368,6 +368,46 @@ export class ScoreView {
   }
 
 
+  /**
+   * Va au début d'une mesure dans l'ordre de jeu (reprises dépliées) : `delta` -1 la précédente, 0 le début de la
+   * mesure en cours, +1 la suivante. Avec une boucle, reste dans ses mesures. Renvoie le numéro imprimé de la mesure
+   * atteinte (undefined si la partition n'est pas chargée).
+   */
+  moveMeasure(delta: number): number | undefined {
+    if (!this.loaded) return undefined;
+    const numbers = this.measureNumbers;
+    const here = this.atEnd ? Infinity : this.playedTime;
+    const cursor = this.osmd.cursor;
+    cursor.reset();
+    // Parcours sans bouger le curseur : rang de chaque pas (nombre de next() depuis le début), débuts de mesure.
+    const iterator = cursor.Iterator.clone();
+    const starts: { step: number; measure: number }[] = [];
+    let current = 0;
+    let previous: { index: number; source: number } | undefined;
+    for (let step = 0; !iterator.EndReached && step < 100_000; step++) {
+      const index = iterator.CurrentMeasureIndex;
+      const source = iterator.CurrentSourceTimestamp.RealValue;
+      // Nouvelle mesure : autre mesure du fichier, ou retour en arrière dans la même (reprise d'une seule mesure).
+      if (!previous || index !== previous.index || source <= previous.source) starts.push({ step, measure: numbers[index] });
+      if (iterator.CurrentEnrolledTimestamp.RealValue <= here + 1e-6) current = starts.length - 1;
+      previous = { index, source };
+      iterator.moveToNextVisibleVoiceEntry(false);
+    }
+    const allowed = this.loopRange
+      ? starts.filter(({ measure }) => measure >= this.loopRange!.from && measure <= this.loopRange!.to)
+      : starts;
+    if (allowed.length === 0) return undefined;
+    // Position dans les mesures permises : la dernière qui commence au plus tard ici.
+    const currentStart = starts[current];
+    let position = 0;
+    allowed.forEach((start, index) => {
+      if (start.step <= (currentStart?.step ?? 0)) position = index;
+    });
+    const target = allowed[Math.min(Math.max(position + delta, 0), allowed.length - 1)];
+    for (let step = 0; step < target.step; step++) cursor.next();
+    return target.measure;
+  }
+
   previous(): void {
     if (!this.loaded || this.osmd.cursor.Iterator.FrontReached) return;
     this.osmd.cursor.previous();

@@ -722,3 +722,35 @@ svg .note-selected,
   opacity: 0.5;
   cursor: default;
 }
+
+/* Touches de commande du piano : aide sur toute la largeur de la barre des réglages. */
+.subbar .command-help {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.subbar .command-help[hidden] {
+  display: none;
+}
+
+/* Bulle de confirmation d'une commande donnée depuis le piano. */
+.toast {
+  position: fixed;
+  top: 40%;
+  left: 50%;
+  z-index: 20;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 0.8rem 1.6rem;
+  border-radius: 0.8rem;
+  background: rgba(31, 41, 51, 0.88);
+  color: #fff;
+  font-size: 1.6rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.toast[hidden] {
+  display: none;
+}

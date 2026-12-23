@@ -62,6 +62,14 @@ export class Practice {
   private appNotes: StepNote[] = [];
   private appPlayed = false;
   private appTimer?: number;
+  /**
+   * Reprise après une fausse note : instant joué (rondes, reprises dépliées) du pas où elle a eu lieu. Jusqu'à lui, les
+   * notes rejouées ne comptent pas ; ses notes à lui comptent « après erreur ».
+   */
+  private replayUntil?: number;
+  private restartTimer?: number;
+  /** Reprendre au début de la mesure après une fausse note (au lieu d'attendre la bonne note sur place). */
+  restartOnWrong = false;
   /** Mains jouées par l'utilisateur : les autres sont jouées par l'app et ne sont ni attendues ni comptées. */
   myHands: MyHands = 'both';
   /** Facteur de tempo, pour la durée des pas que l'app joue seule. */
@@ -106,6 +114,7 @@ export class Practice {
 
   /** Démarre (ou redémarre) au début de la partition, ou de la boucle s'il y en a une ; couleurs et compteurs remis à zéro. */
   start(): void {
+    this.cancelReplay();
     this.view.clearMarks();
     this.view.restart();
     this.loopPass = 1;
@@ -121,6 +130,7 @@ export class Practice {
 
   stop(): void {
     this.active = false;
+    this.cancelReplay();
     clearTimeout(this.appTimer);
     if (this.myHands !== 'both') this.sound?.().allOff();
     this.notify();
@@ -129,13 +139,15 @@ export class Practice {
   /** Reprend à la position actuelle du curseur, après un déplacement à la main. */
   syncToCursor(): void {
     if (!this.active) return;
+    this.cancelReplay();
     this.finished = false;
     this.prepareStep();
   }
 
   private handle(event: MidiEvent): void {
-    // Pendant un pas que l'app joue seule, les touches enfoncées ne comptent pas.
+    // Pendant un pas que l'app joue seule, ou juste avant une reprise de mesure, les touches enfoncées ne comptent pas.
     if (!this.active || this.finished || event.kind !== 'note-on' || this.notes.length === 0) return;
+    if (this.restartTimer !== undefined) return;
     const result = this.matcher.press(event.note);
     if (result.kind === 'wrong') {
       this.lastWrong = result.midi;
@@ -144,6 +156,7 @@ export class Practice {
       for (const note of this.notes) {
         if (this.matcher.remaining.includes(note.midi)) this.view.mark(note.note, 'wrong');
       }
+      if (this.restartOnWrong) this.scheduleReplay();
     } else if (result.kind === 'hit') {
       // L'accompagnement du pas sonne avec la première bonne note.
       if (!this.appPlayed) this.playApp();
@@ -191,13 +204,22 @@ export class Practice {
     const wasFinished = this.finished;
     this.finished = this.notes.length === 0;
     if (this.finished && !wasFinished) this.finishedAt = performance.now();
-    this.matcher.start(this.notes.map((note) => note.midi));
+    // Après une reprise de mesure : notes rejouées non comptées jusqu'au pas de la fausse note, compté « après erreur ».
+    const time = this.view.playedTime;
+    const replaying = this.replayUntil !== undefined && time < this.replayUntil - 1e-6;
+    const errorStep = this.replayUntil !== undefined && Math.abs(time - this.replayUntil) < 1e-6;
+    if (this.replayUntil !== undefined && !replaying) this.replayUntil = undefined;
+    this.matcher.start(
+      this.notes.map((note) => note.midi),
+      { counting: !replaying, hadError: errorStep },
+    );
     this.notify();
   }
 
   /** Avance d'une position ; à la fin d'un passage de boucle, efface les couleurs pour repartir sur un passage propre. */
   private advance(): void {
     if (this.view.next()) {
+      this.replayUntil = undefined;
       // Bilan du passage qui vient de se terminer.
       const now = this.matcher.stats;
       this.lastPassAccuracy = accuracyOf({
@@ -209,6 +231,29 @@ export class Practice {
       this.loopPass++;
       this.view.clearMarks();
     }
+  }
+
+  /**
+   * Fausse note avec la reprise activée : la note reste rouge un instant, puis le curseur revient au début de la mesure
+   * (dans l'ordre de jeu) ; les touches enfoncées entre-temps sont ignorées.
+   */
+  private scheduleReplay(): void {
+    const time = this.view.playedTime;
+    this.replayUntil = Math.max(this.replayUntil ?? time, time);
+    clearTimeout(this.restartTimer);
+    this.restartTimer = window.setTimeout(() => {
+      this.restartTimer = undefined;
+      if (!this.active) return;
+      clearTimeout(this.appTimer);
+      this.view.moveMeasure(0);
+      this.prepareStep();
+    }, 600);
+  }
+
+  private cancelReplay(): void {
+    clearTimeout(this.restartTimer);
+    this.restartTimer = undefined;
+    this.replayUntil = undefined;
   }
 
   /** Fait sonner l'accompagnement du pas en cours, maintenant. */

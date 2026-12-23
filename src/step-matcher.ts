@@ -29,13 +29,19 @@ export class StepMatcher {
   private expected = new Set<number>();
   private found = new Set<number>();
   private hadError = false;
+  private counting = true;
   private readonly totals: PracticeStats = { hits: 0, lateHits: 0, wrongs: 0 };
 
-  /** Commence un pas avec les notes attendues (numéros MIDI, doublons ignorés). */
-  start(expected: Iterable<number>): void {
+  /**
+   * Commence un pas avec les notes attendues (numéros MIDI, doublons ignorés). `hadError` : une fausse note a déjà été
+   * jouée sur ce pas (ses notes compteront « après erreur ») ; `counting` faux : notes justes non comptées (passage
+   * rejoué après une reprise de mesure ; les fausses notes, elles, comptent toujours).
+   */
+  start(expected: Iterable<number>, options: { hadError?: boolean; counting?: boolean } = {}): void {
     this.expected = new Set(expected);
     this.found.clear();
-    this.hadError = false;
+    this.hadError = options.hadError ?? false;
+    this.counting = options.counting ?? true;
   }
 
   press(midi: number): PressResult {
@@ -46,8 +52,9 @@ export class StepMatcher {
     }
     if (this.found.has(midi)) return { kind: 'repeat', midi };
     this.found.add(midi);
-    if (this.hadError) this.totals.lateHits++;
-    else this.totals.hits++;
+    // Note rejouée après une reprise de mesure : ni juste ni après erreur.
+    if (this.counting && this.hadError) this.totals.lateHits++;
+    else if (this.counting) this.totals.hits++;
     return { kind: 'hit', midi, late: this.hadError, complete: this.isComplete };
   }
 

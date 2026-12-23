@@ -71,6 +71,8 @@ export class MidiInput {
   private readonly eventListeners = new Set<(event: MidiEvent) => void>();
   private readonly deviceListeners = new Set<(devices: MidiDevice[]) => void>();
   private sustainDown = false;
+  /** Filtre posé avant tout le reste (touches de commande) : true = événement gardé pour lui, ni noté ni diffusé. */
+  private interceptor?: (event: MidiEvent) => boolean;
   /**
    * Instants des envois récents au piano (horloge performance.now()), par type et par note (« on:60 », « off:60 »),
    * pour reconnaître un écho. Tous sont gardés : la fin d'une note est programmée à l'avance, parfois des secondes
@@ -188,6 +190,11 @@ export class MidiInput {
     return () => this.eventListeners.delete(listener);
   }
 
+  /** Pose (ou retire) le filtre des événements, appelé avant les écouteurs : il peut garder un événement pour lui. */
+  setInterceptor(interceptor: ((event: MidiEvent) => boolean) | undefined): void {
+    this.interceptor = interceptor;
+  }
+
   onDevicesChange(listener: (devices: MidiDevice[]) => void): () => void {
     this.deviceListeners.add(listener);
     return () => this.deviceListeners.delete(listener);
@@ -215,6 +222,7 @@ export class MidiInput {
     if (!event) return;
     // Si le piano renvoie les notes que l'app lui fait jouer, ce ne sont pas des notes jouées : on les ignore.
     if (this.isEcho(event)) return;
+    if (this.interceptor?.(event)) return;
     if (event.kind === 'note-on') this.pressed.add(event.note);
     else if (event.kind === 'note-off') this.pressed.delete(event.note);
     else this.sustainDown = event.down;

@@ -26,6 +26,8 @@ export interface TempoReport {
   durationMs: number;
   /** Mesures avec des notes manquées, fausses ou mal placées, de la plus touchée à la moins touchée. */
   measuresToRework: { measure: number; problems: number }[];
+  /** Commencé en cours de partition (depuis le curseur) : bilan affiché mais pas enregistré. */
+  partial: boolean;
 }
 
 export interface TempoState {
@@ -68,6 +70,7 @@ export class TempoPractice {
   private passStart: TimingStats = emptyTimingStats();
   private lastPassAccuracy?: number;
   private report?: TempoReport;
+  private partial = false;
   /** Mains jouées par l'utilisateur ; l'app joue les autres. */
   myHands: MyHands = 'both';
   /** Tic du métronome sur chaque temps pendant le morceau (le décompte a toujours lieu). */
@@ -105,8 +108,10 @@ export class TempoPractice {
     return [...this.judge.expectedAt(performance.now())];
   }
 
-  /** Démarre au début (de la boucle s'il y en a une), après une mesure de décompte. */
-  start(sound: SoundOutput, metronome: Metronome): void {
+  /**
+   * Démarre au début (de la boucle s'il y en a une), ou au curseur avec `fromCursor`, après une mesure de décompte.
+   */
+  start(sound: SoundOutput, metronome: Metronome, options: { fromCursor?: boolean } = {}): void {
     this.stop();
     this.view.clearMarks();
     this.judge.reset();
@@ -118,7 +123,8 @@ export class TempoPractice {
     this.passStart = emptyTimingStats();
     this.lastPassAccuracy = undefined;
     this.lastTime = -1;
-    this.view.restart();
+    this.partial = !!options.fromCursor && !this.view.loop;
+    if (!options.fromCursor) this.view.restart();
     this.active = true;
     this.player.accompanyOnly = true;
     this.player.myHands = this.myHands;
@@ -163,6 +169,7 @@ export class TempoPractice {
       measuresToRework: [...this.problems]
         .map(([measure, problems]) => ({ measure, problems }))
         .sort((a, b) => b.problems - a.problems || a.measure - b.measure),
+      partial: this.partial,
     };
     this.active = false;
     clearInterval(this.timer);
