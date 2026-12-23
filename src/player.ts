@@ -52,6 +52,8 @@ export class Player {
   private timer?: number;
   /** Instant prévu du prochain pas (horloge performance.now()). */
   private nextTime = 0;
+  /** Le pas sous le curseur a été programmé : le curseur avancera juste avant de programmer le suivant. */
+  private stepDone = false;
   private sound?: SoundOutput;
   private readonly sounding = new Map<number, number>();
   private readonly uiTimers = new Set<number>();
@@ -75,6 +77,7 @@ export class Player {
     if (this.view.atEnd) this.view.restart();
     this.sound = sound;
     this.playing = true;
+    this.stepDone = false; // reprise : le pas sous le curseur est (re)joué
     this.nextTime = performance.now() + 50;
     this.notify();
     this.tick();
@@ -94,6 +97,11 @@ export class Player {
 
   private tick(): void {
     while (this.playing && this.nextTime - performance.now() < LOOKAHEAD_MS) {
+      // Le curseur n'avance qu'ici, au plus LOOKAHEAD_MS avant que le pas suivant sonne : il montre le pas entendu.
+      if (this.stepDone) {
+        this.view.next();
+        this.stepDone = false;
+      }
       if (this.view.atEnd) {
         // Fin de partition : on laisse finir le dernier pas avant de s'arrêter.
         this.later(() => this.pause(), this.nextTime);
@@ -104,10 +112,7 @@ export class Player {
     if (this.playing) this.timer = window.setTimeout(() => this.tick(), TICK_MS);
   }
 
-  /**
-   * Fait sonner le pas sous le curseur à l'instant `at`, puis avance le curseur (avec au plus LOOKAHEAD_MS d'avance
-   * sur le son, imperceptible) et calcule l'instant du pas suivant.
-   */
+  /** Programme le pas sous le curseur à l'instant `at` et calcule l'instant du pas suivant ; le curseur reste dessus. */
   private playStep(at: number): void {
     const msPerWhole = wholeNoteMs(this.view.currentBpm * this.tempoFactor);
     const step = this.view.currentStep();
@@ -120,7 +125,7 @@ export class Player {
       }
     }
     this.nextTime = at + this.view.stepLengthWhole() * msPerWhole;
-    this.view.next();
+    this.stepDone = true;
     this.notify();
   }
 
