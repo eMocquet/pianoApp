@@ -175,3 +175,75 @@ body {
   fill: #d92d20;
   stroke: #d92d20;
 }
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem; /* cible tactile */
+}
+
+.choice input {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.hint-toggle {
+  margin-left: auto;
+}
+
+.chord-card {
+  text-align: center;
+  border: 3px solid transparent;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.chord-card[data-check='correct'] {
+  border-color: #1e9e4f;
+  background: #ecfdf3;
+}
+
+.chord-card[data-check='wrong'] {
+  border-color: #d92d20;
+  background: #fef3f2;
+}
+
+.chord-name {
+  margin: 0.5rem 0 0;
+  font-size: 3rem;
+  font-weight: 700;
+}
+
+.chord-symbol {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #52606d;
+}
+
+.chord-staff {
+  max-width: 30rem;
+  margin: 0 auto;
+}
+
+.chord-notes {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.feedback {
+  min-height: 1.6rem;
+  margin: 0.5rem 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.stats {
+  margin: 0;
+}

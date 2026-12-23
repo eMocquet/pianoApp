@@ -28,6 +28,7 @@ app.innerHTML = `
     <button id="connect" type="button">Connecter le piano</button>
     <button id="practice" type="button" disabled>Mode attente</button>
     <span class="separator"></span>
+    <a class="button" href="${import.meta.env.BASE_URL}entrainement.html">Entraînement</a>
     <a class="button" href="${import.meta.env.BASE_URL}midi-test.html">Test MIDI</a>
   </header>
   <p id="status" class="status" role="status"></p>

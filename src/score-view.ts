@@ -70,13 +70,21 @@ export class ScoreView {
   private loaded = false;
   private readonly marked = new Set<Element>();
 
-  constructor(container: HTMLElement) {
+  /** `compact` : sans titre, compositeur ni curseur (accord isolé du mode entraînement). */
+  constructor(
+    container: HTMLElement,
+    private readonly options: { compact?: boolean } = {},
+  ) {
+    const full = !options.compact;
     this.osmd = new OpenSheetMusicDisplay(container, {
       autoResize: true,
       backend: 'svg',
-      drawTitle: true,
-      drawComposer: true,
-      followCursor: true,
+      drawTitle: full,
+      drawSubtitle: full,
+      drawComposer: full,
+      drawPartNames: full,
+      drawMeasureNumbers: full,
+      followCursor: full,
     });
   }
 
@@ -90,8 +98,10 @@ export class ScoreView {
     this.osmd.render();
     const t2 = performance.now();
     this.loaded = true;
-    this.osmd.cursor.reset();
-    this.osmd.cursor.show();
+    if (!this.options.compact) {
+      this.osmd.cursor.reset();
+      this.osmd.cursor.show();
+    }
     return { loadMs: t1 - t0, renderMs: t2 - t1 };
   }
 

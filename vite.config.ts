@@ -10,11 +10,12 @@ export default defineConfig({
   build: {
     // OpenSheetMusicDisplay pèse à lui seul ~1,5 Mo : seuil d'alerte relevé en conséquence.
     chunkSizeWarningLimit: 1600,
-    // Deux pages : l'app (index.html) et la page de test MIDI (midi-test.html).
+    // Trois pages : l'app (index.html), l'entraînement aux accords (entrainement.html) et le test MIDI (midi-test.html).
     rolldownOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         midiTest: resolve(import.meta.dirname, 'midi-test.html'),
+        training: resolve(import.meta.dirname, 'entrainement.html'),
       },
     },
   },
