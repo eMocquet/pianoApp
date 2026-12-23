@@ -42,6 +42,8 @@ const PATHS = {
   // Réécoute d'une prise : casque.
   replay: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
   weak: '<path d="M3 6c3 0 4 11 9 11s6-11 9-11"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/>',
+  // Gammes et arpèges : notes en escalier.
+  scales: '<circle cx="5" cy="18" r="2"/><circle cx="10" cy="14" r="2"/><circle cx="15" cy="10" r="2"/><circle cx="20" cy="6" r="2"/>',
   // Suivi de pratique : barres qui montent.
   stats: '<path d="M4 20h16"/><path d="M7 16v-4M12 16V8M17 16V5"/>',
   // Parcours d'étude : escalier qui monte.

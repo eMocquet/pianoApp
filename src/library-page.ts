@@ -91,6 +91,7 @@ app.innerHTML = `
       <span class="separator"></span>
       <a class="button icon-button" href="${base}entrainement.html" ${labelled('Accords', 'Entraînement aux accords')}>${icon('chords')}</a>
       <a class="button icon-button" href="${base}lecture.html" ${labelled('Lecture de notes', 'Entraînement à la lecture de notes : une note sur la portée, à trouver au piano')}>${icon('reading')}</a>
+      <a class="button icon-button" href="${base}gammes.html" ${labelled('Gammes et arpèges', 'Gammes et arpèges : exercice généré dans toutes les tonalités, avec les doigtés')}>${icon('scales')}</a>
       <a class="button icon-button" href="${base}pratique.html" ${labelled('Suivi de pratique', 'Suivi de pratique : temps joué par jour, jours d’affilée, progression par partition')}>${icon('stats')}</a>
       <a class="button icon-button" href="${base}midi-test.html" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
       <a class="button icon-button" href="${base}aide.html" ${labelled('Aide', "Aide : écrans, imports, sauvegarde, raccourcis, touches de commande (?)")}>${icon('help')}</a>

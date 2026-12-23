@@ -10,7 +10,7 @@ export default defineConfig({
   build: {
     // OpenSheetMusicDisplay pèse à lui seul ~1,5 Mo : seuil d'alerte relevé en conséquence.
     chunkSizeWarningLimit: 1600,
-    // Neuf pages (le suivi de pratique, pratique.html, en plus) : la bibliothèque (index.html, accueil), la partition (partition.html?id=…), la saisie au piano
+    // Dix pages (suivi de pratique et gammes en plus) : la bibliothèque (index.html, accueil), la partition (partition.html?id=…), la saisie au piano
     // (saisie.html?id=…), la mise en pages pour l'impression ou le PDF (impression.html?id=…), l'aide (aide.html),
     // l'entraînement aux accords (entrainement.html), la lecture de notes (lecture.html) et le test MIDI (midi-test.html).
     rolldownOptions: {
@@ -24,6 +24,7 @@ export default defineConfig({
         training: resolve(import.meta.dirname, 'entrainement.html'),
         reading: resolve(import.meta.dirname, 'lecture.html'),
         practice: resolve(import.meta.dirname, 'pratique.html'),
+        scales: resolve(import.meta.dirname, 'gammes.html'),
       },
     },
   },

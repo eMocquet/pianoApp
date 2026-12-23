@@ -259,6 +259,36 @@ export async function createScore(info: { title: string; composer: string }, mod
 }
 
 /**
+ * Enregistre un exercice généré (gamme, arpège) : une fiche par configuration (`key`), réécrite si elle existe déjà,
+ * avec ses réglages et ses scores ; rangée dans l'œuvre « Gammes et arpèges ».
+ */
+export async function saveExerciseScore(key: string, title: string, xml: string, measures: number): Promise<ScoreEntry> {
+  const hash = `exercice:${key}`;
+  const data = new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' });
+  const existing = await findByHash(hash);
+  const entry: ScoreEntry = existing
+    ? { ...existing, title, size: data.size, measures, fileStamp: newStamp() }
+    : {
+        id: crypto.randomUUID(),
+        title,
+        composer: '',
+        difficulty: 1,
+        work: 'Gammes et arpèges',
+        tags: ['exercice'],
+        fileName: `${title}.musicxml`,
+        source: 'musicxml',
+        size: data.size,
+        hash,
+        measures,
+        addedAt: new Date().toISOString(),
+        settings: {},
+        results: [],
+      };
+  await addScore(entry, data);
+  return entry;
+}
+
+/**
  * Enregistre une partition saisie : son modèle, et le MusicXML qui en est tiré (titre et compositeur de la fiche).
  * Les réglages gardés hors de la partition (boucle, mesure) sont remis dans ses bornes.
  */

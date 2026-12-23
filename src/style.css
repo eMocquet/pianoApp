@@ -1558,3 +1558,34 @@ body.focus-mode .focus-exit:focus-visible {
 .score-progress td:first-child {
   width: auto;
 }
+
+/* Gammes et arpèges (gammes.html) : réglages, aperçu de la partition, boutons pour la travailler. */
+.scale-preview h2 {
+  font-size: 1.15rem;
+}
+.scale-staff {
+  overflow-x: auto;
+}
+.scale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.scale-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 0.4rem;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.scale-actions button.primary {
+  background: #1f2933;
+  border-color: #1f2933;
+  color: #fff;
+}

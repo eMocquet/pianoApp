@@ -49,6 +49,7 @@ app.innerHTML = `
       <a href="#pdf">PDF et impression</a>
       <a href="#accords">Entraînement aux accords</a>
       <a href="#lecture">Lecture de notes</a>
+      <a href="#gammes">Gammes et arpèges</a>
       <a href="#pratique">Suivi de pratique</a>
       <a href="#depannage">En cas de souci</a>
     </nav>
@@ -77,6 +78,7 @@ app.innerHTML = `
         [ic('storage', 'Stockage'), 'garder la bibliothèque dans un dossier de l’appareil (voir <a href="#stockage">Stockage</a>)'],
         [ic('chords', 'Accords'), 'entraînement aux accords'],
         [ic('reading', 'Lecture de notes'), 'entraînement à la lecture de notes (voir <a href="#lecture">Lecture de notes</a>)'],
+        [ic('scales', 'Gammes et arpèges'), 'exercice de gamme ou d’arpège dans toutes les tonalités, avec les doigtés (voir <a href="#gammes">Gammes et arpèges</a>)'],
         [ic('stats', 'Suivi de pratique'), 'temps joué par jour, jours d’affilée, progression par partition (voir <a href="#pratique">Suivi de pratique</a>)'],
         [ic('pulse', 'Test MIDI'), 'test de la liaison avec le piano'],
         [ic('help', 'Aide'), 'cette page'],
@@ -289,6 +291,18 @@ app.innerHTML = `
         <li><strong>N'importe quelle octave</strong> : pour débuter, un do joué à n'importe quelle hauteur compte pour un do. Sinon, il faut la bonne touche (do4 = do central).</li>
         <li><strong>Afficher le nom</strong> : donne la réponse, nom et touche.</li>
       </ul>
+    </section>
+
+    <section id="gammes">
+      <h2>Gammes et arpèges</h2>
+      <p>${ic('scales', 'Gammes et arpèges')} dans la Bibliothèque. L'app écrit l'exercice, montée puis descente, et l'affiche aussitôt :</p>
+      <ul>
+        <li><strong>Exercice</strong> : gamme majeure, mineure naturelle, harmonique ou mélodique (6e et 7e haussées en montant, naturelle en descendant), arpège majeur ou mineur.</li>
+        <li><strong>Tonalité</strong> : les 12 tonalités majeures ou mineures, avec leur armure et les altérations exactes (do♯ en ré mineur harmonique, fa𝄪 en sol♯ mineur) ; « Au hasard » en tire une autre.</li>
+        <li><strong>Mains</strong> : droite, gauche, ou les deux en mouvement parallèle (une ou deux octaves d'écart) ; <strong>étendue</strong> 1 ou 2 octaves ; <strong>rythme</strong> en noires ou en croches ; <strong>tempo</strong> écrit de 40 à 120 à la noire.</li>
+        <li><strong>Doigtés</strong> usuels au-dessus des notes de la main droite, au-dessous pour la gauche, pour toutes les gammes majeures et les mineures courantes ; pour les arpèges, seulement sur les accords de touches blanches (do, fa, sol majeur ; la, ré, mi mineur). Ailleurs, la page le dit plutôt que de deviner.</li>
+      </ul>
+      <p>« Travailler en mesure » ou « Mode attente » range l'exercice dans la bibliothèque (œuvre « Gammes et arpèges », une fiche par réglage, retrouvée avec ses scores quand on y revient) et l'ouvre dans l'écran Partition : boucle, <a href="#montee-tempo">montée de tempo</a>, <a href="#nuances">nuances</a> et <a href="#reecoute">réécoute</a> y servent comme pour un morceau.</p>
     </section>
 
     <section id="pratique">

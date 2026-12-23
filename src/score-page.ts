@@ -887,6 +887,7 @@ const METRONOME_KEY = 'pianoApp.metronome';
 const exerciseSelect = $<HTMLSelectElement>('exercise');
 const metronomeBox = $<HTMLInputElement>('metronome');
 exerciseSelect.value = exercise;
+showPracticeButton(); // icône et nom de l'exercice gardé (en mesure ou mode attente) dès l'ouverture
 metronomeBox.checked = tempo.metronomeOn = localStorage.getItem(METRONOME_KEY) !== 'off';
 exerciseSelect.addEventListener('change', () => {
   practice.stop();
