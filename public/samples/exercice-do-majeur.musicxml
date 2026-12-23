@@ -3,7 +3,6 @@
 <!-- Exercice écrit pour pianoApp, libre de droits : gamme de do majeur et cadence, avec les indications de la première version. -->
 <score-partwise version="4.0">
   <work><work-title>Exercice en do majeur</work-title></work>
-  <identification><creator type="composer">pianoApp</creator></identification>
   <part-list>
     <score-part id="P1"><part-name>Piano</part-name></score-part>
   </part-list>

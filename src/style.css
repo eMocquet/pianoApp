@@ -461,3 +461,55 @@ body:has(.keyboard-dock) {
   border-color: #1f2933;
   color: #f5f7fa;
 }
+
+/* Écran Partition en pleine hauteur : bloc du haut, partition (hauteur restante, défilement interne), clavier. */
+body.score-page {
+  height: 100dvh;
+  min-height: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+body.score-page #app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+body.score-page .score {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-bottom: 0.5rem;
+}
+
+body.score-page .keyboard-dock {
+  position: static;
+}
+
+.subbar select {
+  min-height: 2.5rem;
+  border: 1px solid #52606d;
+  border-radius: 0.4rem;
+  font: inherit;
+}
+
+.subbar input[type='range'] {
+  width: 9rem;
+  vertical-align: middle;
+}
+
+.subbar .separator {
+  background: #52606d;
+}
+
+/* Un réglage du panneau passe à la ligne d'un seul bloc ; un trait le sépare du suivant. */
+.subbar .group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  padding-right: 0.6rem;
+  margin-right: 0.2rem;
+  border-right: 1px solid #52606d;
+}

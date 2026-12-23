@@ -1,5 +1,7 @@
 import type { MidiEvent, MidiInput } from './midi';
+import { isMine, playNotes, wholeNoteMs, type MyHands } from './player';
 import type { ScoreView, StepNote } from './score-view';
+import type { SoundOutput } from './sound';
 import { StepMatcher, type PracticeStats } from './step-matcher';
 
 /** Bilan d'un morceau (ou d'un passage de boucle). */
@@ -56,6 +58,16 @@ export class Practice {
   /** Compteurs au début du passage de boucle en cours, pour le bilan du passage. */
   private passStart: PracticeStats = { hits: 0, lateHits: 0, wrongs: 0 };
   private lastPassAccuracy?: number;
+  /** Notes du pas en cours que joue l'app (accompagnement), et si elles ont déjà sonné. */
+  private appNotes: StepNote[] = [];
+  private appPlayed = false;
+  private appTimer?: number;
+  /** Mains jouées par l'utilisateur : les autres sont jouées par l'app et ne sont ni attendues ni comptées. */
+  myHands: MyHands = 'both';
+  /** Facteur de tempo, pour la durée des pas que l'app joue seule. */
+  tempoFactor = 1;
+  /** Son de l'accompagnement (le piano ou le synthétiseur). */
+  sound?: () => SoundOutput;
 
   constructor(
     private readonly view: ScoreView,
@@ -109,6 +121,8 @@ export class Practice {
 
   stop(): void {
     this.active = false;
+    clearTimeout(this.appTimer);
+    if (this.myHands !== 'both') this.sound?.().allOff();
     this.notify();
   }
 
@@ -120,7 +134,8 @@ export class Practice {
   }
 
   private handle(event: MidiEvent): void {
-    if (!this.active || this.finished || event.kind !== 'note-on') return;
+    // Pendant un pas que l'app joue seule, les touches enfoncées ne comptent pas.
+    if (!this.active || this.finished || event.kind !== 'note-on' || this.notes.length === 0) return;
     const result = this.matcher.press(event.note);
     if (result.kind === 'wrong') {
       this.lastWrong = result.midi;
@@ -130,6 +145,8 @@ export class Practice {
         if (this.matcher.remaining.includes(note.midi)) this.view.mark(note.note, 'wrong');
       }
     } else if (result.kind === 'hit') {
+      // L'accompagnement du pas sonne avec la première bonne note.
+      if (!this.appPlayed) this.playApp();
       for (const note of this.notes) {
         if (note.midi === result.midi) this.view.mark(note.note, result.late ? 'late' : 'ok');
       }
@@ -142,14 +159,34 @@ export class Practice {
     this.notify();
   }
 
-  /** Prépare le pas sous le curseur ; saute les positions sans note à jouer (silences, suites de liaison). */
+  /**
+   * Prépare le pas sous le curseur : sépare les notes de l'utilisateur de celles de l'app (accompagnement), saute les
+   * positions sans note (silences, suites de liaison). Un pas où seule l'app joue est joué par elle, puis le curseur
+   * avance après sa durée, au tempo réglé.
+   */
   private prepareStep(): void {
+    clearTimeout(this.appTimer);
     this.lastWrong = undefined;
-    this.notes = this.view.currentStep();
+    this.appPlayed = false;
     // Garde-fou : une boucle sans aucune note à jouer ferait tourner cette recherche indéfiniment.
-    for (let skipped = 0; this.notes.length === 0 && !this.view.atEnd && skipped < 10_000; skipped++) {
+    for (let skipped = 0; skipped < 10_000; skipped++) {
+      const step = this.view.currentStep();
+      this.notes = step.filter((note) => isMine(note.hand, this.myHands));
+      this.appNotes = step.filter((note) => !isMine(note.hand, this.myHands));
+      if (this.notes.length > 0 || this.view.atEnd) break;
+      if (this.appNotes.length > 0) {
+        this.playApp();
+        const wait = this.view.stepLengthWhole() * wholeNoteMs(this.view.currentBpm * this.tempoFactor);
+        this.appTimer = window.setTimeout(() => {
+          if (!this.active) return;
+          this.advance();
+          this.prepareStep();
+        }, wait);
+        this.matcher.start([]);
+        this.notify();
+        return;
+      }
       this.advance();
-      this.notes = this.view.currentStep();
     }
     const wasFinished = this.finished;
     this.finished = this.notes.length === 0;
@@ -172,6 +209,14 @@ export class Practice {
       this.loopPass++;
       this.view.clearMarks();
     }
+  }
+
+  /** Fait sonner l'accompagnement du pas en cours, maintenant. */
+  private playApp(): void {
+    this.appPlayed = true;
+    const sound = this.sound?.();
+    if (!sound || this.appNotes.length === 0) return;
+    playNotes(sound, this.appNotes, performance.now(), wholeNoteMs(this.view.currentBpm * this.tempoFactor));
   }
 
   /** La boucle a changé : on repart de son début (ou du début de la partition si elle est retirée). */

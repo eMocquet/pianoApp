@@ -26,7 +26,19 @@ export interface StepNote {
   hand?: Hand;
   /** La note de la partition, qui survit aux nouveaux rendus (contrairement à son dessin) : c'est elle qu'on colore. */
   note: Note;
+  /** Durée à faire sonner, en rondes (1 = ronde, 0,25 = noire), notes liées comprises. */
+  durationWhole: number;
 }
+
+/** Durée d'une note en rondes ; une note qui commence une liaison de durée dure jusqu'au bout de la liaison. */
+function soundingLength(note: Note): number {
+  const tie = note.NoteTie;
+  if (tie && tie.StartNote === note) return tie.Notes.reduce((total, tied) => total + tied.Length.RealValue, 0);
+  return note.Length.RealValue;
+}
+
+/** Tempo par défaut quand la partition n'en indique pas (noires par minute). */
+const DEFAULT_BPM = 100;
 
 /** Résultat affiché sur une note : vert (juste), orange (juste après une fausse note), rouge (pas encore trouvée après une fausse note). */
 export type NoteMark = 'ok' | 'late' | 'wrong';
@@ -103,6 +115,8 @@ export class ScoreView {
   /** Couleurs posées, retenues sur les notes de la partition et repeintes après chaque rendu (zoom, redimensionnement). */
   private readonly marks = new Map<Note, NoteMark>();
   private noteNames: NoteNames = 'off';
+  /** Vrai pendant un rendu lancé par cette classe (renderFitted), pour ne pas réajuster deux fois. */
+  private rendering = false;
   private handColors = false;
   /** Boucle sur un passage : mesures de `from` à `to` (numérotées à partir de 1), bornes comprises. */
   private loopRange?: { from: number; to: number };
@@ -126,6 +140,9 @@ export class ScoreView {
       followCursor: full,
       // Un rendu recrée tous les dessins, y compris ceux qu'OSMD lance seul (autoResize) : on repeint les couleurs.
       onRender: () => {
+        // Rendu lancé par OSMD seul (autoResize) : réajuster l'étirement juste après, hors de ce rappel.
+        if (!this.rendering) requestAnimationFrame(() => this.adjustStretch() && this.osmd.render());
+        if (this.options.compact) this.centerContent();
         this.drawLoopZone();
         this.paintHands();
         this.repaintMarks();
@@ -142,7 +159,11 @@ export class ScoreView {
     const t0 = performance.now();
     await this.osmd.load(content, title);
     const t1 = performance.now();
-    this.osmd.render();
+    const rules = this.osmd.EngravingRules;
+    rules.StretchLastSystemLine = false;
+    // Nom d'instrument devant les portées seulement s'il y en a plusieurs : seul, « Piano » décale la partition sans rien apprendre.
+    rules.RenderPartNames = !this.options.compact && this.osmd.Sheet.Instruments.length > 1;
+    this.renderFitted();
     const t2 = performance.now();
     this.loaded = true;
     if (!this.options.compact) {
@@ -150,6 +171,51 @@ export class ScoreView {
       this.osmd.cursor.show();
     }
     return { loadMs: t1 - t0, renderMs: t2 - t1 };
+  }
+
+  /**
+   * Mode compact (accord isolé) : OSMD dessine contre sa marge gauche, la page restant vide à droite.
+   * On décale le dessin pour centrer son contenu réel dans le cadre.
+   */
+  private centerContent(): void {
+    const svg = this.container.querySelector('svg');
+    if (!svg) return;
+    svg.style.transform = '';
+    const frame = svg.getBoundingClientRect();
+    const boxes = [...svg.children]
+      .map((child) => child.getBoundingClientRect())
+      .filter((box) => box.width > 0);
+    if (boxes.length === 0) return;
+    const left = Math.min(...boxes.map((box) => box.left));
+    const right = Math.max(...boxes.map((box) => box.right));
+    const shift = frame.left + frame.width / 2 - (left + right) / 2;
+    svg.style.transform = `translateX(${shift.toFixed(1)}px)`;
+  }
+
+  /** Rend la partition, puis une seconde fois si l'étirement de sa dernière ligne doit changer. */
+  private renderFitted(): void {
+    this.rendering = true;
+    try {
+      this.osmd.render();
+      if (this.adjustStretch()) this.osmd.render();
+    } finally {
+      this.rendering = false;
+    }
+  }
+
+  /**
+   * Une partition qui tient sur une seule ligne est étirée sur toute la largeur (sinon OSMD la laisse courte, calée à
+   * gauche) ; au-delà, la dernière ligne garde sa largeur naturelle, pour ne pas étirer une ou deux mesures finales.
+   * Renvoie true si le réglage a changé (un nouveau rendu est alors nécessaire).
+   */
+  private adjustStretch(): boolean {
+    if (this.options.compact) return false; // accord isolé de l'entraînement : pas d'étirement
+    const pages = this.osmd.GraphicSheet?.MusicPages ?? [];
+    const systems = pages.reduce((count, page) => count + page.MusicSystems.length, 0);
+    const stretch = systems === 1;
+    if (systems === 0 || this.osmd.EngravingRules.StretchLastSystemLine === stretch) return false;
+    this.osmd.EngravingRules.StretchLastSystemLine = stretch;
+    return true;
   }
 
   get isLoaded(): boolean {
@@ -259,6 +325,7 @@ export class ScoreView {
         midi: midiOf(graphicalNote),
         hand: handOf(graphicalNote.sourceNote),
         note: graphicalNote.sourceNote,
+        durationWhole: soundingLength(graphicalNote.sourceNote),
       }));
   }
 
@@ -371,6 +438,31 @@ export class ScoreView {
     return noteheadsOf(chord).get(graphicalNote);
   }
 
+  /** Tempo à la position du curseur, en noires par minute (changements de tempo de la partition compris). */
+  get currentBpm(): number {
+    if (!this.loaded) return DEFAULT_BPM;
+    const bpm = this.osmd.cursor.Iterator.CurrentBpm || this.osmd.Sheet.DefaultStartTempoInBpm;
+    return bpm > 0 ? bpm : DEFAULT_BPM;
+  }
+
+  /**
+   * Durée, en rondes, entre la position du curseur et la suivante (sans bouger le curseur). En fin de partition
+   * ou de boucle : ce qui reste de la mesure en cours.
+   */
+  stepLengthWhole(): number {
+    if (!this.loaded || this.atEnd) return 0;
+    const iterator = this.osmd.cursor.Iterator;
+    const measure = iterator.CurrentMeasure;
+    const restOfMeasure =
+      measure.AbsoluteTimestamp.RealValue + measure.Duration.RealValue - iterator.CurrentSourceTimestamp.RealValue;
+    const next = iterator.clone();
+    next.moveToNext();
+    const leavesLoop = !!this.loopRange && next.CurrentMeasureIndex + 1 > this.loopRange.to;
+    if (next.EndReached || leavesLoop) return restOfMeasure > 0 ? restOfMeasure : 0.25;
+    const length = next.CurrentEnrolledTimestamp.RealValue - iterator.CurrentEnrolledTimestamp.RealValue;
+    return length > 0 ? length : 0.25;
+  }
+
   /** Numéro de la mesure sous le curseur (à partir de 1). */
   get currentMeasure(): number {
     return this.loaded ? this.osmd.cursor.Iterator.CurrentMeasureIndex + 1 : 0;
@@ -388,7 +480,7 @@ export class ScoreView {
   setZoom(value: number): void {
     const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(value * 10) / 10));
     this.osmd.Zoom = zoom;
-    if (this.loaded) this.osmd.render(); // les couleurs sont repeintes par onRender
+    if (this.loaded) this.renderFitted(); // les couleurs sont repeintes par onRender
   }
 
   zoomIn(): void {

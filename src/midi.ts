@@ -12,6 +12,9 @@ export interface MidiDevice {
   connected: boolean;
 }
 
+/** Délai pendant lequel une note reçue juste après avoir été envoyée au piano est prise pour son écho et ignorée. */
+const ECHO_WINDOW_MS = 150;
+
 const NOTE_ON = 0x90;
 const NOTE_OFF = 0x80;
 const CONTROL_CHANGE = 0xb0;
@@ -58,6 +61,12 @@ export class MidiInput {
   private readonly eventListeners = new Set<(event: MidiEvent) => void>();
   private readonly deviceListeners = new Set<(devices: MidiDevice[]) => void>();
   private sustainDown = false;
+  /**
+   * Instants des envois récents au piano (horloge performance.now()), par type et par note (« on:60 », « off:60 »),
+   * pour reconnaître un écho. Tous sont gardés : la fin d'une note est programmée à l'avance, parfois des secondes
+   * après son début.
+   */
+  private readonly sent = new Map<string, number[]>();
 
   static get isSupported(): boolean {
     return typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator;
@@ -90,6 +99,53 @@ export class MidiInput {
       manufacturer: input.manufacturer ?? '',
       connected: input.state === 'connected',
     }));
+  }
+
+  /** Sortie MIDI vers le piano : celle qui porte le nom d'une entrée branchée, sinon la première branchée. */
+  private get output(): MIDIOutput | undefined {
+    if (!this.access) return undefined;
+    const outputs = [...this.access.outputs.values()].filter((output) => output.state === 'connected');
+    const inputNames = new Set(this.devices.filter((device) => device.connected).map((device) => device.name));
+    return outputs.find((output) => output.name && inputNames.has(output.name)) ?? outputs[0];
+  }
+
+  /** Nom de la sortie MIDI utilisée pour faire sonner le piano, s'il y en a une. */
+  get outputName(): string | undefined {
+    const output = this.output;
+    return output ? (output.name ?? 'Appareil MIDI sans nom') : undefined;
+  }
+
+  /**
+   * Envoie un message MIDI au piano. `at` (horloge performance.now()) le programme à l'avance : le navigateur
+   * l'envoie au bon moment, plus régulièrement qu'une minuterie. Renvoie false sans sortie MIDI.
+   */
+  send(data: number[], at?: number): boolean {
+    const output = this.output;
+    if (!output) return false;
+    output.send(data, at);
+    const type = data[0] & 0xf0;
+    if (type === NOTE_ON || type === NOTE_OFF) {
+      const kind = type === NOTE_ON && data[2] > 0 ? 'on' : 'off';
+      const key = `${kind}:${data[1]}`;
+      this.sent.set(key, [...(this.sent.get(key) ?? []), at ?? performance.now()]);
+    }
+    return true;
+  }
+
+  /** Vrai si l'événement reçu est l'écho d'une note envoyée au piano au même moment (à ECHO_WINDOW_MS près). */
+  private isEcho(event: MidiEvent): boolean {
+    if (event.kind === 'sustain') return false;
+    const key = `${event.kind === 'note-on' ? 'on' : 'off'}:${event.note}`;
+    const times = this.sent.get(key);
+    if (!times) return false;
+    // Ménage : les envois passés depuis longtemps ne serviront plus.
+    const recent = times.filter((time) => time > performance.now() - 5_000);
+    if (recent.length) this.sent.set(key, recent);
+    else this.sent.delete(key);
+    const index = recent.findIndex((time) => Math.abs(event.time - time) < ECHO_WINDOW_MS);
+    if (index < 0) return false;
+    recent.splice(index, 1); // un envoi n'explique qu'un seul écho
+    return true;
   }
 
   /** Notes enfoncées en ce moment, en numéros MIDI croissants. */
@@ -127,6 +183,8 @@ export class MidiInput {
 
   private handle(event: MidiEvent | undefined): void {
     if (!event) return;
+    // Si le piano renvoie les notes que l'app lui fait jouer, ce ne sont pas des notes jouées : on les ignore.
+    if (this.isEcho(event)) return;
     if (event.kind === 'note-on') this.pressed.add(event.note);
     else if (event.kind === 'note-off') this.pressed.delete(event.note);
     else this.sustainDown = event.down;

@@ -1,13 +1,17 @@
 import './style.css';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { VirtualKeyboard } from './keyboard';
+import { Player, type MyHands, type PlayerState } from './player';
 import { Practice, type PracticeReport, type PracticeState } from './practice';
+import { SoundChooser } from './sound';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
 
 const SAMPLE_URL = `${import.meta.env.BASE_URL}samples/exercice-do-majeur.musicxml`;
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Élément #app introuvable');
+// Mise en page pleine hauteur : la partition occupe l'espace entre le bloc du haut et le clavier, et y défile.
+document.body.classList.add('score-page');
 
 app.innerHTML = `
   <div class="topbar">
@@ -17,7 +21,6 @@ app.innerHTML = `
       Ouvrir…
       <input id="file" type="file" accept=".musicxml,.xml,.mxl" hidden />
     </label>
-    <button id="sample" type="button">Exemple</button>
     <span class="separator"></span>
     <button id="reset" type="button" title="Début (Origine)">⏮</button>
     <button id="prev" type="button" title="Précédent (←)">◀</button>
@@ -28,23 +31,39 @@ app.innerHTML = `
     <button id="zoom-in" type="button" title="Zoom avant (+)">+</button>
     <button id="names" type="button" title="Noms des notes sous les têtes (N)"></button>
     <button id="hands" type="button" title="Couleur par main : droite en bleu, gauche en violet (M)">Mains</button>
-    <button id="loop-toggle" type="button" title="Boucle sur un passage (B)" aria-expanded="false">Boucle</button>
+    <button id="loop-toggle" type="button" title="Réglages : boucle, mains jouées, tempo (B)" aria-expanded="false">Réglages</button>
     <span class="separator"></span>
     <button id="connect" type="button" title="Connecter le piano (MIDI)">Piano</button>
     <button id="practice" type="button" disabled>Mode attente</button>
+    <button id="play" type="button" title="Lecture automatique avec le son (P)">▶ Lecture</button>
     <span class="separator"></span>
     <a class="button" href="${import.meta.env.BASE_URL}entrainement.html" title="Entraînement aux accords">Accords</a>
     <a class="button" href="${import.meta.env.BASE_URL}midi-test.html" title="Test de la liaison MIDI">MIDI</a>
   </header>
   <div id="loop-panel" class="subbar" hidden>
-    <span>Boucle : mesures</span>
-    <input id="loop-from" type="number" inputmode="numeric" min="1" value="1" aria-label="Première mesure" />
-    <button id="loop-from-cursor" type="button" title="Première mesure = mesure du curseur">A = curseur</button>
-    <span>à</span>
-    <input id="loop-to" type="number" inputmode="numeric" min="1" value="1" aria-label="Dernière mesure" />
-    <button id="loop-to-cursor" type="button" title="Dernière mesure = mesure du curseur">B = curseur</button>
-    <span id="loop-count" class="muted"></span>
-    <button id="loop-apply" type="button">Activer</button>
+    <span class="group">
+      <span>Boucle : mesures</span>
+      <input id="loop-from" type="number" inputmode="numeric" min="1" value="1" aria-label="Première mesure" />
+      <button id="loop-from-cursor" type="button" title="Première mesure = mesure du curseur">A = curseur</button>
+      <span>à</span>
+      <input id="loop-to" type="number" inputmode="numeric" min="1" value="1" aria-label="Dernière mesure" />
+      <button id="loop-to-cursor" type="button" title="Dernière mesure = mesure du curseur">B = curseur</button>
+      <span id="loop-count" class="muted"></span>
+      <button id="loop-apply" type="button">Activer</button>
+    </span>
+    <label class="group">Je joue :
+      <select id="my-hands">
+        <option value="both">les deux mains</option>
+        <option value="right">main droite (l'app joue la gauche)</option>
+        <option value="left">main gauche (l'app joue la droite)</option>
+      </select>
+    </label>
+    <span class="group">
+      <label>Tempo : <input id="tempo" type="range" min="50" max="120" step="5" value="100" /></label>
+      <span id="tempo-value" class="value"></span>
+    </span>
+    <span class="group">Son : <span id="sound-label"></span></span>
+    <button id="sample" type="button" title="Ouvrir la partition d'exemple">Partition d'exemple</button>
   </div>
   <p id="practice-status" class="status practice-status" role="status" hidden></p>
   </div>
@@ -73,11 +92,49 @@ const practiceButton = $<HTMLButtonElement>('practice');
 const practiceStatus = $<HTMLParagraphElement>('practice-status');
 const practice = new Practice(view, midi, showPractice);
 const keyboard = new VirtualKeyboard($<HTMLElement>('keyboard'));
+const sounds = new SoundChooser(midi);
+practice.sound = () => sounds.current;
+const playButton = $<HTMLButtonElement>('play');
+const player = new Player(view, showPlayer);
+
+function showPlayer(state: PlayerState): void {
+  playButton.textContent = state.playing ? '⏸ Pause' : '▶ Lecture';
+  playButton.classList.toggle('active', state.playing);
+  showStatus();
+}
+
+async function togglePlay(): Promise<void> {
+  if (player.state.playing) {
+    player.pause();
+    return;
+  }
+  if (practice.state.active) practice.stop();
+  player.start(await sounds.prepare()); // préparer le son dans le geste de l'utilisateur (clic, touche)
+}
+playButton.addEventListener('click', () => void togglePlay());
+
+// Mains jouées par l'utilisateur et tempo, gardés d'une visite à l'autre.
+const myHandsSelect = $<HTMLSelectElement>('my-hands');
+const tempoInput = $<HTMLInputElement>('tempo');
+function applyMyHands(hands: MyHands): void {
+  myHandsSelect.value = hands;
+  player.myHands = practice.myHands = hands;
+  localStorage.setItem('pianoApp.myHands', hands);
+  practice.syncToCursor();
+}
+function applyTempo(percent: number): void {
+  tempoInput.value = String(percent);
+  player.tempoFactor = practice.tempoFactor = percent / 100;
+  localStorage.setItem('pianoApp.tempo', String(percent));
+  showStatus();
+}
+myHandsSelect.addEventListener('change', () => applyMyHands(myHandsSelect.value as MyHands));
+tempoInput.addEventListener('input', () => applyTempo(Number(tempoInput.value)));
 
 // Noms des notes : non → do ré mi → C D E, choix gardé d'une visite à l'autre.
 const NAMES_KEY = 'pianoApp.noteNames';
 const NAMES_CYCLE: NoteNames[] = ['off', 'fr', 'en'];
-const NAMES_LABELS: Record<NoteNames, string> = { off: 'Noms : non', fr: 'do ré mi', en: 'C D E' };
+const NAMES_LABELS: Record<NoteNames, string> = { off: 'Noms', fr: 'do ré mi', en: 'C D E' };
 const namesButton = $<HTMLButtonElement>('names');
 function applyNoteNames(names: NoteNames): void {
   view.setNoteNames(names);
@@ -112,7 +169,7 @@ const loopApply = $<HTMLButtonElement>('loop-apply');
 function showLoop(): void {
   const loop = view.loop;
   loopToggle.classList.toggle('active', !!loop);
-  loopToggle.textContent = loop ? `Boucle ${loop.from}–${loop.to}` : 'Boucle';
+  loopToggle.textContent = loop ? `Boucle ${loop.from}–${loop.to}` : 'Réglages';
   loopApply.textContent = loop ? 'Désactiver' : 'Activer';
   loopApply.classList.toggle('active', !!loop);
   const count = view.measureCount;
@@ -172,6 +229,10 @@ applyNoteNames(savedNames && NAMES_CYCLE.includes(savedNames) ? savedNames : 'of
  * du pas en cours ; sinon les notes sous le curseur.
  */
 function refreshKeyboard(): void {
+  if (player.state.playing) {
+    keyboard.update({ expected: player.state.sounding, pressed: midi.pressedNotes });
+    return;
+  }
   const state = practice.state;
   const step = view.currentStep();
   // Couleur par main : chaque touche à jouer prend la couleur de la main qui la joue.
@@ -191,6 +252,9 @@ let timingsText = '';
 
 function showStatus(): void {
   refreshKeyboard();
+  const percent = Math.round(player.tempoFactor * 100);
+  $('tempo-value').textContent = `${percent} % (♩ = ${Math.round(view.currentBpm * player.tempoFactor)})`;
+  $('sound-label').textContent = sounds.label;
   zoomLabel.textContent = `${Math.round(view.zoom * 100)} %`;
   if (!view.isLoaded) return;
   const position = view.atEnd ? 'fin de la partition' : `mesure ${view.currentMeasure}`;
@@ -279,6 +343,7 @@ async function open(content: string | Blob, title?: string): Promise<void> {
   status.classList.remove('error');
   try {
     practice.stop();
+    player.pause();
     timingsText = formatTimings(await view.load(content, title));
     showLoop();
     showStatus();
@@ -320,11 +385,17 @@ function showPiano(connected: { name: string }[]): void {
   connectButton.textContent = connected.length ? 'Piano ✓' : 'Aucun piano';
   connectButton.title = connected.length ? `Connecté : ${connected[0].name}` : 'Aucun appareil MIDI détecté';
   connectButton.disabled = connected.length > 0;
+  showStatus(); // la source du son peut changer (piano branché ou débranché)
 }
 
-practiceButton.addEventListener('click', () => {
-  if (practice.state.active) practice.stop();
-  else practice.start();
+practiceButton.addEventListener('click', async () => {
+  if (practice.state.active) {
+    practice.stop();
+    return;
+  }
+  player.pause();
+  if (practice.myHands !== 'both') await sounds.prepare(); // l'accompagnement a besoin du son
+  practice.start();
 });
 
 /** Déplacements du curseur : le mode attente reprend à la nouvelle position. */
@@ -361,13 +432,18 @@ const keys: Record<string, () => void> = {
   M: toggleHandColors,
   b: toggleLoopPanel,
   B: toggleLoopPanel,
+  p: () => void togglePlay(),
+  P: () => void togglePlay(),
 };
 document.addEventListener('keydown', (event) => {
   const action = keys[event.key];
-  if (!action || event.target instanceof HTMLInputElement) return;
+  if (!action || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
   event.preventDefault();
   action();
 });
 
+const savedHands = localStorage.getItem('pianoApp.myHands');
+applyMyHands(savedHands === 'right' || savedHands === 'left' ? savedHands : 'both');
+applyTempo(Number(localStorage.getItem('pianoApp.tempo')) || 100);
 showStatus();
 void openSample();

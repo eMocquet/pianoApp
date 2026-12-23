@@ -1,0 +1,149 @@
+import type { Hand, ScoreView, StepNote } from './score-view';
+import type { SoundOutput } from './sound';
+
+/** Mains que joue l'utilisateur ; l'app joue les autres (accompagnement). */
+export type MyHands = 'both' | 'right' | 'left';
+
+/** Une note de la main `hand` revient-elle à l'utilisateur ? Sans main connue (une seule portée) : oui. */
+export function isMine(hand: Hand | undefined, myHands: MyHands): boolean {
+  return myHands === 'both' || !hand || hand === myHands;
+}
+
+/** Durée d'une ronde en millisecondes, pour un tempo en noires par minute. */
+export function wholeNoteMs(bpm: number): number {
+  return (4 * 60_000) / bpm;
+}
+
+const VELOCITY = 80;
+/** Petit silence avant la note suivante, pour que deux notes identiques successives se détachent. */
+const RELEASE_GAP = 0.94;
+
+/** Fait sonner des notes de la partition à l'instant `at` ; renvoie les notes avec leurs instants de début et de fin. */
+export function playNotes(
+  sound: SoundOutput,
+  notes: StepNote[],
+  at: number,
+  msPerWhole: number,
+): { midi: number; start: number; end: number }[] {
+  return notes.map((note) => {
+    const end = at + note.durationWhole * msPerWhole * RELEASE_GAP;
+    sound.noteOn(note.midi, VELOCITY, at);
+    sound.noteOff(note.midi, end);
+    return { midi: note.midi, start: at, end };
+  });
+}
+
+/** Avance de programmation : les notes sont envoyées un peu avant leur instant, pour une lecture régulière. */
+const LOOKAHEAD_MS = 80;
+const TICK_MS = 25;
+
+export interface PlayerState {
+  playing: boolean;
+  /** Notes qui sonnent en ce moment (pour le clavier virtuel). */
+  sounding: number[];
+}
+
+/**
+ * Lecture automatique de la partition au tempo (réglable), à partir du curseur : le curseur avance, la boucle est
+ * suivie, et seules les mains qui ne sont pas celles de l'utilisateur sonnent (toutes s'il ne joue pas).
+ */
+export class Player {
+  private playing = false;
+  private timer?: number;
+  /** Instant prévu du prochain pas (horloge performance.now()). */
+  private nextTime = 0;
+  private sound?: SoundOutput;
+  private readonly sounding = new Map<number, number>();
+  private readonly uiTimers = new Set<number>();
+  /** Mains jouées par l'utilisateur pendant la lecture : l'app ne fait sonner que les autres. */
+  myHands: MyHands = 'both';
+  /** Facteur de tempo (1 = tempo de la partition). */
+  tempoFactor = 1;
+
+  constructor(
+    private readonly view: ScoreView,
+    private readonly onChange: (state: PlayerState) => void,
+  ) {}
+
+  get state(): PlayerState {
+    return { playing: this.playing, sounding: [...this.sounding.keys()].sort((a, b) => a - b) };
+  }
+
+  /** Démarre la lecture à la position du curseur (au début si la partition est terminée). */
+  start(sound: SoundOutput): void {
+    if (this.playing || !this.view.isLoaded) return;
+    if (this.view.atEnd) this.view.restart();
+    this.sound = sound;
+    this.playing = true;
+    this.nextTime = performance.now() + 50;
+    this.notify();
+    this.tick();
+  }
+
+  /** Met en pause : le curseur reste où il est, tout ce qui sonne est coupé. */
+  pause(): void {
+    if (!this.playing) return;
+    this.playing = false;
+    clearTimeout(this.timer);
+    for (const timer of this.uiTimers) clearTimeout(timer);
+    this.uiTimers.clear();
+    this.sound?.allOff();
+    this.sounding.clear();
+    this.notify();
+  }
+
+  private tick(): void {
+    while (this.playing && this.nextTime - performance.now() < LOOKAHEAD_MS) {
+      if (this.view.atEnd) {
+        // Fin de partition : on laisse finir le dernier pas avant de s'arrêter.
+        this.later(() => this.pause(), this.nextTime);
+        return;
+      }
+      this.playStep(this.nextTime);
+    }
+    if (this.playing) this.timer = window.setTimeout(() => this.tick(), TICK_MS);
+  }
+
+  /**
+   * Fait sonner le pas sous le curseur à l'instant `at`, puis avance le curseur (avec au plus LOOKAHEAD_MS d'avance
+   * sur le son, imperceptible) et calcule l'instant du pas suivant.
+   */
+  private playStep(at: number): void {
+    const msPerWhole = wholeNoteMs(this.view.currentBpm * this.tempoFactor);
+    const step = this.view.currentStep();
+    // « Les deux mains » : écoute complète. Sinon l'app ne joue que les mains qui ne sont pas celles de l'utilisateur.
+    const notes = this.myHands === 'both' ? step : step.filter((note) => !isMine(note.hand, this.myHands));
+    if (this.sound) {
+      for (const { midi, start, end } of playNotes(this.sound, notes, at, msPerWhole)) {
+        this.later(() => this.setSounding(midi, end), start);
+        this.later(() => this.clearSounding(midi, end), end);
+      }
+    }
+    this.nextTime = at + this.view.stepLengthWhole() * msPerWhole;
+    this.view.next();
+    this.notify();
+  }
+
+  private setSounding(midi: number, end: number): void {
+    this.sounding.set(midi, end);
+    this.notify();
+  }
+
+  private clearSounding(midi: number, end: number): void {
+    if (this.sounding.get(midi) === end) this.sounding.delete(midi);
+    this.notify();
+  }
+
+  /** Exécute `action` à l'instant `at` (horloge performance.now()), annulé par la pause. */
+  private later(action: () => void, at: number): void {
+    const timer = window.setTimeout(() => {
+      this.uiTimers.delete(timer);
+      if (this.playing) action();
+    }, Math.max(0, at - performance.now()));
+    this.uiTimers.add(timer);
+  }
+
+  private notify(): void {
+    this.onChange(this.state);
+  }
+}
