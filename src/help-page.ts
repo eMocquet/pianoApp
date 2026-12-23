@@ -150,6 +150,7 @@ app.innerHTML = `
         [ic('focus', 'Concentration'), 'partition seule, sans barre ni clavier ; en sortir par F, Échap, le petit bouton en haut à droite ou la touche de commande du piano'],
         [`${icon('target')}${icon('metronome')}${icon('stop')}`, 'démarrer l’exercice choisi dans les réglages (cible : mode attente, métronome : en mesure), carré : l’arrêter ; il faut d’abord connecter le piano'],
         [`${icon('play')}${icon('pause')}`, 'lecture ou pause : l’app joue la partition (par le piano s’il est branché, sinon par la tablette)'],
+        ['mesure 12', 'à droite de la barre : mesure du curseur (et, si la barre est assez large, temps de chargement et d’affichage)'],
       ])}
       <h3>${ic('menu', 'Menu')}</h3>
       ${keys([
@@ -157,6 +158,7 @@ app.innerHTML = `
         [ic('plug', 'Piano'), 'connecter le piano (MIDI) ; une fois connecté, l’entrée affiche son nom en vert'],
         [ic('names', 'Noms des notes'), 'sous les têtes : aucun, do ré mi, C D E (chaque toucher passe au suivant)'],
         [ic('hands', 'Couleur par main'), 'main droite en bleu, gauche en violet (✓ quand c’est actif)'],
+        [ic('study', 'Parcours d’étude'), 'apprendre le passage en boucle étape par étape (voir <a href="#parcours">Parcours d’étude</a>)'],
         [ic('weak', 'Points faibles'), 'met en boucle les mesures les plus ratées de tes derniers passages et lance l’exercice (voir <a href="#points-faibles">Points faibles</a>)'],
         [ic('settings', 'Réglages'), 'ouvre la barre des réglages (ci-dessous)'],
         [ic('help', 'Aide'), 'cette aide'],
@@ -187,6 +189,15 @@ app.innerHTML = `
         <li>entre les deux : il reste, le temps de consolider.</li>
       </ul>
       <p>Un message dit chaque changement. En mode attente, la partition attend tes notes : le tempo n'y règle que l'accompagnement, la montée ne s'y applique donc pas.</p>
+      <h3 id="parcours">Parcours d’étude d’un passage</h3>
+      <p>La méthode classique pour apprendre un passage difficile, guidée par l'app. Mettre le passage en boucle (sinon l'app prend les 4 mesures à partir du curseur), connecter le piano, puis ${ic('study', 'Parcours d’étude')} dans le menu ${icon('menu')}. Quatre étapes, toutes en mesure, sur le passage en boucle :</p>
+      <ol>
+        <li>main droite seule, à 60 % du tempo (l'app joue la main gauche) ;</li>
+        <li>main gauche seule, à 60 % ;</li>
+        <li>les deux mains, à 60 % ;</li>
+        <li>les deux mains, en accélérant par paliers de 5 % jusqu'au tempo visé (réglage « monter jusqu'à »).</li>
+      </ol>
+      <p>Une étape est validée par 2 passages de suite à 90 % de notes justes ou plus ; l'étape suivante se règle et démarre seule. La dernière se termine sur un passage réussi au tempo visé : « Passage maîtrisé ! ». Un bandeau sous la barre montre les étapes (✓ faites, en bleu celle en cours) et la progression ; « Reprendre » relance l'exercice arrêté, « Passer » saute une étape, « Quitter » abandonne. La progression est gardée avec la partition : à la réouverture, le parcours reprend à son étape. À la fin, la main jouée d'avant revient. Changer la boucle à la main arrête le parcours.</p>
       <h3 id="points-faibles">Points faibles</h3>
       <p>Chaque morceau joué en entier enregistre ses erreurs par mesure. ${ic('weak', 'Points faibles')} (menu ${icon('menu')}, fenêtre de fin de morceau, touche ${k('W')} ou touche de commande du piano) additionne les erreurs des 5 derniers passages, prend la mesure la plus ratée avec ses voisines ratées elles aussi (3 mesures au plus), la met en boucle et lance l'exercice. Avec la montée de tempo en mesure, le passage repart à 70 %.</p>
       <h3>Lecture et accompagnement</h3>

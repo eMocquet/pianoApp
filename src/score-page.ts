@@ -9,6 +9,7 @@ import { COMMANDS, COMMAND_KEY_STORAGE, PianoCommands, savedCommandKey, type Pia
 import { commandKeyboardSvg } from './command-keyboard';
 import { TempoPractice, type TempoReport, type TempoState } from './tempo-practice';
 import { DEFAULT_LADDER, nextTempo } from './tempo-ladder';
+import { STUDY_STEPS, REQUIRED_STREAK, skipStep, startStudy, stepTempo, studyPass, type StudyState } from './study-path';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
 import { bestAccuracy, getFile, getScore, updateScore, type ExerciseMode, type ScoreResult, type ScoreSettings, weakSpot } from './library';
 
@@ -32,6 +33,7 @@ app.innerHTML = `
         <span class="menu-separator" role="separator"></span>
         <button id="names" type="button" class="menu-item" role="menuitem" title="Aucun, do ré mi, C D E">${icon('names')}<span class="menu-label">Noms des notes</span><kbd>N</kbd></button>
         <button id="hands" type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" title="Main droite en bleu, main gauche en violet">${icon('hands')}<span class="menu-label">Couleur par main</span><kbd>M</kbd></button>
+        <button id="study" type="button" class="menu-item" role="menuitem" title="Apprendre le passage en boucle étape par étape : main droite, main gauche, deux mains lentement, puis jusqu'au tempo">${icon('study')}<span class="menu-label">Parcours d'étude</span></button>
         <button id="weak-spot" type="button" class="menu-item" role="menuitem" title="Met en boucle les mesures les plus ratées de tes derniers passages et lance l'exercice">${icon('weak')}<span class="menu-label">Points faibles</span><kbd>W</kbd></button>
         <button id="loop-toggle" type="button" class="menu-item" role="menuitem" aria-expanded="false" title="Boucle, main jouée, exercice, métronome, touches de commande, tempo, son">${icon('settings')}<span class="menu-label">Réglages</span><kbd>B</kbd></button>
         <span class="menu-separator" role="separator"></span>
@@ -52,6 +54,7 @@ app.innerHTML = `
     <span class="separator"></span>
     <button id="practice" type="button" class="icon-button" ${labelled('Mode attente', 'Exercice : connecter le piano d’abord')} disabled>${icon('target')}</button>
     <button id="play" type="button" class="icon-button" ${labelled('Lecture', 'Lecture automatique avec le son (P)')}>${icon('play')}</button>
+    <span class="toolbar-status" role="status"><span id="status-timings" class="status-timings"></span><span id="status-position" class="status-position">Chargement…</span></span>
   </header>
   <div id="loop-panel" class="subbar" hidden>
     <span class="group">
@@ -103,6 +106,13 @@ app.innerHTML = `
     </span>
     <span class="group">Son : <span id="sound-label"></span></span>
     <p id="command-help" class="command-help muted"></p>
+  </div>
+  <div id="study-bar" class="study-bar" hidden>
+    <ol id="study-steps" class="study-steps"></ol>
+    <span id="study-text" class="study-text"></span>
+    <button id="study-resume" type="button">Reprendre</button>
+    <button id="study-skip" type="button" title="Passer à l'étape suivante sans la valider">Passer</button>
+    <button id="study-quit" type="button" title="Quitter le parcours d'étude">Quitter</button>
   </div>
   <p id="practice-status" class="status practice-status" role="status" hidden></p>
   </div>
@@ -207,6 +217,7 @@ function climbTempo(state: TempoState): void {
   }
   if (state.loopPass === ladderPass || state.lastPassAccuracy === undefined) return;
   ladderPass = state.loopPass;
+  if (study) return studyLoopPass(state.lastPassAccuracy);
   if (!ladderBox.checked) return;
   const current = Math.round(player.tempoFactor * 100);
   const { tempo: next, change } = nextTempo(current, state.lastPassAccuracy, {
@@ -339,6 +350,11 @@ function toggleLoopPanel(): void {
 }
 
 function changeLoop(range: { from: number; to: number } | undefined): void {
+  // Boucle changée à la main pendant un parcours : il ne vaut plus pour ce passage.
+  if (study && !studySettingLoop && (range?.from !== study.from || range?.to !== study.to)) {
+    finishStudy();
+    showToast('Boucle changée : parcours d’étude arrêté', 2500);
+  }
   tempo.stop();
   view.setLoop(range);
   if (practice.state.active) practice.restartLoop();
@@ -410,8 +426,9 @@ function showStatus(): void {
   zoomLabel.textContent = `${Math.round(view.zoom * 100)} %`;
   if (!view.isLoaded) return;
   scheduleSave();
-  const position = view.atEnd ? 'fin de la partition' : `mesure ${view.currentMeasure}`;
-  status.textContent = `${timingsText} · Curseur : ${position}`;
+  // Dans la barre du haut, à droite : temps mesurés (cachés si la barre est étroite) et mesure du curseur.
+  $('status-timings').textContent = timingsText;
+  $('status-position').textContent = view.atEnd ? 'fin de la partition' : `mesure ${view.currentMeasure}`;
 }
 
 const reportDialog = $<HTMLDialogElement>('report');
@@ -568,6 +585,118 @@ async function workWeakSpot(): Promise<void> {
   if (!practiceButton.disabled) await startExercise(exercise);
 }
 $('weak-spot').addEventListener('click', () => void workWeakSpot());
+
+// Parcours d'étude d'un passage (src/study-path.ts) : mains séparées puis ensemble, lentement puis au tempo.
+let study: StudyState | undefined;
+let studySettingLoop = false;
+let studyTimer: number | undefined;
+const studyBar = $<HTMLDivElement>('study-bar');
+
+function showStudy(): void {
+  studyBar.hidden = !study;
+  if (!study) return;
+  const current = study.step;
+  $('study-steps').innerHTML = STUDY_STEPS.map(
+    (step, index) =>
+      `<li class="${index < current ? 'done' : index === current ? 'current' : ''}">${index < current ? '✓' : index + 1} ${step.short}</li>`,
+  ).join('');
+  const step = STUDY_STEPS[current];
+  const progress =
+    step.tempo === 'climb'
+      ? `tempo ${Math.round(player.tempoFactor * 100)} % → ${study.target} %`
+      : `réussis ${study.streak}/${REQUIRED_STREAK}`;
+  $('study-text').textContent = `${study.from === study.to ? `m. ${study.from}` : `m. ${study.from}–${study.to}`} · ${progress}`;
+  $('study-resume').hidden = tempo.state.active;
+}
+
+/** Règle et lance l'étape en cours ; `entering` : début de l'étape (tempo de départ), sinon reprise au tempo atteint. */
+async function runStudyStep(entering: boolean): Promise<void> {
+  if (!study) return;
+  clearTimeout(studyTimer);
+  const step = STUDY_STEPS[study.step];
+  if (!view.loop || view.loop.from !== study.from || view.loop.to !== study.to) {
+    studySettingLoop = true;
+    changeLoop({ from: study.from, to: study.to });
+    studySettingLoop = false;
+  }
+  applyMyHands(step.hands);
+  if (entering || step.tempo !== 'climb') applyTempo(stepTempo(step));
+  showStudy();
+  scheduleSave();
+  if (practiceButton.disabled) {
+    showToast('Connecte le piano (menu ☰) puis « Reprendre »', 3000);
+    return;
+  }
+  await startExercise('mesure');
+  showStudy();
+}
+
+async function startStudyFlow(): Promise<void> {
+  closeMenu();
+  if (study) return runStudyStep(false);
+  const { last } = view.measureRange;
+  const range = view.loop ?? { from: view.currentMeasure, to: Math.min(view.currentMeasure + 3, last) };
+  study = startStudy(range.from, range.to, Number(ladderTarget.value), player.myHands);
+  showToast(`Parcours d'étude, mesures ${range.from}–${range.to} : étape 1, ${STUDY_STEPS[0].label}`, 3500);
+  await runStudyStep(true);
+}
+
+/** Bilan d'un passage de boucle pendant le parcours. */
+function studyLoopPass(accuracy: number): void {
+  if (!study) return;
+  const current = Math.round(player.tempoFactor * 100);
+  const { state, action } = studyPass(study, accuracy, current);
+  study = state;
+  if (action.kind === 'tempo') {
+    applyTempo(action.tempo);
+    showToast(`Passage à ${accuracy} % : tempo ${current} → ${action.tempo} %`);
+  } else if (action.kind === 'next') {
+    tempo.stop();
+    const step = STUDY_STEPS[study.step];
+    showToast(`Étape validée ! Étape ${study.step + 1} : ${step.label}`, 3500);
+    studyTimer = window.setTimeout(() => void runStudyStep(true), 2500);
+  } else if (action.kind === 'done') {
+    tempo.stop();
+    const { from, to } = study;
+    finishStudy();
+    showToast(`Passage maîtrisé ! Mesures ${from}–${to} au tempo de ${current} %`, 5000);
+  } else {
+    showToast(`Passage à ${accuracy} %${accuracy >= DEFAULT_LADDER.success ? ' ✓' : ''}`);
+  }
+  showStudy();
+  scheduleSave();
+}
+
+/** Fin du parcours (réussi ou abandonné) : la main jouée d'avant revient. */
+function finishStudy(): void {
+  clearTimeout(studyTimer);
+  const before = study?.handsBefore;
+  study = undefined;
+  if (before) applyMyHands(before);
+  showStudy();
+  scheduleSave();
+}
+
+$('study').addEventListener('click', () => void startStudyFlow());
+$('study-resume').addEventListener('click', () => void runStudyStep(false));
+$('study-skip').addEventListener('click', () => {
+  if (!study) return;
+  tempo.stop();
+  const next = skipStep(study);
+  if (!next) {
+    finishStudy();
+    showToast('Parcours d’étude terminé');
+    return;
+  }
+  study = next;
+  showToast(`Étape ${study.step + 1} : ${STUDY_STEPS[study.step].label}`, 3000);
+  void runStudyStep(true);
+});
+$('study-quit').addEventListener('click', () => {
+  tempo.stop();
+  finishStudy();
+  showToast('Parcours d’étude quitté');
+});
 $('report-weak').addEventListener('click', () => void workWeakSpot());
 
 function showPractice(state: PracticeState): void {
@@ -615,6 +744,7 @@ function describeLast(last: TempoState['last']): string {
 
 function showTempo(state: TempoState): void {
   climbTempo(state);
+  if (study) showStudy(); // bouton « Reprendre » quand l'exercice s'arrête
   if (state.finished && state.report && !tempoReportShown) {
     tempoReportShown = true;
     showTempoReport(state.report);
@@ -710,7 +840,6 @@ async function openFromLibrary(): Promise<void> {
     return;
   }
   document.title = `${entry.title} — pianoApp`;
-  status.textContent = 'Chargement…';
   const settings = entry.settings;
   if (settings.zoom) view.setZoom(settings.zoom); // avant le chargement : un seul rendu
   applyMyHands(settings.myHands ?? 'both');
@@ -724,6 +853,12 @@ async function openFromLibrary(): Promise<void> {
   const { last } = view.measureRange;
   if (settings.loop && settings.loop.to <= last) view.setLoop(settings.loop);
   if (settings.measure !== undefined && settings.measure <= last) view.goToMeasure(settings.measure);
+  // Parcours d'étude en cours : repris en pause, sur son passage.
+  if (settings.study && settings.study.to <= last && STUDY_STEPS[settings.study.step]) {
+    study = settings.study;
+    if (!view.loop || view.loop.from !== study.from || view.loop.to !== study.to) view.setLoop({ from: study.from, to: study.to });
+  }
+  showStudy();
   lastSaved = JSON.stringify(currentSettings());
   showLoop();
   showStatus();
@@ -743,6 +878,7 @@ function currentSettings(): ScoreSettings {
     loop: view.loop ? { from: view.loop.from, to: view.loop.to } : undefined,
     tempo: Math.round(player.tempoFactor * 100),
     myHands: player.myHands,
+    study,
   };
 }
 

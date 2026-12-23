@@ -1,3 +1,4 @@
+import type { StudyState } from './study-path';
 import type { MyHands } from './player';
 import type { ConversionQuality, TimeSignature } from './midi-to-musicxml';
 import { modelToMusicXml, type ScoreModel } from './score-model';
@@ -32,6 +33,8 @@ export interface ScoreSettings {
   /** Tempo en pourcentage du tempo de la partition. */
   tempo?: number;
   myHands?: MyHands;
+  /** Parcours d'étude en cours sur un passage (repris à la réouverture). */
+  study?: StudyState;
 }
 
 /** Exercice d'où vient un score : mode attente (par défaut, scores plus anciens compris) ou « en mesure ». */
