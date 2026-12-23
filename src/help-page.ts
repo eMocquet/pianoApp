@@ -52,7 +52,7 @@ app.innerHTML = `
       <ol>
         <li><strong>Brancher le piano</strong> : câble USB entre la prise <em>USB TO HOST</em> du piano et la tablette (USB‑C, câble ou adaptateur OTG) ou le PC. Allumer le piano.</li>
         <li><strong>Ouvrir l'app dans Chrome</strong> puis, sur la tablette, menu ⋮ › « Ajouter à l'écran d'accueil » : elle s'ouvre alors en plein écran et marche hors connexion.</li>
-        <li><strong>Connecter le piano</strong> : bouton ${ic('plug', 'Piano')} de l'écran Partition (ou « Connecter le piano » de l'entraînement), puis accepter la demande de Chrome. Ensuite, le piano est reconnecté tout seul.</li>
+        <li><strong>Connecter le piano</strong> : entrée ${ic('plug', 'Piano')} du menu ${ic('menu', '')} de l'écran Partition (ou « Connecter le piano » de l'entraînement), puis accepter la demande de Chrome. Ensuite, le piano est reconnecté tout seul.</li>
         <li><strong>Ajouter des partitions</strong> : ${ic('importFile', 'Importer')} ou ${ic('importFolder', 'Importer un dossier')} dans la Bibliothèque (voir <a href="#import">Importer</a>).</li>
         <li><strong>Relier un dossier de l'appareil</strong> (${ic('storage', 'Stockage')}) pour ne pas dépendre de la mémoire du navigateur (voir <a href="#stockage">Stockage</a>).</li>
       </ol>
@@ -137,18 +137,24 @@ app.innerHTML = `
     <section id="partition">
       <h2>Écran Partition</h2>
       ${keys([
-        [ic('library', 'Bibliothèque'), 'retour à la liste'],
+        [ic('menu', 'Menu'), 'ce qui sert moins souvent (voir ci-dessous) ; une boucle active s’affiche à côté (« 3–5 »)'],
         [`${icon('first')}${icon('previous')}${icon('next')}`, 'curseur au début, pas précédent, pas suivant'],
         [`${icon('zoomOut')} 100 % ${icon('zoomIn')}`, 'zoom de 50 à 200 %'],
-        ['<s>do</s> / do / C', 'noms des notes sous les têtes : aucun (« do » barré), do ré mi, C D E'],
-        [ic('hands', 'Mains'), 'couleur par main : droite en bleu, gauche en violet'],
         [ic('keyboard', 'Clavier'), 'afficher ou masquer le clavier à l’écran : masqué, on travaille la lecture de la partition sans aide'],
-        [ic('settings', 'Réglages'), 'boucle, main jouée, exercice, métronome, touches de commande, tempo, son ; une boucle active s’affiche à côté de l’icône (« 3–5 »)'],
-        [ic('plug', 'Piano'), 'connecter le piano (MIDI) ; la prise passe au vert une fois connecté'],
-        [`${icon('target')}${icon('metronome')}${icon('stop')}`, 'démarrer l’exercice choisi dans les réglages (cible : mode attente, métronome : en mesure), carré : l’arrêter'],
+        [ic('focus', 'Concentration'), 'partition seule, sans barre ni clavier ; en sortir par F, Échap, le petit bouton en haut à droite ou la touche de commande du piano'],
+        [`${icon('target')}${icon('metronome')}${icon('stop')}`, 'démarrer l’exercice choisi dans les réglages (cible : mode attente, métronome : en mesure), carré : l’arrêter ; il faut d’abord connecter le piano'],
         [`${icon('play')}${icon('pause')}`, 'lecture ou pause : l’app joue la partition (par le piano s’il est branché, sinon par la tablette)'],
+      ])}
+      <h3>${ic('menu', 'Menu')}</h3>
+      ${keys([
+        [ic('library', 'Bibliothèque'), 'retour à la liste'],
+        [ic('plug', 'Piano'), 'connecter le piano (MIDI) ; une fois connecté, l’entrée affiche son nom en vert'],
+        [ic('names', 'Noms des notes'), 'sous les têtes : aucun, do ré mi, C D E (chaque toucher passe au suivant)'],
+        [ic('hands', 'Couleur par main'), 'main droite en bleu, gauche en violet (✓ quand c’est actif)'],
+        [ic('settings', 'Réglages'), 'ouvre la barre des réglages (ci-dessous)'],
         [ic('help', 'Aide'), 'cette aide'],
       ])}
+      <p>Le menu se referme en touchant ailleurs ou avec Échap ; il reste ouvert après « Noms des notes » et « Couleur par main », pour essayer plusieurs choix.</p>
       <h3>Réglages</h3>
       <ul>
         <li><strong>Boucle</strong> : mesures A à B (« A = curseur », « B = curseur »), puis « Activer » ; lecture et exercices tournent sur ce passage.</li>
@@ -172,7 +178,7 @@ app.innerHTML = `
 
     <section id="commandes">
       <h2>Touches de commande du piano</h2>
-      <p>Pour ne pas lâcher le piano : <strong>tenir la touche de commande</strong> (${commandKey} par défaut, la plus grave du clavier) puis enfoncer une <strong>touche blanche au-dessus</strong>. Ces touches ne sont ni jouées ni jugées. Activables et réglables dans ${ic('settings', 'Réglages')} de l'écran Partition.</p>
+      <p>Pour ne pas lâcher le piano : <strong>tenir la touche de commande</strong> (${commandKey} par défaut, la plus grave du clavier) puis enfoncer une <strong>touche blanche au-dessus</strong>. Ces touches ne sont ni jouées ni jugées. Activables et réglables dans ${ic('settings', 'Réglages')} (menu ${icon('menu')}) de l'écran Partition.</p>
       <table class="help-table"><thead><tr><th>Touche blanche</th><th>Avec la touche par défaut</th><th>Commande</th></tr></thead><tbody>${commandRows}</tbody></table>
       <p>Les sauts de mesure suivent l'ordre de jeu (reprises, 1re/2e fois, D.S. al Coda).</p>
     </section>
@@ -189,6 +195,8 @@ app.innerHTML = `
         [k('N'), 'noms des notes (aucun, do ré mi, C D E)'],
         [k('M'), 'couleur par main'],
         [k('K'), 'afficher ou masquer le clavier à l’écran'],
+        [k('F'), 'mode concentration (partition seule), ou en sortir'],
+        [k('Échap'), 'fermer le menu, ou sortir du mode concentration'],
         [k('B'), 'ouvrir ou fermer les réglages'],
         [k('P'), 'lecture ou pause'],
         [k('?', 'F1'), 'aide'],

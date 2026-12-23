@@ -22,7 +22,19 @@ document.body.classList.add('score-page');
 app.innerHTML = `
   <div class="topbar">
   <header class="toolbar">
-    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque', 'Retour à la bibliothèque des partitions')}>${icon('library')}</a>
+    <span class="menu-anchor">
+      <button id="menu-toggle" type="button" class="icon-button" ${labelled('Menu', 'Menu : bibliothèque, piano, noms des notes, couleur par main, réglages, aide')} aria-haspopup="menu" aria-expanded="false" aria-controls="menu">${icon('menu')}<span id="menu-badge" class="icon-badge" hidden></span></button>
+      <span id="menu" class="menu-panel" role="menu" hidden>
+        <a class="menu-item" role="menuitem" href="${base}">${icon('library')}<span class="menu-label">Bibliothèque</span></a>
+        <button id="connect" type="button" class="menu-item" role="menuitem">${icon('plug')}<span class="menu-label">Connecter le piano</span></button>
+        <span class="menu-separator" role="separator"></span>
+        <button id="names" type="button" class="menu-item" role="menuitem" title="Aucun, do ré mi, C D E">${icon('names')}<span class="menu-label">Noms des notes</span><kbd>N</kbd></button>
+        <button id="hands" type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" title="Main droite en bleu, main gauche en violet">${icon('hands')}<span class="menu-label">Couleur par main</span><kbd>M</kbd></button>
+        <button id="loop-toggle" type="button" class="menu-item" role="menuitem" aria-expanded="false" title="Boucle, main jouée, exercice, métronome, touches de commande, tempo, son">${icon('settings')}<span class="menu-label">Réglages</span><kbd>B</kbd></button>
+        <span class="menu-separator" role="separator"></span>
+        <a class="menu-item" role="menuitem" href="${base}aide.html#partition">${icon('help')}<span class="menu-label">Aide</span><kbd>?</kbd></a>
+      </span>
+    </span>
     <span class="separator"></span>
     <button id="reset" type="button" class="icon-button" ${labelled('Début', 'Début (Origine)')}>${icon('first')}</button>
     <button id="prev" type="button" class="icon-button" ${labelled('Précédent', 'Précédent (←)')}>${icon('previous')}</button>
@@ -31,16 +43,12 @@ app.innerHTML = `
     <button id="zoom-out" type="button" class="icon-button" ${labelled('Zoom arrière', 'Zoom arrière (-)')}>${icon('zoomOut')}</button>
     <span id="zoom" class="value"></span>
     <button id="zoom-in" type="button" class="icon-button" ${labelled('Zoom avant', 'Zoom avant (+)')}>${icon('zoomIn')}</button>
-    <button id="names" type="button" class="names-button" ${labelled('Noms des notes', 'Noms des notes sous les têtes : aucun, do ré mi, C D E (N)')}></button>
-    <button id="hands" type="button" class="icon-button" ${labelled('Couleur par main', 'Couleur par main : droite en bleu, gauche en violet (M)')}>${icon('hands')}</button>
-    <button id="keyboard-toggle" type="button" class="icon-button" ${labelled('Clavier à l’écran', "Afficher ou masquer le clavier à l'écran, pour lire la partition sans aide (K)")} aria-pressed="true">${icon('keyboard')}</button>
-    <button id="loop-toggle" type="button" class="icon-button" ${labelled('Réglages', 'Réglages : boucle, mains jouées, exercice, tempo, touches de commande (B)')} aria-expanded="false">${icon('settings')}</button>
     <span class="separator"></span>
-    <button id="connect" type="button" class="icon-button" ${labelled('Piano', 'Connecter le piano (MIDI)')}>${icon('plug')}</button>
+    <button id="keyboard-toggle" type="button" class="icon-button" ${labelled('Clavier à l’écran', "Afficher ou masquer le clavier à l'écran, pour lire la partition sans aide (K)")} aria-pressed="true">${icon('keyboard')}</button>
+    <button id="focus-toggle" type="button" class="icon-button" ${labelled('Mode concentration', 'Mode concentration : partition seule, sans barre ni clavier (F)')}>${icon('focus')}</button>
+    <span class="separator"></span>
     <button id="practice" type="button" class="icon-button" ${labelled('Mode attente', 'Exercice : connecter le piano d’abord')} disabled>${icon('target')}</button>
     <button id="play" type="button" class="icon-button" ${labelled('Lecture', 'Lecture automatique avec le son (P)')}>${icon('play')}</button>
-    <span class="separator"></span>
-    <a class="button icon-button" href="${base}aide.html#partition" ${labelled('Aide', 'Aide : fonctions, raccourcis, touches de commande (?)')}>${icon('help')}</a>
   </header>
   <div id="loop-panel" class="subbar" hidden>
     <span class="group">
@@ -91,6 +99,7 @@ app.innerHTML = `
   </div>
   <p id="status" class="status" role="status"></p>
   <p id="toast" class="toast" role="status" hidden></p>
+  <button id="focus-exit" type="button" class="focus-exit" ${labelled('Quitter le mode concentration', 'Quitter le mode concentration (F ou Échap)')}>${icon('focusExit')}</button>
   <dialog id="report" class="report" aria-labelledby="report-title">
     <h2 id="report-title"></h2>
     <p id="report-accuracy" class="report-accuracy"></p>
@@ -168,14 +177,13 @@ tempoInput.addEventListener('input', () => applyTempo(Number(tempoInput.value)))
 // Noms des notes : non → do ré mi → C D E, choix gardé d'une visite à l'autre.
 const NAMES_KEY = 'pianoApp.noteNames';
 const NAMES_CYCLE: NoteNames[] = ['off', 'fr', 'en'];
-// Libellé court du bouton : « do » barré (aucun nom), « do », « C ».
-const NAMES_LABELS: Record<NoteNames, string> = { off: 'do', fr: 'do', en: 'C' };
+const NAMES_LABELS: Record<NoteNames, string> = { off: 'aucun', fr: 'do ré mi', en: 'C D E' };
 const namesButton = $<HTMLButtonElement>('names');
+/** Libellé d'une entrée du menu ☰. */
+const menuLabel = (item: HTMLElement) => item.querySelector<HTMLSpanElement>('.menu-label')!;
 function applyNoteNames(names: NoteNames): void {
   view.setNoteNames(names);
-  namesButton.textContent = NAMES_LABELS[names];
-  namesButton.classList.toggle('active', names !== 'off');
-  namesButton.classList.toggle('off', names === 'off');
+  menuLabel(namesButton).textContent = `Noms des notes : ${NAMES_LABELS[names]}`;
   localStorage.setItem(NAMES_KEY, names);
 }
 function cycleNoteNames(): void {
@@ -188,8 +196,7 @@ const HANDS_KEY = 'pianoApp.handColors';
 const handsButton = $<HTMLButtonElement>('hands');
 function applyHandColors(on: boolean): void {
   view.setHandColors(on);
-  handsButton.classList.toggle('active', on);
-  handsButton.setAttribute('aria-pressed', String(on));
+  handsButton.setAttribute('aria-checked', String(on));
   localStorage.setItem(HANDS_KEY, on ? 'on' : 'off');
   refreshKeyboard();
 }
@@ -212,6 +219,38 @@ function toggleKeyboard(): void {
 keyboardButton.addEventListener('click', toggleKeyboard);
 applyKeyboard(localStorage.getItem(KEYBOARD_KEY) !== 'off');
 
+// Mode concentration : partition seule (barre, lignes d'état et clavier masqués), pour lire et jouer sans rien
+// d'autre à l'écran ; les touches de commande du piano restent actives, le bouton discret en haut à droite en sort.
+// Le réglage du clavier n'est pas touché : il revient tel quel en sortant. Pas gardé d'une visite à l'autre.
+function toggleFocus(): void {
+  const on = document.body.classList.toggle('focus-mode');
+  closeMenu();
+  showToast(on ? 'Mode concentration : F, Échap ou le bouton en haut à droite pour en sortir' : 'Mode concentration terminé');
+}
+$('focus-toggle').addEventListener('click', toggleFocus);
+$('focus-exit').addEventListener('click', toggleFocus);
+
+// Menu ☰ : ce qui sert moins souvent (bibliothèque, piano, noms des notes, couleur par main, réglages, aide).
+const menuToggle = $<HTMLButtonElement>('menu-toggle');
+const menu = $<HTMLElement>('menu');
+function closeMenu(): void {
+  menu.hidden = true;
+  menuToggle.setAttribute('aria-expanded', 'false');
+}
+menuToggle.addEventListener('click', () => {
+  menu.hidden = !menu.hidden;
+  menuToggle.setAttribute('aria-expanded', String(!menu.hidden));
+  if (!menu.hidden) menu.querySelector<HTMLElement>('.menu-item')?.focus();
+});
+// Un choix referme le menu (sauf la couleur et les noms, pour enchaîner) ; un toucher ailleurs aussi.
+menu.addEventListener('click', (event) => {
+  const item = (event.target as HTMLElement).closest('.menu-item');
+  if (item && item !== namesButton && item !== handsButton) closeMenu();
+});
+document.addEventListener('pointerdown', (event) => {
+  if (!menu.hidden && !(event.target as HTMLElement).closest('.menu-anchor')) closeMenu();
+});
+
 // Boucle sur un passage : panneau sous la barre d'outils.
 const loopToggle = $<HTMLButtonElement>('loop-toggle');
 const loopPanel = $<HTMLDivElement>('loop-panel');
@@ -221,10 +260,12 @@ const loopApply = $<HTMLButtonElement>('loop-apply');
 
 function showLoop(): void {
   const loop = view.loop;
-  loopToggle.classList.toggle('active', !!loop);
-  // Boucle active : ses mesures en petit à côté de l'icône.
-  loopToggle.innerHTML = icon('settings') + (loop ? `<span class="icon-badge">${loop.from}–${loop.to}</span>` : '');
-  loopToggle.setAttribute('aria-label', loop ? `Réglages, boucle mesures ${loop.from} à ${loop.to}` : 'Réglages');
+  // Boucle active : dite dans le menu, et ses mesures en petit à côté de l'icône ☰.
+  menuLabel(loopToggle).textContent = loop ? `Réglages · boucle ${loop.from}–${loop.to}` : 'Réglages';
+  const badge = $('menu-badge');
+  badge.hidden = !loop;
+  badge.textContent = loop ? `${loop.from}–${loop.to}` : '';
+  $('menu-toggle').setAttribute('aria-label', loop ? `Menu, boucle mesures ${loop.from} à ${loop.to}` : 'Menu');
   loopApply.textContent = loop ? 'Désactiver' : 'Activer';
   loopApply.classList.toggle('active', !!loop);
   const { first, last } = view.measureRange;
@@ -665,12 +706,8 @@ connectButton.addEventListener('click', () => void connectPiano());
 midi.onDevicesChange((devices) => showPiano(devices.filter((device) => device.connected)));
 
 function showPiano(connected: { name: string }[]): void {
-  setIcon(
-    connectButton,
-    'plug',
-    connected.length ? 'Piano connecté' : 'Aucun piano',
-    connected.length ? `Piano connecté : ${connected[0].name}` : 'Aucun appareil MIDI détecté : toucher pour réessayer',
-  );
+  menuLabel(connectButton).textContent = connected.length ? `Piano connecté : ${connected[0].name}` : 'Aucun piano : réessayer';
+  connectButton.title = connected.length ? '' : 'Aucun appareil MIDI détecté : vérifier le câble et que le piano est allumé';
   connectButton.classList.toggle('connected', connected.length > 0);
   connectButton.disabled = connected.length > 0;
   showStatus(); // la source du son peut changer (piano branché ou débranché)
@@ -800,6 +837,9 @@ async function runCommand(command: PianoCommand): Promise<void> {
     case 'keyboard':
       toggleKeyboard();
       return;
+    case 'focus':
+      toggleFocus();
+      return;
   }
 }
 
@@ -831,9 +871,19 @@ const keys: Record<string, () => void> = {
   P: () => void togglePlay(),
   k: toggleKeyboard,
   K: toggleKeyboard,
+  f: toggleFocus,
+  F: toggleFocus,
   '?': () => location.assign(`${base}aide.html#partition`),
   F1: () => location.assign(`${base}aide.html#partition`),
 };
+// Échap : ferme le menu, sinon sort du mode concentration ; laissé aux fenêtres ouvertes (fin de morceau).
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  if (!menu.hidden) closeMenu();
+  else if (document.body.classList.contains('focus-mode')) toggleFocus();
+  else return;
+  event.preventDefault();
+});
 document.addEventListener('keydown', (event) => {
   const action = keys[event.key];
   if (!action || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
