@@ -78,3 +78,70 @@ body {
   border-radius: 0.4rem;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
 }
+
+.toolbar a.button {
+  text-decoration: none;
+}
+
+.toolbar button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.panel {
+  display: grid;
+  gap: 1rem;
+  margin: 0 1rem 1rem;
+}
+
+.panel section {
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border-radius: 0.4rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+
+.panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.muted {
+  color: #7b8794;
+}
+
+.ok {
+  color: #1e7a46;
+}
+
+.devices {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.pressed {
+  margin: 0;
+  min-height: 2.5rem;
+  font-size: 2rem;
+  font-weight: 600;
+}
+
+.badge {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  background: #1f2933;
+  color: #f5f7fa;
+  font-size: 0.8rem;
+  font-weight: normal;
+}
+
+.log {
+  max-height: 20rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+}

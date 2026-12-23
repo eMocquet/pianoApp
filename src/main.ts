@@ -22,6 +22,8 @@ app.innerHTML = `
     <button id="zoom-out" type="button" title="Zoom arrière (-)">−</button>
     <span id="zoom" class="value"></span>
     <button id="zoom-in" type="button" title="Zoom avant (+)">+</button>
+    <span class="separator"></span>
+    <a class="button" href="${import.meta.env.BASE_URL}midi-test.html">Test MIDI</a>
   </header>
   <p id="status" class="status" role="status"></p>
   <main id="score" class="score"></main>
