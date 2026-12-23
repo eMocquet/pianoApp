@@ -24,12 +24,17 @@ npm run build      # vérification TypeScript puis build dans dist/
 npm run preview    # sert le build localement
 ```
 
+**Publication** : chaque push sur `main` lance le workflow `.github/workflows/deploy.yml` (GitHub Actions), qui construit l'app et la publie sur GitHub Pages, à l'adresse `https://<compte>.github.io/pianoApp/`. Réglage à faire une fois sur GitHub : Settings › Pages › Source : **GitHub Actions**.
+
+**Installation sur la tablette** : ouvrir l'adresse dans Chrome, puis menu ⋮ › « Ajouter à l'écran d'accueil » (ou « Installer l'application »). L'app s'ouvre alors en plein écran et marche hors connexion ; elle se met à jour toute seule à la connexion suivante après une publication.
+
 ## Organisation des fichiers
 
 - `index.html` : page d'entrée, charge `src/main.ts`.
 - `src/main.ts` : point d'entrée de l'app ; `src/style.css` : styles globaux.
-- `public/` : fichiers servis tels quels (icônes et manifeste de la PWA à venir).
-- `vite.config.ts` : configuration Vite ; `base` vaut `/pianoApp/`, le chemin de l'app sur GitHub Pages.
+- `public/` : fichiers servis tels quels : icônes de l'app (`icon.svg`, et `icon-192.png`, `icon-512.png` tirées du SVG).
+- `vite.config.ts` : configuration Vite ; `base` vaut `/pianoApp/`, le chemin de l'app sur GitHub Pages. Le plugin `vite-plugin-pwa` y génère le manifeste et le service worker (mise en cache de l'app pour le hors connexion, mise à jour automatique).
+- `.github/workflows/deploy.yml` : build et publication sur GitHub Pages à chaque push sur `main`.
 - `tsconfig.json` : TypeScript strict, sans émission (Vite compile).
 - Fichiers de suivi : `README.md` (ce wiki), `RESUME.md`, `TODO.md`, `HISTORIQUE.md`, `JOURNAL.md`.
 
