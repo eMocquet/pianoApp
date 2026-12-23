@@ -6,11 +6,12 @@ export interface RenderTimings {
   renderMs: number;
 }
 
-/** Une note à jouer sous le curseur, avec sa tête de note dessinée pour la colorer. */
+/** Une note à jouer sous le curseur. */
 export interface StepNote {
   /** Numéro MIDI (do central = 60). */
   midi: number;
-  element?: Element;
+  /** La note de la partition, qui survit aux nouveaux rendus (contrairement à son dessin) : c'est elle qu'on colore. */
+  note: Note;
 }
 
 /** Résultat affiché sur une note : vert (juste), orange (juste après une fausse note), rouge (pas encore trouvée après une fausse note). */
@@ -68,7 +69,8 @@ const ZOOM_STEP = 0.1;
 export class ScoreView {
   private readonly osmd: OpenSheetMusicDisplay;
   private loaded = false;
-  private readonly marked = new Set<Element>();
+  /** Couleurs posées, retenues sur les notes de la partition et repeintes après chaque rendu (zoom, redimensionnement). */
+  private readonly marks = new Map<Note, NoteMark>();
 
   /** `compact` : sans titre, compositeur ni curseur (accord isolé du mode entraînement). */
   constructor(
@@ -85,13 +87,15 @@ export class ScoreView {
       drawPartNames: full,
       drawMeasureNumbers: full,
       followCursor: full,
+      // Un rendu recrée tous les dessins, y compris ceux qu'OSMD lance seul (autoResize) : on repeint les couleurs.
+      onRender: () => this.repaintMarks(),
     });
   }
 
   /** Charge une partition (texte MusicXML, ou fichier .musicxml/.xml/.mxl) puis l'affiche, curseur au début. */
   async load(content: string | Blob, title?: string): Promise<RenderTimings> {
     this.loaded = false;
-    this.marked.clear();
+    this.marks.clear();
     const t0 = performance.now();
     await this.osmd.load(content, title);
     const t1 = performance.now();
@@ -127,25 +131,46 @@ export class ScoreView {
   /** Notes à jouer à la position du curseur (les deux mains). */
   currentStep(): StepNote[] {
     if (!this.loaded || this.atEnd) return [];
-    const graphicalNotes = this.osmd.cursor.GNotesUnderCursor();
-    const heads = noteheadsOf(graphicalNotes);
-    return graphicalNotes
+    return this.osmd.cursor
+      .GNotesUnderCursor()
       .filter((graphicalNote) => isPlayable(graphicalNote.sourceNote))
-      .map((graphicalNote) => ({ midi: midiOf(graphicalNote), element: heads.get(graphicalNote) }));
+      .map((graphicalNote) => ({ midi: midiOf(graphicalNote), note: graphicalNote.sourceNote }));
   }
 
-  /** Colore une tête de note (remplace sa couleur précédente). */
-  mark(element: Element | undefined, result: NoteMark): void {
-    if (!element) return;
-    element.classList.remove(...Object.values(MARK_CLASSES));
-    element.classList.add(MARK_CLASSES[result]);
-    this.marked.add(element);
+  /** Colore une note (remplace sa couleur précédente) ; la couleur est gardée après un nouveau rendu. */
+  mark(note: Note, result: NoteMark): void {
+    this.marks.set(note, result);
+    this.paint(note, result);
   }
 
   /** Efface toutes les couleurs posées. */
   clearMarks(): void {
-    for (const element of this.marked) element.classList.remove(...Object.values(MARK_CLASSES));
-    this.marked.clear();
+    for (const note of this.marks.keys()) this.paint(note, undefined);
+    this.marks.clear();
+  }
+
+  private repaintMarks(): void {
+    for (const [note, result] of this.marks) this.paint(note, result);
+  }
+
+  private paint(note: Note, result: NoteMark | undefined): void {
+    const head = this.noteheadOf(note);
+    if (!head) return;
+    head.classList.remove(...Object.values(MARK_CLASSES));
+    if (result) head.classList.add(MARK_CLASSES[result]);
+  }
+
+  /** Tête de note dessinée d'une note de la partition, dans le rendu actuel. */
+  private noteheadOf(note: Note): Element | undefined {
+    const staffEntry = this.osmd.GraphicSheet?.GetGraphicalFromSourceStaffEntry(note.ParentStaffEntry);
+    if (!staffEntry) return undefined;
+    const graphicalNote = staffEntry.findGraphicalNoteFromNote(note);
+    if (!graphicalNote) return undefined;
+    // Les autres notes de l'accord, pour choisir la bonne tête parmi celles du dessin commun.
+    const chord = note.ParentVoiceEntry.Notes.map((chordNote) => staffEntry.findGraphicalNoteFromNote(chordNote)).filter(
+      (chordNote): chordNote is GraphicalNote => !!chordNote,
+    );
+    return noteheadsOf(chord).get(graphicalNote);
   }
 
   /** Numéro de la mesure sous le curseur (à partir de 1). */
@@ -165,10 +190,7 @@ export class ScoreView {
   setZoom(value: number): void {
     const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(value * 10) / 10));
     this.osmd.Zoom = zoom;
-    if (this.loaded) {
-      this.marked.clear(); // le rendu recrée les dessins : les couleurs posées disparaissent
-      this.osmd.render();
-    }
+    if (this.loaded) this.osmd.render(); // les couleurs sont repeintes par onRender
   }
 
   zoomIn(): void {

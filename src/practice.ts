@@ -72,11 +72,11 @@ export class Practice {
     if (result.kind === 'wrong') {
       this.lastWrong = result.midi;
       for (const note of this.notes) {
-        if (this.matcher.remaining.includes(note.midi)) this.view.mark(note.element, 'wrong');
+        if (this.matcher.remaining.includes(note.midi)) this.view.mark(note.note, 'wrong');
       }
     } else if (result.kind === 'hit') {
       for (const note of this.notes) {
-        if (note.midi === result.midi) this.view.mark(note.element, result.late ? 'late' : 'ok');
+        if (note.midi === result.midi) this.view.mark(note.note, result.late ? 'late' : 'ok');
       }
       if (result.complete) {
         this.view.next();

@@ -148,19 +148,26 @@ practiceButton.addEventListener('click', () => {
   else practice.start();
 });
 
-const actions: Record<string, () => void> = {
-  reset: () => view.reset(),
-  prev: () => view.previous(),
-  next: () => view.next(),
-  'zoom-in': () => view.zoomIn(),
-  'zoom-out': () => view.zoomOut(),
+/** Déplacements du curseur : le mode attente reprend à la nouvelle position. */
+const moveCursor = (move: () => void) => () => {
+  move();
+  practice.syncToCursor();
+  showStatus();
 };
-for (const [id, action] of Object.entries(actions)) {
-  $(id).addEventListener('click', () => {
-    action();
-    afterCursorMove();
-  });
-}
+/** Zoom : la partition est redessinée, le pas en cours du mode attente continue (fausses notes comprises). */
+const zoom = (change: () => void) => () => {
+  change();
+  showStatus();
+};
+
+const actions: Record<string, () => void> = {
+  reset: moveCursor(() => view.reset()),
+  prev: moveCursor(() => view.previous()),
+  next: moveCursor(() => view.next()),
+  'zoom-in': zoom(() => view.zoomIn()),
+  'zoom-out': zoom(() => view.zoomOut()),
+};
+for (const [id, action] of Object.entries(actions)) $(id).addEventListener('click', action);
 
 const keys: Record<string, () => void> = {
   ArrowRight: actions.next,
@@ -175,13 +182,7 @@ document.addEventListener('keydown', (event) => {
   if (!action || event.target instanceof HTMLInputElement) return;
   event.preventDefault();
   action();
-  afterCursorMove();
 });
-
-function afterCursorMove(): void {
-  practice.syncToCursor();
-  showStatus();
-}
 
 showStatus();
 void openSample();
