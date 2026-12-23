@@ -3,6 +3,7 @@ import type { MidiEvent, MidiInput } from './midi';
 import { isMine, type MyHands, type Player } from './player';
 import type { ScoreView, StepNote } from './score-view';
 import type { Metronome, SoundOutput } from './sound';
+import { PEDAL, TakeRecorder, factorAt, type Take } from './take';
 import {
   TimingJudge,
   emptyTimingStats,
@@ -28,6 +29,23 @@ export interface TempoReport {
   measuresToRework: { measure: number; problems: number }[];
   /** Commencé en cours de partition (depuis le curseur) : bilan affiché mais pas enregistré. */
   partial: boolean;
+  /** Bilan d'une réécoute (prise rejouée), jamais enregistré. */
+  replay?: boolean;
+}
+
+/** Avance avec laquelle les notes d'une prise réécoutée sont envoyées au son. */
+const REPLAY_LOOKAHEAD_MS = 150;
+/** Vélocité de la partition jouée en sourdine sous une réécoute. */
+const GUIDE_VELOCITY = 40;
+
+interface Replay {
+  take: Take;
+  /** Rang du prochain événement à programmer. */
+  next: number;
+  sound: SoundOutput;
+  /** Touches enfoncées dans la prise à l'instant présent (pour le clavier). */
+  pressed: Set<number>;
+  timers: Set<number>;
 }
 
 export interface TempoState {
@@ -35,6 +53,8 @@ export interface TempoState {
   /** Décompte en cours (avant la première note). */
   countingIn: boolean;
   finished: boolean;
+  /** Réécoute d'une prise en cours (les notes viennent de la prise, pas du piano). */
+  replaying: boolean;
   stats: TimingStats;
   /** Dernier jugement, pour la ligne d'état. */
   last?: { kind: Judgement<Note>['kind']; midi: number; offset?: number };
@@ -75,6 +95,12 @@ export class TempoPractice {
   myHands: MyHands = 'both';
   /** Tic du métronome sur chaque temps pendant le morceau (le décompte a toujours lieu). */
   metronomeOn = true;
+  /** Prévenu de chaque prise terminée (exercice allé au bout ou arrêté, assez de notes jouées). */
+  onTake?: (take: Take) => void;
+  private recorder?: TakeRecorder;
+  private replaying?: Replay;
+  /** Rang du prochain pas annoncé par le lecteur depuis le départ. */
+  private stepIndex = 0;
 
   constructor(
     private readonly view: ScoreView,
@@ -90,6 +116,7 @@ export class TempoPractice {
       active: this.active,
       countingIn: this.active && performance.now() < this.startedAt,
       finished: this.finished,
+      replaying: !!this.replaying,
       stats: { ...this.judge.stats, offsets: [...this.judge.stats.offsets] },
       last: this.last,
       loopPass: this.view.loop ? this.loopPass : undefined,
@@ -108,11 +135,39 @@ export class TempoPractice {
     return [...this.judge.expectedAt(performance.now())];
   }
 
+  /** Touches enfoncées en ce moment dans la prise réécoutée. */
+  get replayPressed(): number[] {
+    return [...(this.replaying?.pressed ?? [])].sort((a, b) => a - b);
+  }
+
   /**
    * Démarre au début (de la boucle s'il y en a une), ou au curseur avec `fromCursor`, après une mesure de décompte.
+   * Ce qui est joué est enregistré (prise, rendue par `onTake`).
    */
   start(sound: SoundOutput, metronome: Metronome, options: { fromCursor?: boolean } = {}): void {
     this.stop();
+    const startTime = options.fromCursor ? this.view.sourceTime : undefined;
+    const loop = this.view.loop ? { ...this.view.loop } : undefined;
+    this.begin(sound, metronome, !!options.fromCursor, this.metronomeOn);
+    this.recorder = new TakeRecorder(this.startedAt, { startTime, loop, myHands: this.myHands, metronome: this.metronomeOn });
+  }
+
+  /**
+   * Réécoute une prise : même départ, mêmes mains, même tempo à chaque pas, mêmes notes aux mêmes instants (envoyées
+   * au son et jugées comme en direct, d'où les mêmes couleurs). La boucle de la prise doit déjà être en place.
+   * Avec `guide`, les notes de la partition des mains de l'utilisateur sonnent doucement en dessous.
+   */
+  replay(take: Take, sound: SoundOutput, metronome: Metronome, guide: boolean): void {
+    this.stop();
+    if (take.startTime !== undefined) this.view.goToTime(take.startTime);
+    this.myHands = take.myHands;
+    this.player.tempoFactor = factorAt(take, 0);
+    this.player.guideVelocity = guide ? GUIDE_VELOCITY : undefined;
+    this.replaying = { take, next: 0, sound, pressed: new Set(), timers: new Set() };
+    this.begin(sound, metronome, take.startTime !== undefined, take.metronome);
+  }
+
+  private begin(sound: SoundOutput, metronome: Metronome, fromCursor: boolean, beats: boolean): void {
     this.view.clearMarks();
     this.judge.reset();
     this.problems.clear();
@@ -123,13 +178,14 @@ export class TempoPractice {
     this.passStart = emptyTimingStats();
     this.lastPassAccuracy = undefined;
     this.lastTime = -1;
-    this.partial = !!options.fromCursor && !this.view.loop;
-    if (!options.fromCursor) this.view.restart();
+    this.partial = fromCursor && !this.view.loop;
+    if (!fromCursor) this.view.restart();
+    this.stepIndex = 0;
     this.active = true;
     this.player.accompanyOnly = true;
     this.player.myHands = this.myHands;
     this.player.onStep = (step, at, msPerWhole, measure) => this.addStep(step, at, msPerWhole, measure);
-    this.player.start(sound, { metronome, countIn: true, beats: this.metronomeOn });
+    this.player.start(sound, { metronome, countIn: true, beats });
     this.startedAt = this.player.startTime;
     this.timer = window.setInterval(() => this.tick(), 50);
     this.notify();
@@ -138,6 +194,9 @@ export class TempoPractice {
   /** Arrête sans bilan (les compteurs restent affichés). */
   stop(): void {
     if (!this.active) return;
+    const take = this.recorder?.finish(performance.now(), { finished: false });
+    this.recorder = undefined;
+    this.endReplay();
     this.active = false;
     clearInterval(this.timer);
     clearTimeout(this.finishTimer);
@@ -145,6 +204,51 @@ export class TempoPractice {
     this.player.pause();
     this.player.accompanyOnly = false;
     this.notify();
+    if (take) this.onTake?.(take);
+  }
+
+  /** Fin d'une réécoute : plus rien de la prise ne sonne ni n'est programmé. */
+  private endReplay(): void {
+    const replay = this.replaying;
+    if (!replay) return;
+    for (const timer of replay.timers) clearTimeout(timer);
+    replay.sound.allOff();
+    this.replaying = undefined;
+    this.player.guideVelocity = undefined;
+  }
+
+  /** Programme les événements de la prise qui tombent bientôt ; arrête la réécoute à la fin d'une prise interrompue. */
+  private feedReplay(): void {
+    const replay = this.replaying;
+    if (!replay) return;
+    const now = performance.now();
+    const { events } = replay.take;
+    while (replay.next < events.length) {
+      const [t, note, velocity] = events[replay.next];
+      const at = this.startedAt + t;
+      if (at - now > REPLAY_LOOKAHEAD_MS) break;
+      replay.next++;
+      if (note === PEDAL) {
+        replay.sound.sustain?.(velocity > 0, at);
+        continue;
+      }
+      if (velocity > 0) replay.sound.noteOn(note, velocity, at);
+      else replay.sound.noteOff(note, at);
+      // Jugement et clavier à l'instant exact de la note, comme en direct.
+      const timer = window.setTimeout(() => {
+        replay.timers.delete(timer);
+        if (this.replaying !== replay) return;
+        if (velocity > 0) {
+          replay.pressed.add(note);
+          this.judge.press(note, at, this.window);
+        } else {
+          replay.pressed.delete(note);
+        }
+        this.notify();
+      }, Math.max(0, at - performance.now()));
+      replay.timers.add(timer);
+    }
+    if (replay.next >= events.length && !replay.take.finished && now > this.startedAt + replay.take.end + 300) this.stop();
   }
 
   /** Le lecteur s'est arrêté : à la fin de la partition, le bilan suit (après la fenêtre des dernières notes). */
@@ -170,15 +274,24 @@ export class TempoPractice {
         .map(([measure, problems]) => ({ measure, problems }))
         .sort((a, b) => b.problems - a.problems || a.measure - b.measure),
       partial: this.partial,
+      replay: !!this.replaying,
     };
+    const take = this.recorder?.finish(this.finishedAt, { finished: true, accuracy: summary.accuracy });
+    this.recorder = undefined;
+    this.endReplay();
     this.active = false;
     clearInterval(this.timer);
     this.player.onStep = undefined;
     this.player.accompanyOnly = false;
     this.notify();
+    if (take) this.onTake?.(take);
   }
 
   private addStep(step: StepNote[], at: number, msPerWhole: number, measure: number): void {
+    // Tempo de chaque pas : noté pendant une prise, remis à l'identique pendant sa réécoute.
+    this.recorder?.step(this.stepIndex, this.player.tempoFactor);
+    if (this.replaying) this.player.tempoFactor = factorAt(this.replaying.take, this.stepIndex + 1);
+    this.stepIndex++;
     // Retour au début de la boucle : nouveau passage, couleurs effacées.
     const time = this.view.playedTime;
     if (this.view.loop && time < this.lastTime) {
@@ -198,7 +311,11 @@ export class TempoPractice {
   }
 
   private handle(event: MidiEvent): void {
-    if (!this.active || this.finished || event.kind !== 'note-on') return;
+    if (!this.active || this.finished || this.replaying) return;
+    if (event.kind === 'note-on') this.recorder?.event(event.time, event.note, event.velocity);
+    else if (event.kind === 'note-off') this.recorder?.event(event.time, event.note, 0);
+    else this.recorder?.event(event.time, PEDAL, event.down ? 127 : 0);
+    if (event.kind !== 'note-on') return;
     this.judge.press(event.note, event.time, this.window);
     this.notify();
   }
@@ -215,6 +332,8 @@ export class TempoPractice {
   }
 
   private tick(): void {
+    this.feedReplay();
+    if (!this.active) return; // réécoute arrêtée à la fin de la prise
     this.judge.expire(performance.now());
     this.notify();
   }

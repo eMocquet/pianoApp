@@ -651,6 +651,11 @@ export class ScoreView {
     return this.loaded ? this.osmd.cursor.Iterator.CurrentEnrolledTimestamp.RealValue : 0;
   }
 
+  /** Position du curseur en rondes depuis le début, sans déplier les reprises (pour `goToTime`). */
+  get sourceTime(): number {
+    return this.loaded ? this.osmd.cursor.Iterator.CurrentSourceTimestamp.RealValue : 0;
+  }
+
   /** Chiffrage de la mesure sous le curseur (4/4 par défaut). */
   get timeSignature(): { beats: number; beatType: number } {
     const signature = this.loaded ? this.osmd.cursor.Iterator.CurrentMeasure?.ActiveTimeSignature : undefined;

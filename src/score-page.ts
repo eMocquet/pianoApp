@@ -10,6 +10,7 @@ import { COMMANDS, COMMAND_KEY_STORAGE, PianoCommands, savedCommandKey, type Pia
 import { commandKeyboardSvg } from './command-keyboard';
 import { TempoPractice, type TempoReport, type TempoState } from './tempo-practice';
 import { DEFAULT_LADDER, nextTempo } from './tempo-ladder';
+import { loadTake, saveTake, type Take } from './take';
 import { STUDY_STEPS, REQUIRED_STREAK, skipStep, startStudy, stepTempo, studyPass, type StudyState } from './study-path';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
 import { bestAccuracy, getFile, getScore, updateScore, type ExerciseMode, type ScoreResult, type ScoreSettings, weakSpot } from './library';
@@ -36,6 +37,7 @@ app.innerHTML = `
         <button id="hands" type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" title="Main droite en bleu, main gauche en violet">${icon('hands')}<span class="menu-label">Couleur par main</span><kbd>M</kbd></button>
         <button id="study" type="button" class="menu-item" role="menuitem" title="Apprendre le passage en boucle étape par étape : main droite, main gauche, deux mains lentement, puis jusqu'au tempo">${icon('study')}<span class="menu-label">Parcours d'étude</span></button>
         <button id="weak-spot" type="button" class="menu-item" role="menuitem" title="Met en boucle les mesures les plus ratées de tes derniers passages et lance l'exercice">${icon('weak')}<span class="menu-label">Points faibles</span><kbd>W</kbd></button>
+        <button id="replay" type="button" class="menu-item" role="menuitem" title="Réécouter ta dernière prise en mesure, avec le curseur, l'accompagnement et les couleurs">${icon('replay')}<span class="menu-label">Réécouter ma prise</span><kbd>R</kbd></button>
         <button id="loop-toggle" type="button" class="menu-item" role="menuitem" aria-expanded="false" title="Boucle, main jouée, exercice, métronome, touches de commande, tempo, son">${icon('settings')}<span class="menu-label">Réglages</span><kbd>B</kbd></button>
         <span class="menu-separator" role="separator"></span>
         <a class="menu-item" role="menuitem" href="${base}aide.html#partition">${icon('help')}<span class="menu-label">Aide</span><kbd>?</kbd></a>
@@ -88,6 +90,9 @@ app.innerHTML = `
       <label title="Mode attente : après une fausse note, la partition revient au début de la mesure">
         <input id="restart-on-wrong" type="checkbox" /> reprendre la mesure après une faute
       </label>
+      <label title="Réécoute d'une prise : les notes de la partition sonnent doucement sous ton jeu, pour entendre les écarts">
+        <input id="replay-guide" type="checkbox" /> réécoute avec la partition en sourdine
+      </label>
     </span>
     <span class="group">
       <label title="Tenir la touche de commande du piano, puis enfoncer une touche blanche au-dessus pour donner un ordre">
@@ -129,6 +134,7 @@ app.innerHTML = `
     <div class="report-actions">
       <button id="report-restart" type="button">Recommencer</button>
       <button id="report-weak" type="button" title="Met en boucle les mesures les plus ratées de tes derniers passages">${icon('weak')}Points faibles</button>
+      <button id="report-replay" type="button" title="Réécouter ce que tu viens de jouer (R)">${icon('replay')}Réécouter</button>
       <button id="report-close" type="button">Fermer</button>
     </div>
   </dialog>
@@ -214,6 +220,7 @@ ladderTarget.addEventListener('change', saveLadder);
 let ladderPass = 0;
 /** Fin d'un passage de boucle en mesure : tempo du passage suivant selon sa justesse. */
 function climbTempo(state: TempoState): void {
+  if (state.replaying) return; // une réécoute rejoue les tempos de la prise
   if (!state.active || !state.loopPass || state.loopPass <= 1) {
     ladderPass = state.loopPass ?? 0;
     return;
@@ -397,7 +404,8 @@ function refreshKeyboard(): void {
   const tempoState = tempo.state;
   if (tempoState.active) {
     // En mesure : touches attendues dans leur fenêtre de jeu ; touche enfoncée verte si elle vient d'être jugée juste.
-    keyboard.update({ expected: tempo.expectedNow(), pressed: midi.pressedNotes, isCorrect: (note) => tempo.wasHit(note) });
+    const pressed = tempoState.replaying ? tempo.replayPressed : midi.pressedNotes;
+    keyboard.update({ expected: tempo.expectedNow(), pressed, isCorrect: (note) => tempo.wasHit(note) });
     return;
   }
   if (player.state.playing) {
@@ -484,6 +492,7 @@ function openReport(options: {
     }
   }
   $('report-best').textContent = '';
+  $('report-replay').hidden = options.mode !== 'mesure'; // seul le mode en mesure enregistre une prise
   reportMode = options.mode;
   reportDialog.showModal();
 }
@@ -746,9 +755,17 @@ function describeLast(last: TempoState['last']): string {
 }
 
 function showTempo(state: TempoState): void {
+  if (!state.active && restoreAfterReplay) {
+    const restore = restoreAfterReplay;
+    restoreAfterReplay = undefined;
+    restore();
+    showToast(state.report?.replay ? `Fin de la réécoute (${state.report.accuracy} %)` : 'Fin de la réécoute', 2500);
+  }
   climbTempo(state);
   if (study) showStudy(); // bouton « Reprendre » quand l'exercice s'arrête
-  if (state.finished && state.report && !tempoReportShown) {
+  if (state.finished && state.report?.replay) {
+    tempoReportShown = true; // pas de fenêtre de fin ni d'enregistrement pour une réécoute
+  } else if (state.finished && state.report && !tempoReportShown) {
     tempoReportShown = true;
     showTempoReport(state.report);
   } else if (!state.finished) {
@@ -761,13 +778,69 @@ function showTempo(state: TempoState): void {
   practiceStatus.hidden = !state.active && !any;
   if (state.active || any) {
     const lastPass = state.lastPassAccuracy === undefined ? '' : ` (précédent : ${state.lastPassAccuracy} %)`;
-    const loop = state.loopPass ? `Boucle ${view.loop?.from}–${view.loop?.to}, passage ${state.loopPass}${lastPass} · ` : '';
+    // La boucle peut avoir changé depuis (réglages remis après une réécoute) : celle d'en ce moment fait foi.
+    const loop = state.loopPass && view.loop ? `Boucle ${view.loop.from}–${view.loop.to}, passage ${state.loopPass}${lastPass} · ` : '';
     const counters = `${loop}à temps ${onTime} · en avance ${early} · en retard ${late} · manquées ${missed} · fausses ${wrongs}`;
-    const prefix = state.countingIn ? 'Décompte… · ' : state.finished ? 'Terminé ! · ' : state.active ? 'En mesure · ' : 'Arrêté · ';
+    const prefix = state.countingIn
+      ? 'Décompte… · '
+      : state.finished
+        ? 'Terminé ! · '
+        : state.replaying
+          ? 'Réécoute · '
+          : state.active
+            ? 'En mesure · '
+            : 'Arrêté · ';
     practiceStatus.textContent = `${prefix}${counters}${state.active ? describeLast(state.last) : ''}`;
   }
   showStatus();
 }
+
+// Prises : la dernière de chaque partition est gardée ; la réécoute la rejoue en phase avec la partition.
+const REPLAY_GUIDE_KEY = 'pianoApp.replayGuide';
+const replayGuideBox = $<HTMLInputElement>('replay-guide');
+replayGuideBox.checked = localStorage.getItem(REPLAY_GUIDE_KEY) === 'on';
+replayGuideBox.addEventListener('change', () => localStorage.setItem(REPLAY_GUIDE_KEY, replayGuideBox.checked ? 'on' : 'off'));
+let lastTake: Take | undefined = scoreId ? loadTake(scoreId) : undefined;
+/** Remet la boucle, les mains et le tempo d'avant la réécoute (ceux de la prise ont servi le temps de la réécoute). */
+let restoreAfterReplay: (() => void) | undefined;
+tempo.onTake = (take) => {
+  lastTake = take;
+  if (scoreId) saveTake(scoreId, take);
+};
+
+/** Réécoute la dernière prise : notes, tempo, boucle et mains de la prise, couleurs et clavier comme en direct. */
+async function replayTake(): Promise<void> {
+  if (!view.isLoaded) return;
+  if (reportDialog.open) reportDialog.close();
+  practice.stop();
+  tempo.stop(); // un exercice en cours devient la dernière prise
+  player.pause();
+  const take = lastTake;
+  if (!take) {
+    showToast('Aucune prise : joue d’abord un exercice en mesure', 2500);
+    return;
+  }
+  const before = { loop: view.loop, hands: player.myHands, tempo: Math.round(player.tempoFactor * 100) };
+  const sound = await sounds.prepare(); // dans le geste de l'utilisateur : son autorisé
+  await metronome.resume();
+  view.setLoop(take.loop);
+  showLoop();
+  restoreAfterReplay = () => {
+    view.setLoop(before.loop);
+    showLoop();
+    applyMyHands(before.hands);
+    applyTempo(before.tempo);
+  };
+  if (exercise !== 'mesure') {
+    exercise = 'mesure'; // la ligne d'état suit le mode en mesure le temps de la réécoute
+    exerciseSelect.value = 'mesure';
+    localStorage.setItem(EXERCISE_KEY, 'mesure');
+  }
+  tempo.replay(take, sound, metronome, replayGuideBox.checked);
+  showToast(replayGuideBox.checked ? 'Réécoute, partition en sourdine…' : 'Réécoute de ta prise…');
+}
+$('report-replay').addEventListener('click', () => void replayTake());
+$('replay').addEventListener('click', () => void replayTake());
 
 // Choix de l'exercice et du métronome, communs à toutes les partitions.
 const METRONOME_KEY = 'pianoApp.metronome';
@@ -1087,6 +1160,8 @@ const keys: Record<string, () => void> = {
   k: toggleKeyboard,
   K: toggleKeyboard,
   f: toggleFocus,
+  r: () => void replayTake(),
+  R: () => void replayTake(),
   w: () => void workWeakSpot(),
   W: () => void workWeakSpot(),
   F: toggleFocus,

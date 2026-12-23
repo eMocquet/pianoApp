@@ -6,6 +6,8 @@ export interface SoundOutput {
   readonly label: string;
   noteOn(midi: number, velocity: number, at: number): void;
   noteOff(midi: number, at: number): void;
+  /** Pédale forte (réécoute d'une prise) ; sans effet sur le synthétiseur. */
+  sustain?(down: boolean, at: number): void;
   /** Coupe tout ce qui sonne (pause, arrêt). */
   allOff(): void;
 }
@@ -30,10 +32,15 @@ export class PianoSound implements SoundOutput {
     this.sounding.delete(midi);
   }
 
+  sustain(down: boolean, at: number): void {
+    this.midi.send([0xb0, 64, down ? 127 : 0], at);
+  }
+
   allOff(): void {
     const now = performance.now();
     for (const midi of this.sounding) this.midi.send([0x80, midi, 0], now);
     this.sounding.clear();
+    this.midi.send([0xb0, 64, 0], now); // pédale relevée (réécoute arrêtée pédale enfoncée)
     this.midi.send([0xb0, 123, 0], now); // « All Notes Off », au cas où des notes programmées resteraient
   }
 }

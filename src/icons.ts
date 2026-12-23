@@ -39,6 +39,8 @@ const PATHS = {
   focus: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
   focusExit: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>',
   // Points faibles : courbe qui plonge puis remonte, avec le creux pointé.
+  // Réécoute d'une prise : casque.
+  replay: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
   weak: '<path d="M3 6c3 0 4 11 9 11s6-11 9-11"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/>',
   // Suivi de pratique : barres qui montent.
   stats: '<path d="M4 20h16"/><path d="M7 16v-4M12 16V8M17 16V5"/>',

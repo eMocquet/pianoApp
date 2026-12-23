@@ -162,6 +162,7 @@ app.innerHTML = `
         [ic('hands', 'Couleur par main'), 'main droite en bleu, gauche en violet (✓ quand c’est actif)'],
         [ic('study', 'Parcours d’étude'), 'apprendre le passage en boucle étape par étape (voir <a href="#parcours">Parcours d’étude</a>)'],
         [ic('weak', 'Points faibles'), 'met en boucle les mesures les plus ratées de tes derniers passages et lance l’exercice (voir <a href="#points-faibles">Points faibles</a>)'],
+        [ic('replay', 'Réécouter ma prise'), 'rejoue ta dernière prise en mesure (voir <a href="#reecoute">Réécouter sa prise</a>)'],
         [ic('settings', 'Réglages'), 'ouvre la barre des réglages (ci-dessous)'],
         [ic('help', 'Aide'), 'cette aide'],
       ])}
@@ -170,7 +171,7 @@ app.innerHTML = `
       <ul>
         <li><strong>Boucle</strong> : mesures A à B (« A = curseur », « B = curseur »), puis « Activer » ; lecture et exercices tournent sur ce passage.</li>
         <li><strong>Je joue</strong> : les deux mains, ou une seule (l'app joue l'autre en accompagnement).</li>
-        <li><strong>Exercice</strong> : mode attente ou en mesure ; métronome ; reprendre la mesure après une faute (mode attente).</li>
+        <li><strong>Exercice</strong> : mode attente ou en mesure ; métronome ; reprendre la mesure après une faute (mode attente) ; réécoute avec la partition en sourdine (voir <a href="#reecoute">Réécouter sa prise</a>).</li>
         <li><strong>Touches de commande</strong> : commander l'app depuis le piano (voir <a href="#commandes">ci-dessous</a>) ; le bouton « Touche : … » change la touche de commande (enfoncer la touche voulue).</li>
         <li><strong>Tempo</strong> : de 50 à 120 % du tempo de la partition ; « monter jusqu'à » active la <a href="#montee-tempo">montée de tempo</a> et choisit le tempo visé.</li>
       </ul>
@@ -202,6 +203,9 @@ app.innerHTML = `
       <p>Une étape est validée par 2 passages de suite à 90 % de notes justes ou plus ; l'étape suivante se règle et démarre seule. La dernière se termine sur un passage réussi au tempo visé : « Passage maîtrisé ! ». Un bandeau sous la barre montre les étapes (✓ faites, en bleu celle en cours) et la progression ; « Reprendre » relance l'exercice arrêté, « Passer » saute une étape, « Quitter » abandonne. La progression est gardée avec la partition : à la réouverture, le parcours reprend à son étape. À la fin, la main jouée d'avant revient. Changer la boucle à la main arrête le parcours.</p>
       <h3 id="points-faibles">Points faibles</h3>
       <p>Chaque morceau joué en entier enregistre ses erreurs par mesure. ${ic('weak', 'Points faibles')} (menu ${icon('menu')}, fenêtre de fin de morceau, touche ${k('W')} ou touche de commande du piano) additionne les erreurs des 5 derniers passages, prend la mesure la plus ratée avec ses voisines ratées elles aussi (3 mesures au plus), la met en boucle et lance l'exercice. Avec la montée de tempo en mesure, le passage repart à 70 %.</p>
+      <h3 id="reecoute">Réécouter sa prise</h3>
+      <p>Chaque exercice <strong>en mesure</strong> est enregistré : les notes jouées, leur force, la pédale, avec le départ, la boucle, la main jouée et le tempo de chaque passage. ${ic('replay', 'Réécouter ma prise')} (menu ${icon('menu')}, bouton « Réécouter » de la fenêtre de fin, touche ${k('R')}) rejoue la dernière prise par le piano (ou le synthétiseur), après la mesure de décompte : le curseur avance au même tempo, l'accompagnement et le métronome reviennent comme pendant la prise, et chaque note est jugée de nouveau, d'où les mêmes couleurs aux mêmes endroits. Le clavier à l'écran montre les touches de la prise.</p>
+      <p>Pour <strong>comparer à la partition</strong>, cocher dans les réglages « réécoute avec la partition en sourdine » : les notes écrites pour tes mains sonnent doucement sous ton jeu, et un décalage s'entend. Pendant la réécoute, la boucle et le tempo de la prise servent ; tes réglages reviennent ensuite. Une réécoute ne compte ni dans les scores ni dans le suivi de pratique ; ${icon('stop')} l'arrête. La dernière prise de chaque partition est gardée dans le navigateur (10 partitions au plus), pas dans la sauvegarde.</p>
       <h3>Lecture et accompagnement</h3>
       <p>${ic('play', 'Lecture')} joue toute la partition ; avec « Je joue : main droite », l'app joue la main gauche pendant l'exercice, et inversement.</p>
     </section>
@@ -230,6 +234,7 @@ app.innerHTML = `
         [k('Échap'), 'fermer le menu, ou sortir du mode concentration'],
         [k('B'), 'ouvrir ou fermer les réglages'],
         [k('W'), 'points faibles : boucle sur les mesures les plus ratées'],
+        [k('R'), 'réécouter ta dernière prise en mesure'],
         [k('P'), 'lecture ou pause'],
         [k('?', 'F1'), 'aide'],
       ])}

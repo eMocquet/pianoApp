@@ -24,10 +24,11 @@ export function playNotes(
   notes: StepNote[],
   at: number,
   msPerWhole: number,
+  velocity = VELOCITY,
 ): { midi: number; start: number; end: number }[] {
   return notes.map((note) => {
     const end = at + note.durationWhole * msPerWhole * RELEASE_GAP;
-    sound.noteOn(note.midi, VELOCITY, at);
+    sound.noteOn(note.midi, velocity, at);
     sound.noteOff(note.midi, end);
     return { midi: note.midi, start: at, end };
   });
@@ -66,6 +67,11 @@ export class Player {
    * rien avec « les deux mains » ; sinon (écoute), « les deux mains » fait tout sonner.
    */
   accompanyOnly = false;
+  /**
+   * Avec `accompanyOnly` : fait aussi sonner les notes des mains de l'utilisateur, à cette vélocité (douce), pour
+   * comparer une prise réécoutée à la partition. Absent : elles ne sonnent pas.
+   */
+  guideVelocity?: number;
   /** Prévenu de chaque pas programmé : ses notes, son instant et la durée d'une ronde (mode « en mesure »). */
   onStep?: (step: StepNote[], at: number, msPerWhole: number, measure: number) => void;
   private metronome?: Metronome;
@@ -146,6 +152,11 @@ export class Player {
       for (const { midi, start, end } of playNotes(this.sound, notes, at, msPerWhole)) {
         this.later(() => this.setSounding(midi, end), start);
         this.later(() => this.clearSounding(midi, end), end);
+      }
+      // Partition en sourdine sous une réécoute : pas affichée sur le clavier (il montre la prise).
+      if (this.accompanyOnly && this.guideVelocity) {
+        const guide = step.filter((note) => isMine(note.hand, this.myHands));
+        playNotes(this.sound, guide, at, msPerWhole, this.guideVelocity);
       }
     }
     for (const beat of this.metronome ? this.view.beatsInStep() : []) {
