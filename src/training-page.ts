@@ -1,4 +1,5 @@
 import './style.css';
+import { trackPractice } from './practice-log';
 import { icon, labelled } from './icons';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { QUALITIES, chordNameFr, chordSymbol, midiOf, noteNameFr, type Chord, type ChordQuality } from './chords';
@@ -63,6 +64,7 @@ const stats = $<HTMLParagraphElement>('stats');
 const card = document.querySelector<HTMLElement>('.chord-card')!;
 
 const midi = new MidiInput();
+trackPractice(midi, () => ({ kind: 'chords' }));
 const staff = new ScoreView($<HTMLElement>('chord-staff'), { compact: true });
 staff.setZoom(1.6);
 const keyboard = new VirtualKeyboard($<HTMLElement>('keyboard'));

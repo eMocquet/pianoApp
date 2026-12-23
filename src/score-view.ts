@@ -170,9 +170,19 @@ export class ScoreView {
     container: HTMLElement,
     private readonly options: { compact?: boolean } = {},
   ) {
-    this.container = container;
     const full = !options.compact;
-    this.osmd = new OpenSheetMusicDisplay(container, {
+    // OSMD fait sa page aussi large que son conteneur, barre de défilement verticale comprise : dans le cadre qui
+    // défile, la page dépassait de la largeur de cette barre (défilement horizontal de ~15 px). Il dessine donc dans un
+    // conteneur intérieur, sans barre, et c'est le cadre autour qui défile.
+    if (full) {
+      const sheet = document.createElement('div');
+      sheet.className = 'score-sheet';
+      container.append(sheet);
+      this.container = sheet;
+    } else {
+      this.container = container;
+    }
+    this.osmd = new OpenSheetMusicDisplay(this.container, {
       autoResize: true,
       backend: 'svg',
       drawTitle: full,

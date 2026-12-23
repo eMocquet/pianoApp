@@ -40,6 +40,8 @@ const PATHS = {
   focusExit: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>',
   // Points faibles : courbe qui plonge puis remonte, avec le creux pointé.
   weak: '<path d="M3 6c3 0 4 11 9 11s6-11 9-11"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/>',
+  // Suivi de pratique : barres qui montent.
+  stats: '<path d="M4 20h16"/><path d="M7 16v-4M12 16V8M17 16V5"/>',
   // Parcours d'étude : escalier qui monte.
   study: '<path d="M3 20h5v-5h5v-5h5V5h3"/><path d="M3 20h18"/>',
   // Lecture de notes : portée avec une note.

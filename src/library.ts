@@ -1,3 +1,4 @@
+import { importLog, loadLog, type PracticeLog } from './practice-log';
 import type { StudyState } from './study-path';
 import type { MyHands } from './player';
 import type { ConversionQuality, TimeSignature } from './midi-to-musicxml';
@@ -511,6 +512,8 @@ interface Backup {
   version: number;
   exportedAt: string;
   scores: (ScoreEntry & { file: string })[];
+  /** Journal de pratique (temps joué par jour), depuis le 2026-12-23 ; absent des sauvegardes plus anciennes. */
+  practice?: PracticeLog;
 }
 
 async function toBase64(data: Blob): Promise<string> {
@@ -535,7 +538,13 @@ export async function exportLibrary(): Promise<{ blob: Blob; count: number }> {
     const data = await getFile(entry.id);
     if (data) scores.push({ ...entry, file: await toBase64(data) });
   }
-  const backup: Backup = { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), scores };
+  const backup: Backup = {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    scores,
+    practice: loadLog(),
+  };
   return { blob: new Blob([JSON.stringify(backup)], { type: 'application/json' }), count: scores.length };
 }
 
@@ -555,6 +564,7 @@ export async function restoreLibrary(file: File): Promise<{ added: number; skipp
   }
   if (backup.version > BACKUP_VERSION) throw new Error('sauvegarde faite par une version plus récente de pianoApp');
   const result = { added: 0, skipped: 0, errors: 0 };
+  importLog(backup.practice); // journal de pratique fusionné (le plus grand temps de chaque jour)
   for (const { file: encoded, ...saved } of backup.scores) {
     await mergeSaved(saved, async () => fromBase64(encoded), result);
   }

@@ -1,4 +1,5 @@
 import './style.css';
+import { trackPractice } from './practice-log';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { VirtualKeyboard } from './keyboard';
 import { icon, labelled, setIcon } from './icons';
@@ -140,6 +141,8 @@ const status = $<HTMLParagraphElement>('status');
 const zoomLabel = $<HTMLSpanElement>('zoom');
 const view = new ScoreView($<HTMLElement>('score'));
 const midi = new MidiInput();
+// Temps de pratique compté sur cette partition (notes jouées au piano).
+trackPractice(midi, () => (scoreId ? { kind: 'score', id: scoreId } : undefined));
 const connectButton = $<HTMLButtonElement>('connect');
 const practiceButton = $<HTMLButtonElement>('practice');
 const practiceStatus = $<HTMLParagraphElement>('practice-status');

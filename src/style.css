@@ -99,6 +99,11 @@ body {
   }
 }
 
+/* Conteneur de dessin d'OSMD dans le cadre de la partition (voir ScoreView) : il ne défile pas lui-même. */
+.score-sheet {
+  position: relative;
+}
+
 .score {
   margin: 0 1rem 1rem;
   background: #fff;
@@ -560,6 +565,9 @@ body.score-page .score {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* Place de la barre de défilement réservée dès le début : le premier rendu, fait le cadre encore vide, aurait sinon
+     la largeur sans la barre, et déborderait d'autant quand elle apparaît. (Tablette : barres superposées, rien ne change.) */
+  scrollbar-gutter: stable;
   margin-bottom: 0.5rem;
 }
 
@@ -1369,4 +1377,177 @@ body.focus-mode .focus-exit:focus-visible {
 .command-figure figcaption {
   font-size: 0.9rem;
   color: #52606d;
+}
+
+/* Suivi de pratique : chiffres clés et graphiques (palette de visualisation : bleu et orange, emplacements 1 et 2). */
+.viz-root {
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e4e7eb;
+  --series-1: #257de0;
+  --series-1-light: #a9cbf3;
+  --series-2: #f47230;
+}
+.practice-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+.stat-tile,
+.viz-card {
+  background: var(--surface-1);
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+  padding: 0.8rem 1rem;
+}
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.stat-label {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+.stat-value {
+  color: var(--text-primary);
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.stat-note {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+.viz-card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+.viz-card h3 {
+  margin: 1rem 0 0.3rem;
+  font-size: 1rem;
+}
+.chart-svg {
+  display: block;
+  width: 100%;
+  max-width: 60rem;
+  height: auto;
+  font-family: system-ui, sans-serif;
+}
+.chart-svg .grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+.chart-svg .axis {
+  stroke: #9aa5b1;
+  stroke-width: 1;
+}
+.chart-svg .goal {
+  stroke: #9aa5b1;
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.chart-svg .tick {
+  fill: var(--text-secondary);
+  font-size: 11px;
+}
+.chart-svg .bar {
+  fill: var(--series-1);
+}
+.chart-svg .bar-short {
+  fill: var(--series-1-light);
+}
+.chart-svg .hit {
+  fill: transparent;
+}
+.chart-svg .hit:hover {
+  fill: rgb(0 0 0 / 0.03);
+}
+.chart-svg .line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.chart-svg .line.series-1 {
+  stroke: var(--series-1);
+}
+.chart-svg .line.series-2 {
+  stroke: var(--series-2);
+}
+.chart-svg .dot {
+  stroke: var(--surface-1);
+  stroke-width: 2;
+}
+.chart-svg .dot.series-1 {
+  fill: var(--series-1);
+}
+.chart-svg .dot.series-2 {
+  fill: var(--series-2);
+}
+.chart-svg .end-label {
+  fill: var(--text-primary);
+  font-size: 11px;
+}
+.chart-svg .crosshair {
+  stroke: #9aa5b1;
+  stroke-width: 1;
+}
+.chart-legend {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.legend-swatch {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+}
+.legend-swatch.series-1 {
+  background: var(--series-1);
+}
+.legend-swatch.series-2 {
+  background: var(--series-2);
+}
+.chart-table summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  margin-top: 0.4rem;
+}
+.chart-tooltip {
+  position: fixed;
+  z-index: 10;
+  max-width: 18rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.4rem;
+  background: #1f2933;
+  color: #f5f7fa;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+.chart-tooltip .muted {
+  color: #cbd2d9;
+}
+.score-progress tbody tr.has-chart {
+  cursor: pointer;
+}
+.score-progress tbody tr.selected td {
+  background: #eef4ff;
+}
+.score-progress td:first-child {
+  width: auto;
 }

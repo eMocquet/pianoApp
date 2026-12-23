@@ -150,6 +150,11 @@ Application Android d'assistance au piano, installée sur une tablette Samsung G
   - **Jugement** : la bonne touche (do4 = do central) ; option « n'importe quelle octave » pour débuter. Une fausse note compte une erreur, la note reste jusqu'à être trouvée ; la suivante vient 0,5 s après. « Afficher le nom » donne nom et touche (en bleu).
   - **Affichage** : note en MusicXML (`noteToMusicXml`) dans `ScoreView` compact, puis SVG recadré (`fitStaff`) sur une fenêtre fixe de 3 interlignes autour de la portée : OSMD laisse une grande page blanche et plafonne son zoom à 200 %. Toutes les notes s'affichent donc à la même taille, agrandies à la largeur du cadre.
 
+- **Suivi de pratique** (`pratique.html`, `src/practice-page.ts`, `src/practice-log.ts`, 2026-12-23) : Bibliothèque, icône barres.
+  - **Comptage** : à chaque note jouée au piano (note-on hors touches de commande) sur les écrans Partition, Lecture de notes et Accords. Entre deux notes à moins de 10 s d'écart, l'intervalle compte ; après une pause plus longue, la note suivante compte 1 s. Temps rangé par jour local (`AAAA-MM-JJ`), avec le détail par partition (identifiant), lecture et accords.
+  - **Stockage** : `localStorage` (clé `pianoApp.practice`), écrit au plus toutes les 15 s et quand la page est quittée ou cachée, en relisant le journal juste avant (deux onglets ne s'écrasent pas). Copié dans la sauvegarde JSON (`practice`) et dans `bibliotheque.json` du dossier de l'appareil (recopie au plus toutes les 2 min et à la sortie). Fusion (restauration, rechargement du dossier, recopie) : maximum par compteur et par jour, donc rien ne compte deux fois.
+  - **Page** : chiffres clés (aujourd'hui, 7 derniers jours, jours d'affilée et record, depuis le début) ; un jour compte pour la série à partir de 5 min de jeu, la série du jour n'est pas perdue avant minuit. Barres des 30 derniers jours (plus claires sous 5 min, pointillés à 5 min, infobulle détaillée, tableau des chiffres). Tableau des partitions jouées (temps, passages enregistrés, dernière et meilleure justesse) ; une ligne choisie montre la courbe de justesse de ses passages, mode attente en bleu, en mesure en orange (palette validée pour le daltonisme, étiquettes en bout de ligne, légende, tableau des chiffres).
+
 - **Clavier virtuel** (`src/keyboard.ts`) : 88 touches (la0 à do8) dessinées en SVG, en bas de l'écran Partition (sous le cadre de la partition) et de l'écran Entraînement (fixé par-dessus la page), avec un repère sous le do central. Couleurs :
   - **bleu** : touche à jouer (avec la couleur par main : bleu pour la main droite, violet pour la gauche) ;
   - **vert** : touche enfoncée et juste ;
@@ -230,6 +235,7 @@ Essai du 2026-12-23 sur One Summer's Day (PDF de 4 pages gravé par MuseScore, 5
 - `entrainement.html`, `src/training-page.ts` : page d'entraînement aux accords.
 - `src/chords.ts` : accords sans affichage (types, orthographe, tirage, vérification des touches) ; `src/chord-musicxml.ts` : accord en MusicXML d'une mesure ; `src/training.ts` : déroulement de l'entraînement et compteurs.
 - `lecture.html`, `src/reading-page.ts` : page de lecture de notes ; `src/reading.ts` : niveaux, tirage pondéré, statistiques et note en MusicXML (sans affichage).
+- `pratique.html`, `src/practice-page.ts` : page de suivi de pratique (chiffres clés, graphiques SVG) ; `src/practice-log.ts` : journal du temps joué (comptage branché sur le piano, jours, séries, fusion, enregistrement).
 - `src/tempo-ladder.ts` : règle de la montée de tempo (pure) ; `src/study-path.ts` : étapes et règle du parcours d'étude d'un passage (pure).
 - `src/keyboard.ts` : clavier virtuel (classe `VirtualKeyboard`).
 - `src/score-view.ts` : affichage de la partition, curseur, notes du pas en cours et couleurs (classe `ScoreView`, autour d'OpenSheetMusicDisplay ; option `compact` sans titre ni curseur, pour l'entraînement).

@@ -1,4 +1,5 @@
 import './style.css';
+import { trackPractice } from './practice-log';
 import { icon, labelled } from './icons';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { midiOf } from './chords';
@@ -82,6 +83,7 @@ const feedback = $<HTMLParagraphElement>('feedback');
 const card = document.querySelector<HTMLElement>('.reading-card')!;
 
 const midi = new MidiInput();
+trackPractice(midi, () => ({ kind: 'reading' }));
 const staff = new ScoreView($<HTMLElement>('note-staff'), { compact: true });
 staff.setZoom(1);
 const keyboard = new VirtualKeyboard($<HTMLElement>('keyboard'));

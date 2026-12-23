@@ -49,6 +49,7 @@ app.innerHTML = `
       <a href="#pdf">PDF et impression</a>
       <a href="#accords">Entraînement aux accords</a>
       <a href="#lecture">Lecture de notes</a>
+      <a href="#pratique">Suivi de pratique</a>
       <a href="#depannage">En cas de souci</a>
     </nav>
 
@@ -76,6 +77,7 @@ app.innerHTML = `
         [ic('storage', 'Stockage'), 'garder la bibliothèque dans un dossier de l’appareil (voir <a href="#stockage">Stockage</a>)'],
         [ic('chords', 'Accords'), 'entraînement aux accords'],
         [ic('reading', 'Lecture de notes'), 'entraînement à la lecture de notes (voir <a href="#lecture">Lecture de notes</a>)'],
+        [ic('stats', 'Suivi de pratique'), 'temps joué par jour, jours d’affilée, progression par partition (voir <a href="#pratique">Suivi de pratique</a>)'],
         [ic('pulse', 'Test MIDI'), 'test de la liaison avec le piano'],
         [ic('help', 'Aide'), 'cette page'],
       ])}
@@ -275,6 +277,17 @@ app.innerHTML = `
         <li><strong>N'importe quelle octave</strong> : pour débuter, un do joué à n'importe quelle hauteur compte pour un do. Sinon, il faut la bonne touche (do4 = do central).</li>
         <li><strong>Afficher le nom</strong> : donne la réponse, nom et touche.</li>
       </ul>
+    </section>
+
+    <section id="pratique">
+      <h2>Suivi de pratique</h2>
+      <p>${ic('stats', 'Suivi de pratique')} dans la Bibliothèque. L'app compte le temps passé à jouer, à partir des notes jouées au piano, sur l'écran Partition, la lecture de notes et les accords : entre deux notes à moins de 10 secondes d'écart, tout le temps compte ; après une pause plus longue, le compte reprend à la note suivante. Ouvrir l'app sans jouer ne compte rien, les touches de commande non plus.</p>
+      <ul>
+        <li><strong>Chiffres clés</strong> : aujourd'hui, 7 derniers jours, jours d'affilée (avec le record), depuis le début. Un jour compte pour la série à partir de 5 minutes de jeu ; la série n'est pas perdue avant la fin de la journée.</li>
+        <li><strong>Temps joué par jour</strong> : les 30 derniers jours en barres (plus claires sous 5 minutes), avec le détail au survol (partitions, lecture, accords) et les chiffres dans « Voir les chiffres ».</li>
+        <li><strong>Progression par partition</strong> : temps joué, nombre de passages complets enregistrés, dernière et meilleure justesse ; toucher une partition montre la courbe de ses passages (mode attente en bleu, en mesure en orange).</li>
+      </ul>
+      <p>Le suivi est gardé dans le navigateur et recopié dans la sauvegarde (${ic('exportFile', 'Exporter')}) et le dossier de l'appareil (${ic('storage', 'Stockage')}) ; la restauration le fusionne sans rien compter deux fois.</p>
     </section>
 
     <section id="depannage">
