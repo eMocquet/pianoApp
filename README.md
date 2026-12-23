@@ -160,6 +160,18 @@ Essai du 2026-12-23 sur de vraies partitions gravées (PDF du Mutopia Project, d
 
 Une partition gravée et nette passe donc bien ; il reste à relire l'armure, les 8va et les premières mesures dans MuseScore.
 
+**Image (PNG, JPG, capture d'écran)** : Audiveris veut environ 300 DPI, soit un écart d'au moins 20 pixels entre deux lignes de portée ; en dessous, il refuse la page (« too low interline value »). Agrandir l'image deux fois avant, sur fond blanc (un PNG transparent devient noir sinon) :
+
+```bash
+python3 -c "from PIL import Image; im = Image.open('page.png').convert('RGBA'); bg = Image.new('RGBA', im.size, 'white'); bg.alpha_composite(im); bg.convert('L').resize((im.width * 2, im.height * 2), Image.LANCZOS).save('page-300dpi.png', dpi=(300, 300))"
+```
+
+Essai du 2026-12-23 sur une page d'Ori and the Blind Forest (PNG de 1189 × 1681, agrandi deux fois) : 8 mesures justes sur 11, main gauche entièrement juste ; erreurs : une note en trop dans un accord, deux rondes oubliées, 8va non reconnu, un staccato inventé, ni tempo ni titre. Corrigé directement dans le MusicXML (sans MuseScore), vérifié dans l'app.
+
+Essai du 2026-12-23 sur One Summer's Day (PDF de 4 pages gravé par MuseScore, 59 mesures) : 51 mesures justes sur 59 pour les notes ; erreurs : un changement de clé en milieu de mesure non vu (main gauche de 3 mesures lue en clé de sol), faux changements d'armure, deux notes ou accords oubliés, une altération perdue, des rythmes mal rangés en voix (une blanche lue comme noire, un silence oublié), segno, To Coda et D.S. al Coda non reconnus (l'ordre de jeu restait donc faux), staccatos, trille et nuance inventés, ni tempo ni titre. Une fois corrigé, l'ordre de jeu de l'app est juste (1–57, 32–39, coda 58–59).
+
+**À savoir sur OSMD** : un fichier sans armure en mesure 1 mais avec un changement d'armure plus loin est affiché avec cette armure-là dès le début (les hauteurs jouées restent justes) ; donner `<key><fifths>0</fifths></key>` en mesure 1. « To Coda » saute à la coda à la fin de la mesure qui précède le signe.
+
 **Import MIDI de vrais fichiers** (mêmes morceaux, MIDI du Mutopia Project) : la sonatine est fidèle ; le prélude de Bach est lisible, mais ses notes tenues sont raccourcies (une voix par main) ; Für Elise a ses barres de mesure décalées au début, car le MIDI ne dit pas qu'il commence par une levée : à régler avec le choix « Levée » (une croche), mais la fin de reprise incomplète redécale les barres après la mesure 8. Pour une partition qui existe en PDF, passer plutôt par Audiveris.
 
 **Installation sur la tablette** : ouvrir l'adresse dans Chrome, puis menu ⋮ › « Ajouter à l'écran d'accueil » (ou « Installer l'application »). L'app s'ouvre alors en plein écran et marche hors connexion ; elle se met à jour toute seule à la connexion suivante après une publication.
