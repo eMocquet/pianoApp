@@ -1,4 +1,5 @@
 import './style.css';
+import { icon, labelled } from './icons';
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { getFile, getScore } from './library';
 
@@ -18,7 +19,7 @@ document.body.classList.add('print-page');
 
 app.innerHTML = `
   <header class="toolbar print-toolbar">
-    <a class="button" href="${base}">Bibliothèque</a>
+    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque')}>${icon('library')}</a>
     <h1 id="title">Impression</h1>
     <label>Format
       <select id="format">

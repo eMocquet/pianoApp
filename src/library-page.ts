@@ -1,4 +1,5 @@
 import './style.css';
+import { icon, labelled } from './icons';
 import {
   DIFFICULTIES,
   DIFFICULTY_LABELS,
@@ -71,25 +72,26 @@ app.innerHTML = `
     <header class="toolbar">
       <img class="app-icon" src="${base}icon.svg" alt="" />
       <h1>Bibliothèque</h1>
-      <label class="button primary" title="Ajouter des partitions (${SCORE_EXTENSIONS.join(', ')}) ; sur PC, on peut aussi les glisser ici">
-        Importer…
+      <label class="button primary icon-button" ${labelled('Importer des partitions', `Importer des partitions (${SCORE_EXTENSIONS.join(', ')}) ; sur PC, on peut aussi les glisser ici`)}>
+        ${icon('importFile')}
         <input id="import" type="file" accept="${SCORE_EXTENSIONS.join(',')}" multiple hidden />
       </label>
-      <label class="button" title="Importer d'un coup toutes les partitions d'un dossier et de ses sous-dossiers (les autres fichiers sont ignorés)">
-        Dossier…
+      <label class="button icon-button" ${labelled('Importer un dossier', "Importer d'un coup toutes les partitions d'un dossier et de ses sous-dossiers (les autres fichiers sont ignorés)")}>
+        ${icon('importFolder')}
         <input id="import-folder" type="file" webkitdirectory multiple hidden />
       </label>
-      <button id="new" type="button" title="Créer une partition en la jouant au piano, note par note">Nouvelle partition</button>
+      <button id="new" type="button" class="icon-button" ${labelled('Nouvelle partition', 'Nouvelle partition : la créer en la jouant au piano, note par note')}>${icon('create')}</button>
       <span class="separator"></span>
-      <button id="export" type="button" title="Enregistrer toute la bibliothèque dans un fichier (sauvegarde)">Exporter</button>
-      <label class="button" title="Ajouter les partitions d'une sauvegarde (fichier .json exporté)">
-        Restaurer…
+      <button id="export" type="button" class="icon-button" ${labelled('Exporter', 'Exporter : enregistrer toute la bibliothèque dans un fichier de sauvegarde')}>${icon('exportFile')}</button>
+      <label class="button icon-button" ${labelled('Restaurer', "Restaurer : ajouter les partitions d'une sauvegarde (fichier .json exporté)")}>
+        ${icon('restore')}
         <input id="restore" type="file" accept=".json,application/json" hidden />
       </label>
-      <button id="storage-open" type="button" title="Garder la bibliothèque dans un dossier de l'appareil, en vrais fichiers">Stockage…</button>
+      <button id="storage-open" type="button" class="icon-button" ${labelled('Stockage', "Stockage : garder la bibliothèque dans un dossier de l'appareil, en vrais fichiers")}>${icon('storage')}</button>
       <span class="separator"></span>
-      <a class="button" href="${base}entrainement.html" title="Entraînement aux accords">Accords</a>
-      <a class="button" href="${base}midi-test.html" title="Test de la liaison MIDI">MIDI</a>
+      <a class="button icon-button" href="${base}entrainement.html" ${labelled('Accords', 'Entraînement aux accords')}>${icon('chords')}</a>
+      <a class="button icon-button" href="${base}midi-test.html" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
+      <a class="button icon-button" href="${base}aide.html" ${labelled('Aide', "Aide : écrans, imports, sauvegarde, raccourcis, touches de commande (?)")}>${icon('help')}</a>
     </header>
     <div class="subbar">
       <input id="search" type="search" placeholder="Rechercher un titre, une œuvre, un compositeur, une étiquette" aria-label="Rechercher" />
@@ -1150,6 +1152,16 @@ async function startFolder(): Promise<void> {
   }
   await showFolderState();
 }
+
+// Aide : touche ? ou F1, hors des champs de saisie.
+document.addEventListener('keydown', (event) => {
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (event.key === '?' || event.key === 'F1') {
+    event.preventDefault();
+    location.assign(`${base}aide.html`);
+  }
+});
 
 // Recherche, tri (gardé d'une visite à l'autre) et filtre par difficulté.
 search.addEventListener('input', render);

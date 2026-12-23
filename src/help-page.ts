@@ -1,0 +1,240 @@
+import './style.css';
+import { icon, labelled, type IconName } from './icons';
+import { frenchNoteName } from './midi';
+import { COMMANDS, DEFAULT_COMMAND_KEY, keyFor } from './piano-commands';
+
+/**
+ * Aide de l'app (aide.html) : mode d'emploi de chaque écran, des imports et exports, des raccourcis clavier et des
+ * touches de commande du piano. Le tableau des touches de commande est tiré du code, pour rester juste.
+ */
+
+const base = import.meta.env.BASE_URL;
+const app = document.querySelector<HTMLDivElement>('#app');
+if (!app) throw new Error('Élément #app introuvable');
+
+const commandKey = frenchNoteName(DEFAULT_COMMAND_KEY);
+const ordinal = (rank: number) => `${rank}<sup>${rank === 1 ? 're' : 'e'}</sup>`;
+const commandRows = COMMANDS.map(
+  ({ command, label }, index) =>
+    `<tr><td>${ordinal(index + 1)} blanche au-dessus</td><td><kbd>${commandKey}</kbd> + <kbd>${frenchNoteName(keyFor(DEFAULT_COMMAND_KEY, command))}</kbd></td><td>${label}</td></tr>`,
+).join('');
+
+const keys = (rows: [string, string][]) =>
+  `<table class="help-table"><tbody>${rows.map(([key, what]) => `<tr><td>${key}</td><td>${what}</td></tr>`).join('')}</tbody></table>`;
+/** Icône d'un bouton suivie de son nom, dans un tableau de l'aide. */
+const ic = (name: IconName, label: string) => `${icon(name)}${label}`;
+const k = (...names: string[]) => names.map((name) => `<kbd>${name}</kbd>`).join(' ou ');
+
+app.innerHTML = `
+  <header class="toolbar">
+    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque')}>${icon('library')}</a>
+    <h1>Aide</h1>
+  </header>
+  <main class="help">
+    <nav class="help-toc" aria-label="Sommaire">
+      <a href="#demarrer">Démarrer</a>
+      <a href="#bibliotheque">Bibliothèque</a>
+      <a href="#import">Importer</a>
+      <a href="#conformite">Conformité</a>
+      <a href="#stockage">Stockage et sauvegarde</a>
+      <a href="#partition">Écran Partition</a>
+      <a href="#exercices">Exercices</a>
+      <a href="#commandes">Touches de commande du piano</a>
+      <a href="#raccourcis">Raccourcis clavier</a>
+      <a href="#saisie">Saisie au piano</a>
+      <a href="#pdf">PDF et impression</a>
+      <a href="#accords">Entraînement aux accords</a>
+      <a href="#depannage">En cas de souci</a>
+    </nav>
+
+    <section id="demarrer">
+      <h2>Démarrer</h2>
+      <ol>
+        <li><strong>Brancher le piano</strong> : câble USB entre la prise <em>USB TO HOST</em> du piano et la tablette (USB‑C, câble ou adaptateur OTG) ou le PC. Allumer le piano.</li>
+        <li><strong>Ouvrir l'app dans Chrome</strong> puis, sur la tablette, menu ⋮ › « Ajouter à l'écran d'accueil » : elle s'ouvre alors en plein écran et marche hors connexion.</li>
+        <li><strong>Connecter le piano</strong> : bouton ${ic('plug', 'Piano')} de l'écran Partition (ou « Connecter le piano » de l'entraînement), puis accepter la demande de Chrome. Ensuite, le piano est reconnecté tout seul.</li>
+        <li><strong>Ajouter des partitions</strong> : ${ic('importFile', 'Importer')} ou ${ic('importFolder', 'Importer un dossier')} dans la Bibliothèque (voir <a href="#import">Importer</a>).</li>
+        <li><strong>Relier un dossier de l'appareil</strong> (${ic('storage', 'Stockage')}) pour ne pas dépendre de la mémoire du navigateur (voir <a href="#stockage">Stockage</a>).</li>
+      </ol>
+    </section>
+
+    <section id="bibliotheque">
+      <h2>Bibliothèque (écran d'accueil)</h2>
+      <h3>Barre du haut</h3>
+      <p>Les boutons sont des icônes : sur PC, laisser la souris dessus affiche leur nom.</p>
+      ${keys([
+        [ic('importFile', 'Importer'), 'ajouter une ou plusieurs partitions (MusicXML ou MIDI)'],
+        [ic('importFolder', 'Importer un dossier'), 'ajouter toutes les partitions d’un dossier et de ses sous-dossiers, d’un coup'],
+        [ic('create', 'Nouvelle partition'), 'créer une partition en la jouant au piano (voir <a href="#saisie">Saisie</a>)'],
+        [ic('exportFile', 'Exporter'), 'enregistrer toute la bibliothèque dans un fichier de sauvegarde (.json, dossier Téléchargements)'],
+        [ic('restore', 'Restaurer'), 'ajouter les partitions d’une sauvegarde ; rien n’est écrasé'],
+        [ic('storage', 'Stockage'), 'garder la bibliothèque dans un dossier de l’appareil (voir <a href="#stockage">Stockage</a>)'],
+        [ic('chords', 'Accords'), 'entraînement aux accords'],
+        [ic('pulse', 'Test MIDI'), 'test de la liaison avec le piano'],
+        [ic('help', 'Aide'), 'cette page'],
+      ])}
+      <h3>Liste des partitions</h3>
+      <p>Une ligne par partition : <strong>titre</strong> (badges <em>MIDI</em> pour une conversion, <em>Saisie</em> pour une partition jouée dans l'app, nombre de mesures, dernière ouverture, meilleurs scores, étiquettes), <strong>œuvre</strong> (film, jeu, série…), <strong>genre</strong>, <strong>compositeur</strong> (et arrangeur), <strong>conformité</strong>, <strong>difficulté</strong>. Toucher la ligne ouvre la partition. En portrait, la colonne Genre disparaît et la conformité n'est plus qu'une pastille.</p>
+      ${keys([
+        ['Rechercher', 'dans le titre, l’œuvre, le genre, le compositeur, l’arrangeur et les étiquettes, sans tenir compte des accents'],
+        ['Grouper', 'ranger par œuvre, genre, compositeur, arrangeur, difficulté, conformité ou étiquette ; toucher le nom d’un groupe le replie'],
+        ['Tri', 'dernières ouvertes, titre, œuvre, genre, compositeur, conformité ou difficulté ; aussi en touchant l’en-tête d’une colonne'],
+        ['Genre, Conformité, Difficulté', 'ne montrer qu’une partie de la liste'],
+        ['PDF', 'mettre la partition en pages A4 (voir <a href="#pdf">PDF</a>)'],
+        ['Modifier', 'titre, œuvre, genre, compositeur, arrangeur, étiquettes, conformité, difficulté ; mesure et levée d’un MIDI ; « Supprimer… »'],
+        ['Modifier le groupe…', 'donner d’un coup la même œuvre, le même genre, compositeur, arrangeur, difficulté ou conformité à tout un groupe, ou lui ajouter une étiquette ; un champ vide n’est pas touché'],
+        ['Saisir', '(partitions saisies seulement) reprendre la saisie au piano'],
+      ])}
+      <p class="tip">Astuce pour classer un gros import : « Grouper : par œuvre », puis « Modifier le groupe… » sur chaque œuvre pour donner le genre et le compositeur.</p>
+    </section>
+
+    <section id="import">
+      <h2>Importer des partitions</h2>
+      <ul>
+        <li><strong>MusicXML</strong> (<code>.musicxml</code>, <code>.xml</code>, <code>.mxl</code>) : le meilleur format, avec toute la notation. MuseScore, Audiveris et la plupart des sites de partitions l'exportent.</li>
+        <li><strong>MIDI</strong> (<code>.mid</code>, <code>.midi</code>) : converti en partition par l'app. Le MIDI dit quelles touches sont jouées et quand, pas comment c'est écrit : mesure, levée, mains et orthographe sont devinées (voir <a href="#conformite">Conformité</a>).</li>
+        <li><strong>PDF ou image</strong> : pas d'import direct ; les convertir sur PC avec Audiveris (reconnaissance de partition), corriger dans MuseScore, puis importer le MusicXML.</li>
+      </ul>
+      <p>Un fichier déjà présent (exactement le même) est refusé. Un nom de fichier « Œuvre - Titre » (« Final Fantasy VII - Aeris' Theme ») remplit l'œuvre tout seul.</p>
+      <h3>Après l'import d'un MIDI</h3>
+      <p>Une fenêtre montre, pour chaque fichier, ce qui a été lu, deviné ou perdu, avec trois réglages (aussi dans « Modifier ») :</p>
+      ${keys([
+        ['Mesure', 'celle du fichier, ou 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8'],
+        ['Suggestion', 'la mesure et la levée qui font le mieux tomber les accords, les basses et les notes longues sur les premiers temps ; « Appliquer » pour la prendre. Une indication : 2/4 et 4/4, 3/4 et 6/8 se confondent souvent'],
+        ['Levée', 'si le morceau commence par une mesure incomplète (le MIDI ne le dit jamais)'],
+      ])}
+      <p>L'aperçu « Début » montre les premières notes avec les barres de mesure : si une mélodie connue est coupée au mauvais endroit, changer la mesure ou la levée. Pour savoir quelle mesure prendre : le chiffrage écrit au début de la partition d'origine, ou compter les temps à l'oreille (bouton Lecture) : « 1-2-3 » pour une valse, « 1-2-3-4 » le plus souvent, temps divisés en trois pour 6/8 ou 12/8.</p>
+    </section>
+
+    <section id="conformite">
+      <h2>Conformité : quelles partitions relire ?</h2>
+      ${keys([
+        ['<span class="conformity a-relire"><span class="dot"></span> à relire</span>', 'conversion MIDI faible : beaucoup de choses devinées'],
+        ['<span class="conformity a-verifier"><span class="dot"></span> à vérifier</span>', 'conversion moyenne'],
+        ['<span class="conformity fiable"><span class="dot"></span> fiable</span>', 'conversion sans défaut notable'],
+        ['<span class="conformity relue"><span class="dot"></span> ✓ relue</span>', 'marquée relue et corrigée à la main'],
+        ['<span class="conformity aucune"><span class="dot"></span> —</span>', 'non évaluée (MusicXML importé, partition saisie)'],
+      ])}
+      <p>La note vient des défauts mesurés à la conversion : notes hors du rythme régulier (jeu enregistré librement), notes tenues raccourcies, mesure absente ou douteuse, mains séparées au do central (fichier à une seule piste), armure absente. Le détail est dans l'infobulle et dans « Modifier ». Dans « Modifier » (ou « Modifier le groupe… »), « Conformité » permet de marquer une partition <em>relue et corrigée</em> ou <em>à relire</em> (utile pour un MusicXML sorti d'Audiveris) ; « automatique » revient au calcul.</p>
+      <p>Les conversions écrivent jusqu'à <strong>deux voix par main</strong> : la main reste donnée par la portée (droite en haut, gauche en bas) ; la deuxième voix, hampes en bas, garde les notes tenues pendant que la même main en joue d'autres.</p>
+    </section>
+
+    <section id="stockage">
+      <h2>Stockage et sauvegarde</h2>
+      <p>La bibliothèque vit dans la mémoire du navigateur, que Chrome peut effacer s'il manque de place. Deux façons de la mettre à l'abri :</p>
+      <h3>Dossier de l'appareil (${ic('storage', 'Stockage')})</h3>
+      <ul>
+        <li>« Choisir un dossier… » (par exemple Documents/pianoApp) : l'app y écrit un fichier MusicXML par partition (<code>partitions/</code>) et toutes les fiches (<code>bibliotheque.json</code> : titres, œuvres, réglages, scores…).</li>
+        <li>Chaque modification y est recopiée toute seule, une seconde après.</li>
+        <li>Si Chrome a effacé ses données, la bibliothèque est rechargée depuis le dossier à l'ouverture (ou « Recharger depuis le dossier »).</li>
+        <li>Après un redémarrage, Chrome peut redemander l'autorisation : « Reprendre l'accès » (fenêtre Stockage ou bas de l'écran).</li>
+        <li>Si la fenêtre dit que le navigateur ne sait pas écrire dans un dossier (certaines versions de Chrome sur Android), utiliser l'export.</li>
+      </ul>
+      <h3>Fichier de sauvegarde (${ic('exportFile', 'Exporter')}, ${ic('restore', 'Restaurer')})</h3>
+      <p>${ic('exportFile', 'Exporter')} télécharge <code>pianoapp-bibliotheque-AAAA-MM-JJ.json</code> avec toutes les partitions, réglages et scores. ${ic('restore', 'Restaurer')} ajoute les partitions d'une sauvegarde qui manquent, sans rien écraser.</p>
+    </section>
+
+    <section id="partition">
+      <h2>Écran Partition</h2>
+      ${keys([
+        [ic('library', 'Bibliothèque'), 'retour à la liste'],
+        [`${icon('first')}${icon('previous')}${icon('next')}`, 'curseur au début, pas précédent, pas suivant'],
+        [`${icon('zoomOut')} 100 % ${icon('zoomIn')}`, 'zoom de 50 à 200 %'],
+        ['<s>do</s> / do / C', 'noms des notes sous les têtes : aucun (« do » barré), do ré mi, C D E'],
+        [ic('hands', 'Mains'), 'couleur par main : droite en bleu, gauche en violet'],
+        [ic('keyboard', 'Clavier'), 'afficher ou masquer le clavier à l’écran : masqué, on travaille la lecture de la partition sans aide'],
+        [ic('settings', 'Réglages'), 'boucle, main jouée, exercice, métronome, touches de commande, tempo, son ; une boucle active s’affiche à côté de l’icône (« 3–5 »)'],
+        [ic('plug', 'Piano'), 'connecter le piano (MIDI) ; la prise passe au vert une fois connecté'],
+        [`${icon('target')}${icon('metronome')}${icon('stop')}`, 'démarrer l’exercice choisi dans les réglages (cible : mode attente, métronome : en mesure), carré : l’arrêter'],
+        [`${icon('play')}${icon('pause')}`, 'lecture ou pause : l’app joue la partition (par le piano s’il est branché, sinon par la tablette)'],
+        [ic('help', 'Aide'), 'cette aide'],
+      ])}
+      <h3>Réglages</h3>
+      <ul>
+        <li><strong>Boucle</strong> : mesures A à B (« A = curseur », « B = curseur »), puis « Activer » ; lecture et exercices tournent sur ce passage.</li>
+        <li><strong>Je joue</strong> : les deux mains, ou une seule (l'app joue l'autre en accompagnement).</li>
+        <li><strong>Exercice</strong> : mode attente ou en mesure ; métronome ; reprendre la mesure après une faute (mode attente).</li>
+        <li><strong>Touches de commande</strong> : commander l'app depuis le piano (voir <a href="#commandes">ci-dessous</a>) ; le bouton « Touche : … » change la touche de commande (enfoncer la touche voulue).</li>
+        <li><strong>Tempo</strong> : de 50 à 120 % du tempo de la partition.</li>
+      </ul>
+      <p>Chaque partition garde sa mesure, son zoom, sa boucle, son tempo, la main jouée et ses scores. Noms des notes, couleur par main et clavier affiché sont communs à toutes.</p>
+    </section>
+
+    <section id="exercices">
+      <h2>Exercices</h2>
+      <h3>Mode attente</h3>
+      <p>La partition attend que tu joues les notes sous le curseur (un accord peut être arpégé). Vert : juste ; rouge : fausse note ; orange : trouvée après une fausse note. En fin de morceau : pourcentage de notes justes du premier coup et mesures à retravailler.</p>
+      <h3>En mesure</h3>
+      <p>Une mesure de décompte, puis la partition défile au tempo (métronome au choix). Chaque note est jugée à temps, en avance, en retard, manquée ou fausse ; en fin de morceau : justesse, régularité et tendance (en avance ou en retard).</p>
+      <h3>Lecture et accompagnement</h3>
+      <p>${ic('play', 'Lecture')} joue toute la partition ; avec « Je joue : main droite », l'app joue la main gauche pendant l'exercice, et inversement.</p>
+    </section>
+
+    <section id="commandes">
+      <h2>Touches de commande du piano</h2>
+      <p>Pour ne pas lâcher le piano : <strong>tenir la touche de commande</strong> (${commandKey} par défaut, la plus grave du clavier) puis enfoncer une <strong>touche blanche au-dessus</strong>. Ces touches ne sont ni jouées ni jugées. Activables et réglables dans ${ic('settings', 'Réglages')} de l'écran Partition.</p>
+      <table class="help-table"><thead><tr><th>Touche blanche</th><th>Avec la touche par défaut</th><th>Commande</th></tr></thead><tbody>${commandRows}</tbody></table>
+      <p>Les sauts de mesure suivent l'ordre de jeu (reprises, 1re/2e fois, D.S. al Coda).</p>
+    </section>
+
+    <section id="raccourcis">
+      <h2>Raccourcis clavier (PC ou clavier relié à la tablette)</h2>
+      <h3>Écran Partition</h3>
+      ${keys([
+        [k('→', 'Espace'), 'pas suivant'],
+        [k('←'), 'pas précédent'],
+        [`${k('Page↓')} / ${k('Page↑')}`, 'mesure suivante / précédente (ordre de jeu)'],
+        [k('Origine'), 'début de la partition'],
+        [`${k('+')} / ${k('-')}`, 'zoom avant / arrière'],
+        [k('N'), 'noms des notes (aucun, do ré mi, C D E)'],
+        [k('M'), 'couleur par main'],
+        [k('K'), 'afficher ou masquer le clavier à l’écran'],
+        [k('B'), 'ouvrir ou fermer les réglages'],
+        [k('P'), 'lecture ou pause'],
+        [k('?', 'F1'), 'aide'],
+      ])}
+      <h3>Écran Saisie</h3>
+      ${keys([
+        [`${k('1')} à ${k('5')}`, 'ronde, blanche, noire, croche, double croche'],
+        [k('.'), 'pointée'],
+        [k('0'), 'silence'],
+        [`${k('D')} / ${k('G')}`, 'saisir la main droite / gauche'],
+        [`${k('←')} / ${k('→')}`, 'note précédente / suivante'],
+        [k('I'), 'insérer avant la sélection'],
+        [k('Suppr', 'Retour arrière'), 'supprimer'],
+        [k('F'), 'orthographe do♯ ↔ ré♭'],
+        [k('Échap'), 'désélectionner'],
+        [k('Ctrl+Z'), 'annuler'],
+        [k('P'), 'écouter'],
+        [`${k('+')} / ${k('-')}`, 'zoom'],
+      ])}
+      <h3>Bibliothèque</h3>
+      ${keys([[k('?', 'F1'), 'aide']])}
+    </section>
+
+    <section id="saisie">
+      <h2>Saisie au piano</h2>
+      <p>${ic('create', 'Nouvelle partition')} dans la Bibliothèque : titre, compositeur, mesure, armure, tempo. Puis, une main à la fois : choisir la durée, jouer la note ou l'accord au piano (l'accord est écrit quand toutes les touches sont relâchées) ou toucher le clavier à l'écran. Pour corriger : sélectionner une note (toucher, ou ◀ ▶) puis la rejouer. Tout est enregistré au fur et à mesure ; ${ic('score', 'Jouer la partition')} l'ouvre dans l'écran Partition.</p>
+    </section>
+
+    <section id="pdf">
+      <h2>PDF et impression</h2>
+      <p>Bouton « PDF » d'une ligne de la Bibliothèque : la partition est mise en pages (A4 portrait, A4 paysage ou Lettre US ; taille des notes de 70 à 130 %), avec titre, œuvre et compositeur de la fiche. « Imprimer / PDF… » ouvre la boîte d'impression : choisir « Enregistrer au format PDF » comme imprimante.</p>
+    </section>
+
+    <section id="accords">
+      <h2>Entraînement aux accords</h2>
+      <p>${ic('chords', 'Accords')} : l'app tire un accord (types cochés : majeur, mineur…), à jouer au piano dans n'importe quelle position et à n'importe quelle octave ; l'accord suivant vient quand toutes les touches sont relâchées. « Afficher les notes » donne la réponse, « Passer » change d'accord sans le compter.</p>
+    </section>
+
+    <section id="depannage">
+      <h2>En cas de souci</h2>
+      <ul>
+        <li><strong>Piano non détecté</strong> : page « MIDI » pour tester ; vérifier le câble (câble de données, pas de charge seule), allumer le piano avant de connecter, accepter la demande de Chrome. Chrome exige une adresse sécurisée (https) pour le MIDI.</li>
+        <li><strong>Pas de son à la lecture</strong> : le son passe par le piano quand il est branché ; vérifier son volume. Sinon, la tablette joue un son de synthèse.</li>
+        <li><strong>Une partition MIDI sonne juste mais se lit mal</strong> : régler la mesure et la levée dans « Modifier » ; pour une partition propre, ouvrir le MIDI dans MuseScore sur PC, corriger, exporter en MusicXML et l'importer.</li>
+        <li><strong>Bibliothèque vide après une mise à jour de Chrome</strong> : ${ic('storage', 'Stockage')} › relier le dossier, ou ${ic('restore', 'Restaurer')} avec la dernière sauvegarde.</li>
+      </ul>
+    </section>
+  </main>
+`;

@@ -1,4 +1,5 @@
 import './style.css';
+import { icon, labelled } from './icons';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { QUALITIES, chordNameFr, chordSymbol, midiOf, noteNameFr, type Chord, type ChordQuality } from './chords';
 import { chordToMusicXml } from './chord-musicxml';
@@ -24,8 +25,9 @@ app.innerHTML = `
     <button id="start" type="button" disabled>Commencer</button>
     <button id="skip" type="button" disabled title="Autre accord, sans le compter">Passer</button>
     <span class="separator"></span>
-    <a class="button" href="${base}">Bibliothèque</a>
-    <a class="button" href="${base}midi-test.html">Test MIDI</a>
+    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque')}>${icon('library')}</a>
+    <a class="button icon-button" href="${base}midi-test.html" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
+    <a class="button icon-button" href="${base}aide.html#accords" ${labelled('Aide')}>${icon('help')}</a>
   </header>
   <p id="status" class="status" role="status">Branche le piano puis appuie sur « Connecter le piano ».</p>
   <main class="panel training">

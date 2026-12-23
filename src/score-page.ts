@@ -1,6 +1,7 @@
 import './style.css';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { VirtualKeyboard } from './keyboard';
+import { icon, labelled, setIcon } from './icons';
 import { Player, type MyHands, type PlayerState } from './player';
 import { Practice, type PracticeReport, type PracticeState } from './practice';
 import { Metronome, SoundChooser } from './sound';
@@ -21,25 +22,25 @@ document.body.classList.add('score-page');
 app.innerHTML = `
   <div class="topbar">
   <header class="toolbar">
-    <a class="button" href="${base}" title="Retour à la bibliothèque des partitions">Bibliothèque</a>
+    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque', 'Retour à la bibliothèque des partitions')}>${icon('library')}</a>
     <span class="separator"></span>
-    <button id="reset" type="button" title="Début (Origine)">⏮</button>
-    <button id="prev" type="button" title="Précédent (←)">◀</button>
-    <button id="next" type="button" title="Suivant (→ ou Espace)">▶</button>
+    <button id="reset" type="button" class="icon-button" ${labelled('Début', 'Début (Origine)')}>${icon('first')}</button>
+    <button id="prev" type="button" class="icon-button" ${labelled('Précédent', 'Précédent (←)')}>${icon('previous')}</button>
+    <button id="next" type="button" class="icon-button" ${labelled('Suivant', 'Suivant (→ ou Espace)')}>${icon('next')}</button>
     <span class="separator"></span>
-    <button id="zoom-out" type="button" title="Zoom arrière (-)">−</button>
+    <button id="zoom-out" type="button" class="icon-button" ${labelled('Zoom arrière', 'Zoom arrière (-)')}>${icon('zoomOut')}</button>
     <span id="zoom" class="value"></span>
-    <button id="zoom-in" type="button" title="Zoom avant (+)">+</button>
-    <button id="names" type="button" title="Noms des notes sous les têtes (N)"></button>
-    <button id="hands" type="button" title="Couleur par main : droite en bleu, gauche en violet (M)">Mains</button>
-    <button id="loop-toggle" type="button" title="Réglages : boucle, mains jouées, tempo (B)" aria-expanded="false">Réglages</button>
+    <button id="zoom-in" type="button" class="icon-button" ${labelled('Zoom avant', 'Zoom avant (+)')}>${icon('zoomIn')}</button>
+    <button id="names" type="button" class="names-button" ${labelled('Noms des notes', 'Noms des notes sous les têtes : aucun, do ré mi, C D E (N)')}></button>
+    <button id="hands" type="button" class="icon-button" ${labelled('Couleur par main', 'Couleur par main : droite en bleu, gauche en violet (M)')}>${icon('hands')}</button>
+    <button id="keyboard-toggle" type="button" class="icon-button" ${labelled('Clavier à l’écran', "Afficher ou masquer le clavier à l'écran, pour lire la partition sans aide (K)")} aria-pressed="true">${icon('keyboard')}</button>
+    <button id="loop-toggle" type="button" class="icon-button" ${labelled('Réglages', 'Réglages : boucle, mains jouées, exercice, tempo, touches de commande (B)')} aria-expanded="false">${icon('settings')}</button>
     <span class="separator"></span>
-    <button id="connect" type="button" title="Connecter le piano (MIDI)">Piano</button>
-    <button id="practice" type="button" disabled>Mode attente</button>
-    <button id="play" type="button" title="Lecture automatique avec le son (P)">▶ Lecture</button>
+    <button id="connect" type="button" class="icon-button" ${labelled('Piano', 'Connecter le piano (MIDI)')}>${icon('plug')}</button>
+    <button id="practice" type="button" class="icon-button" ${labelled('Mode attente', 'Exercice : connecter le piano d’abord')} disabled>${icon('target')}</button>
+    <button id="play" type="button" class="icon-button" ${labelled('Lecture', 'Lecture automatique avec le son (P)')}>${icon('play')}</button>
     <span class="separator"></span>
-    <a class="button" href="${base}entrainement.html" title="Entraînement aux accords">Accords</a>
-    <a class="button" href="${base}midi-test.html" title="Test de la liaison MIDI">MIDI</a>
+    <a class="button icon-button" href="${base}aide.html#partition" ${labelled('Aide', 'Aide : fonctions, raccourcis, touches de commande (?)')}>${icon('help')}</a>
   </header>
   <div id="loop-panel" class="subbar" hidden>
     <span class="group">
@@ -128,7 +129,7 @@ const tempo = new TempoPractice(view, midi, player, showTempo);
 function showPlayer(state: PlayerState): void {
   // Pendant le mode en mesure, le lecteur tourne pour l'exercice : le bouton Lecture n'est pas « en pause ».
   const listening = state.playing && !tempo.state.active;
-  playButton.textContent = listening ? '⏸ Pause' : '▶ Lecture';
+  setIcon(playButton, listening ? 'pause' : 'play', listening ? 'Pause' : 'Lecture', listening ? 'Pause (P)' : 'Lecture automatique avec le son (P)');
   playButton.classList.toggle('active', listening);
   if (!state.playing) tempo.playerStopped();
   showStatus();
@@ -167,12 +168,14 @@ tempoInput.addEventListener('input', () => applyTempo(Number(tempoInput.value)))
 // Noms des notes : non → do ré mi → C D E, choix gardé d'une visite à l'autre.
 const NAMES_KEY = 'pianoApp.noteNames';
 const NAMES_CYCLE: NoteNames[] = ['off', 'fr', 'en'];
-const NAMES_LABELS: Record<NoteNames, string> = { off: 'Noms', fr: 'do ré mi', en: 'C D E' };
+// Libellé court du bouton : « do » barré (aucun nom), « do », « C ».
+const NAMES_LABELS: Record<NoteNames, string> = { off: 'do', fr: 'do', en: 'C' };
 const namesButton = $<HTMLButtonElement>('names');
 function applyNoteNames(names: NoteNames): void {
   view.setNoteNames(names);
   namesButton.textContent = NAMES_LABELS[names];
   namesButton.classList.toggle('active', names !== 'off');
+  namesButton.classList.toggle('off', names === 'off');
   localStorage.setItem(NAMES_KEY, names);
 }
 function cycleNoteNames(): void {
@@ -192,6 +195,23 @@ function applyHandColors(on: boolean): void {
 }
 const toggleHandColors = () => applyHandColors(!view.handColorsOn);
 
+// Clavier à l'écran : masqué pour travailler la lecture de la partition (choix gardé d'une visite à l'autre).
+const KEYBOARD_KEY = 'pianoApp.showKeyboard';
+const keyboardButton = $<HTMLButtonElement>('keyboard-toggle');
+function applyKeyboard(shown: boolean): void {
+  document.body.classList.toggle('keyboard-hidden', !shown);
+  keyboardButton.classList.toggle('active', shown);
+  keyboardButton.setAttribute('aria-pressed', String(shown));
+  localStorage.setItem(KEYBOARD_KEY, shown ? 'on' : 'off');
+}
+function toggleKeyboard(): void {
+  const shown = document.body.classList.contains('keyboard-hidden');
+  applyKeyboard(shown);
+  showToast(shown ? 'Clavier affiché' : 'Clavier masqué : lecture de la partition seule');
+}
+keyboardButton.addEventListener('click', toggleKeyboard);
+applyKeyboard(localStorage.getItem(KEYBOARD_KEY) !== 'off');
+
 // Boucle sur un passage : panneau sous la barre d'outils.
 const loopToggle = $<HTMLButtonElement>('loop-toggle');
 const loopPanel = $<HTMLDivElement>('loop-panel');
@@ -202,7 +222,9 @@ const loopApply = $<HTMLButtonElement>('loop-apply');
 function showLoop(): void {
   const loop = view.loop;
   loopToggle.classList.toggle('active', !!loop);
-  loopToggle.textContent = loop ? `Boucle ${loop.from}–${loop.to}` : 'Réglages';
+  // Boucle active : ses mesures en petit à côté de l'icône.
+  loopToggle.innerHTML = icon('settings') + (loop ? `<span class="icon-badge">${loop.from}–${loop.to}</span>` : '');
+  loopToggle.setAttribute('aria-label', loop ? `Réglages, boucle mesures ${loop.from} à ${loop.to}` : 'Réglages');
   loopApply.textContent = loop ? 'Désactiver' : 'Activer';
   loopApply.classList.toggle('active', !!loop);
   const { first, last } = view.measureRange;
@@ -521,11 +543,17 @@ metronomeBox.addEventListener('change', () => {
 
 function showPracticeButton(): void {
   const active = practice.state.active || tempo.state.active;
-  practiceButton.textContent = active ? 'Arrêter' : exercise === 'mesure' ? 'En mesure' : 'Mode attente';
-  practiceButton.title =
-    exercise === 'mesure'
-      ? 'En mesure : la partition défile au tempo après une mesure de décompte ; chaque note est jugée juste et à temps'
-      : "Mode attente : la partition attend que chaque note soit jouée";
+  const label = active ? "Arrêter l'exercice" : exercise === 'mesure' ? 'En mesure' : 'Mode attente';
+  setIcon(
+    practiceButton,
+    active ? 'stop' : exercise === 'mesure' ? 'metronome' : 'target',
+    label,
+    active
+      ? "Arrêter l'exercice"
+      : exercise === 'mesure'
+        ? 'En mesure : la partition défile au tempo après une mesure de décompte ; chaque note est jugée juste et à temps'
+        : 'Mode attente : la partition attend que chaque note soit jouée',
+  );
   practiceButton.classList.toggle('active', active);
 }
 
@@ -637,8 +665,13 @@ connectButton.addEventListener('click', () => void connectPiano());
 midi.onDevicesChange((devices) => showPiano(devices.filter((device) => device.connected)));
 
 function showPiano(connected: { name: string }[]): void {
-  connectButton.textContent = connected.length ? 'Piano ✓' : 'Aucun piano';
-  connectButton.title = connected.length ? `Connecté : ${connected[0].name}` : 'Aucun appareil MIDI détecté';
+  setIcon(
+    connectButton,
+    'plug',
+    connected.length ? 'Piano connecté' : 'Aucun piano',
+    connected.length ? `Piano connecté : ${connected[0].name}` : 'Aucun appareil MIDI détecté : toucher pour réessayer',
+  );
+  connectButton.classList.toggle('connected', connected.length > 0);
   connectButton.disabled = connected.length > 0;
   showStatus(); // la source du son peut changer (piano branché ou débranché)
 }
@@ -764,6 +797,9 @@ async function runCommand(command: PianoCommand): Promise<void> {
       showToast(view.loop ? `Boucle sur la mesure ${measure}` : 'Boucle retirée');
       return;
     }
+    case 'keyboard':
+      toggleKeyboard();
+      return;
   }
 }
 
@@ -793,6 +829,10 @@ const keys: Record<string, () => void> = {
   B: toggleLoopPanel,
   p: () => void togglePlay(),
   P: () => void togglePlay(),
+  k: toggleKeyboard,
+  K: toggleKeyboard,
+  '?': () => location.assign(`${base}aide.html#partition`),
+  F1: () => location.assign(`${base}aide.html#partition`),
 };
 document.addEventListener('keydown', (event) => {
   const action = keys[event.key];

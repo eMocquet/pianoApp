@@ -1,4 +1,5 @@
 import './style.css';
+import { icon, labelled, setIcon } from './icons';
 import { MidiInput, MidiUnavailableError } from './midi';
 import { VirtualKeyboard } from './keyboard';
 import { Player, type PlayerState } from './player';
@@ -49,17 +50,18 @@ const durationButtons = BASE_VALUES.map(
 app.innerHTML = `
   <div class="topbar">
     <header class="toolbar">
-      <a class="button" href="${base}" title="Retour à la bibliothèque (la saisie est enregistrée au fur et à mesure)">Bibliothèque</a>
+      <a class="button icon-button" href="${base}" ${labelled('Bibliothèque', 'Retour à la bibliothèque (la saisie est enregistrée au fur et à mesure)')}>${icon('library')}</a>
       <span class="separator"></span>
-      <button id="undo" type="button" title="Annuler la dernière modification (Ctrl+Z)">↶ Annuler</button>
-      <button id="listen" type="button" title="Écouter depuis le début (P)">▶ Écouter</button>
+      <button id="undo" type="button" class="icon-button" ${labelled('Annuler', 'Annuler la dernière modification (Ctrl+Z)')}>${icon('undo')}</button>
+      <button id="listen" type="button" class="icon-button" ${labelled('Écouter', 'Écouter depuis le début (P)')}>${icon('play')}</button>
       <span class="separator"></span>
-      <button id="zoom-out" type="button" title="Zoom arrière (-)">−</button>
+      <button id="zoom-out" type="button" class="icon-button" ${labelled('Zoom arrière', 'Zoom arrière (-)')}>${icon('zoomOut')}</button>
       <span id="zoom" class="value"></span>
-      <button id="zoom-in" type="button" title="Zoom avant (+)">+</button>
+      <button id="zoom-in" type="button" class="icon-button" ${labelled('Zoom avant', 'Zoom avant (+)')}>${icon('zoomIn')}</button>
       <span class="separator"></span>
-      <button id="connect" type="button" title="Connecter le piano (MIDI)">Piano</button>
-      <a id="play-score" class="button" href="#" title="Ouvrir dans l'écran Partition : mode attente, lecture, boucle">Jouer la partition</a>
+      <button id="connect" type="button" class="icon-button" ${labelled('Piano', 'Connecter le piano (MIDI)')}>${icon('plug')}</button>
+      <a id="play-score" class="button icon-button" href="#" ${labelled('Jouer la partition', "Jouer la partition : l'ouvrir dans l'écran Partition (mode attente, lecture, boucle)")}>${icon('score')}</a>
+      <a class="button icon-button" href="${base}aide.html#saisie" ${labelled('Aide', 'Aide de la saisie et raccourcis')}>${icon('help')}</a>
     </header>
     <div class="subbar editor-bar">
       <span class="group">
@@ -315,7 +317,7 @@ $('score').addEventListener('click', (event) => {
 
 // Écoute : depuis le début, avec le lecteur de l'écran Partition.
 function showPlayer(state: PlayerState): void {
-  listenButton.textContent = state.playing ? '⏸ Arrêter' : '▶ Écouter';
+  setIcon(listenButton, state.playing ? 'stop' : 'play', state.playing ? 'Arrêter' : 'Écouter', state.playing ? "Arrêter l'écoute (P)" : 'Écouter depuis le début (P)');
   listenButton.classList.toggle('active', state.playing);
   if (!state.playing) placeCursor();
   else refreshKeyboard();
@@ -346,8 +348,13 @@ async function connectPiano(): Promise<void> {
   }
 }
 function showPiano(connected: { name: string }[]): void {
-  connectButton.textContent = connected.length ? 'Piano ✓' : 'Aucun piano';
-  connectButton.title = connected.length ? `Connecté : ${connected[0].name}` : 'Aucun appareil MIDI détecté';
+  setIcon(
+    connectButton,
+    'plug',
+    connected.length ? 'Piano connecté' : 'Aucun piano',
+    connected.length ? `Piano connecté : ${connected[0].name}` : 'Aucun appareil MIDI détecté : toucher pour réessayer',
+  );
+  connectButton.classList.toggle('connected', connected.length > 0);
   connectButton.disabled = connected.length > 0;
 }
 connectButton.addEventListener('click', () => void connectPiano());

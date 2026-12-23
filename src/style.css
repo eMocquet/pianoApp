@@ -1006,3 +1006,123 @@ svg .note-selected,
   text-decoration: underline;
   cursor: pointer;
 }
+/* Clavier à l'écran masqué (écran Partition, bouton 🎹 ou touche K) : la partition prend toute la hauteur. */
+body.keyboard-hidden .keyboard-dock {
+  display: none;
+}
+/* Aide (aide.html). */
+.help {
+  max-width: 54rem;
+  margin: 0 auto;
+  padding: 0 1rem 3rem;
+  line-height: 1.5;
+}
+.help section {
+  scroll-margin-top: 1rem;
+}
+.help h2 {
+  margin: 2rem 0 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 2px solid #e4e7eb;
+}
+.help h3 {
+  margin: 1.2rem 0 0.4rem;
+}
+.help-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1rem 0;
+}
+.help-toc a {
+  padding: 0.3rem 0.7rem;
+  border-radius: 1rem;
+  background: #e4e7eb;
+  color: #1f2933;
+  text-decoration: none;
+}
+.help-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border-radius: 0.4rem;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+.help-table th,
+.help-table td {
+  padding: 0.45rem 0.7rem;
+  border-bottom: 1px solid #e4e7eb;
+  text-align: left;
+  vertical-align: top;
+}
+.help-table td:first-child {
+  width: 30%;
+  font-weight: 600;
+}
+.help kbd {
+  display: inline-block;
+  min-width: 1.4rem;
+  padding: 0 0.35rem;
+  border: 1px solid #cbd2d9;
+  border-bottom-width: 2px;
+  border-radius: 0.3rem;
+  background: #f5f7fa;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.help .tip {
+  padding: 0.5rem 0.8rem;
+  border-left: 4px solid #2f9e5f;
+  background: #e6f4ea;
+}
+/* Boutons-icônes des barres d'outils (nom en infobulle et pour les lecteurs d'écran). */
+.toolbar button.icon-button,
+.toolbar .button.icon-button {
+  box-sizing: border-box; /* liens et étiquettes comptés comme les boutons : même carré */
+  min-width: 2.75rem;
+  padding: 0 0.55rem;
+  gap: 0.3rem;
+}
+.icon {
+  display: block;
+  flex: none;
+}
+.icon-badge {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+/* Noms des notes : « do » barré quand ils sont masqués. */
+.toolbar .names-button {
+  min-width: 2.75rem;
+  font-weight: 600;
+}
+.toolbar .names-button.off {
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+/* Piano connecté : prise en vert. */
+.toolbar button.connected {
+  color: #7ee2a8;
+  opacity: 1;
+}
+/* Icônes dans le texte de l'aide. */
+.help .icon {
+  display: inline-block;
+  vertical-align: -0.3em;
+  margin-right: 0.3rem;
+}
+/* Tablette en portrait : barre d'icônes resserrée pour tenir sur une ligne. */
+@media (max-width: 900px) {
+  .toolbar {
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+  }
+  .toolbar .separator {
+    margin: 0;
+  }
+  .toolbar .value {
+    min-width: 3rem;
+  }
+}

@@ -1,0 +1,63 @@
+/**
+ * Icônes des barres d'outils : SVG au trait (couleur du texte), dessinées pour l'app, identiques sur toutes les
+ * tablettes (pas de dépendance aux polices d'emoji). Chaque bouton garde un nom lisible (`aria-label`) et une infobulle.
+ */
+
+const PATHS = {
+  library: '<path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19"/><path d="M8 7h7M8 11h5"/>',
+  first: '<path d="M6 5v14"/><path d="M19 5 9 12l10 7z"/>',
+  previous: '<path d="M16 5 7 12l9 7z"/>',
+  next: '<path d="M8 5l9 7-9 7z"/>',
+  zoomIn: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M7.5 10.5h6M10.5 7.5v6"/>',
+  zoomOut: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M7.5 10.5h6"/>',
+  hands:
+    '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v6.5M14 10.5V5.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L2.8 14.6a1.6 1.6 0 0 1 2.6-1.8L8 15.5"/>',
+  keyboard:
+    '<rect x="2.5" y="5" width="19" height="14" rx="1.5"/><path d="M8.8 12.5V19M15.2 12.5V19"/><path d="M6.6 5h3.4v7.5H6.6zM14 5h3.4v7.5H14z" fill="currentColor"/>',
+  settings:
+    '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  plug: '<path d="M9 2v5M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
+  metronome: '<path d="M9 3h6l4 18H5z"/><path d="M8 16h8M12 15l5-9"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>',
+  play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>',
+  pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/>',
+  help: '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4.3"/><circle cx="12" cy="17.6" r=".9" fill="currentColor"/>',
+  importFile:
+    '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M12 11v6M9 14l3 3 3-3"/>',
+  importFolder:
+    '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M12 11v6M9 14l3 3 3-3"/>',
+  create: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16z"/><path d="m14 6 4 4"/>',
+  exportFile: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/>',
+  restore: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/>',
+  storage:
+    '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  chords: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  pulse: '<path d="M2.5 12h4l2.5-7 4 14 2.5-7h6"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  score:
+    '<path d="M3 6h18M3 10h18M3 14h18M3 18h18"/><circle cx="9" cy="16" r="2" fill="currentColor"/><path d="M11 16V7"/>',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function icon(name: IconName): string {
+  return (
+    '<svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" ' +
+    `stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>`
+  );
+}
+
+/** Met l'icône dans le bouton, avec son nom lisible (lecteur d'écran) et, s'il n'y en a pas, l'infobulle. */
+export function setIcon(element: HTMLElement, name: IconName, label: string, title = label): void {
+  element.innerHTML = icon(name);
+  element.setAttribute('aria-label', label);
+  element.title = title;
+  element.classList.add('icon-button');
+}
+
+/** Attributs d'un bouton-icône dans un gabarit HTML : nom lisible et infobulle. */
+export function labelled(label: string, title = label): string {
+  const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return `aria-label="${escape(label)}" title="${escape(title)}"`;
+}
