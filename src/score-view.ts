@@ -6,6 +6,32 @@ export interface RenderTimings {
   renderMs: number;
 }
 
+/** Ce que la bibliothèque retient d'une partition à son import. */
+export interface ScoreInfo {
+  title: string;
+  composer: string;
+  measures: number;
+}
+
+/**
+ * Lit une partition sans l'afficher : vérifie qu'OSMD sait la charger et en tire titre, compositeur et nombre de
+ * mesures. Sans titre dans le fichier, le nom du fichier (sans extension) en tient lieu.
+ */
+export async function readScoreInfo(content: Blob, fileName: string): Promise<ScoreInfo> {
+  const osmd = new OpenSheetMusicDisplay(document.createElement('div'), { autoResize: false });
+  try {
+    await osmd.load(content, fileName);
+    const sheet = osmd.Sheet;
+    return {
+      title: sheet.TitleString.trim() || fileName.replace(/\.[^.]+$/, ''),
+      composer: sheet.ComposerString.trim(),
+      measures: sheet.SourceMeasures.length,
+    };
+  } finally {
+    osmd.dispose();
+  }
+}
+
 /** Main qui joue une note : portée du haut (droite) ou du bas (gauche) d'un instrument à deux portées. */
 export type Hand = 'right' | 'left';
 

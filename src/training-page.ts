@@ -24,7 +24,7 @@ app.innerHTML = `
     <button id="start" type="button" disabled>Commencer</button>
     <button id="skip" type="button" disabled title="Autre accord, sans le compter">Passer</button>
     <span class="separator"></span>
-    <a class="button" href="${base}">Partition</a>
+    <a class="button" href="${base}">Bibliothèque</a>
     <a class="button" href="${base}midi-test.html">Test MIDI</a>
   </header>
   <p id="status" class="status" role="status">Branche le piano puis appuie sur « Connecter le piano ».</p>
@@ -117,7 +117,7 @@ function render(state: TrainingState, newChord: boolean): void {
   stats.textContent = `Réussis ${state.successes} · fausses notes ${state.mistakes}${average}`;
 }
 
-connectButton.addEventListener('click', async () => {
+async function connectPiano(): Promise<void> {
   connectButton.disabled = true;
   status.classList.remove('error');
   try {
@@ -132,7 +132,10 @@ connectButton.addEventListener('click', async () => {
     status.classList.add('error');
     connectButton.disabled = false;
   }
-});
+}
+connectButton.addEventListener('click', () => void connectPiano());
+// Piano déjà autorisé (une page précédente l'a connecté) : reconnecté sans clic.
+void MidiInput.isAllowed().then((allowed) => (allowed ? connectPiano() : undefined));
 
 startButton.addEventListener('click', () => {
   const qualities = selectedQualities();

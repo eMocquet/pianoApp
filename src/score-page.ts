@@ -5,8 +5,11 @@ import { Player, type MyHands, type PlayerState } from './player';
 import { Practice, type PracticeReport, type PracticeState } from './practice';
 import { SoundChooser } from './sound';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
+import { bestAccuracy, getFile, getScore, updateScore, type ScoreSettings } from './library';
 
-const SAMPLE_URL = `${import.meta.env.BASE_URL}samples/exercice-do-majeur.musicxml`;
+const base = import.meta.env.BASE_URL;
+/** Partition ouverte : son identifiant dans la bibliothèque, passé dans l'adresse (partition.html?id=…). */
+const scoreId = new URLSearchParams(location.search).get('id') ?? '';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Élément #app introuvable');
@@ -16,11 +19,7 @@ document.body.classList.add('score-page');
 app.innerHTML = `
   <div class="topbar">
   <header class="toolbar">
-    <img class="app-icon" src="${import.meta.env.BASE_URL}icon.svg" alt="pianoApp" title="pianoApp" />
-    <label class="button" title="Ouvrir une partition (.musicxml, .xml, .mxl)">
-      Ouvrir…
-      <input id="file" type="file" accept=".musicxml,.xml,.mxl" hidden />
-    </label>
+    <a class="button" href="${base}" title="Retour à la bibliothèque des partitions">Bibliothèque</a>
     <span class="separator"></span>
     <button id="reset" type="button" title="Début (Origine)">⏮</button>
     <button id="prev" type="button" title="Précédent (←)">◀</button>
@@ -37,8 +36,8 @@ app.innerHTML = `
     <button id="practice" type="button" disabled>Mode attente</button>
     <button id="play" type="button" title="Lecture automatique avec le son (P)">▶ Lecture</button>
     <span class="separator"></span>
-    <a class="button" href="${import.meta.env.BASE_URL}entrainement.html" title="Entraînement aux accords">Accords</a>
-    <a class="button" href="${import.meta.env.BASE_URL}midi-test.html" title="Test de la liaison MIDI">MIDI</a>
+    <a class="button" href="${base}entrainement.html" title="Entraînement aux accords">Accords</a>
+    <a class="button" href="${base}midi-test.html" title="Test de la liaison MIDI">MIDI</a>
   </header>
   <div id="loop-panel" class="subbar" hidden>
     <span class="group">
@@ -63,7 +62,6 @@ app.innerHTML = `
       <span id="tempo-value" class="value"></span>
     </span>
     <span class="group">Son : <span id="sound-label"></span></span>
-    <button id="sample" type="button" title="Ouvrir la partition d'exemple">Partition d'exemple</button>
   </div>
   <p id="practice-status" class="status practice-status" role="status" hidden></p>
   </div>
@@ -72,6 +70,7 @@ app.innerHTML = `
     <h2 id="report-title"></h2>
     <p id="report-accuracy" class="report-accuracy"></p>
     <p id="report-details" class="muted"></p>
+    <p id="report-best" class="report-best"></p>
     <div id="report-measures"></div>
     <div class="report-actions">
       <button id="report-restart" type="button">Recommencer</button>
@@ -113,19 +112,17 @@ async function togglePlay(): Promise<void> {
 }
 playButton.addEventListener('click', () => void togglePlay());
 
-// Mains jouées par l'utilisateur et tempo, gardés d'une visite à l'autre.
+// Mains jouées par l'utilisateur et tempo, propres à chaque partition (gardés dans la bibliothèque).
 const myHandsSelect = $<HTMLSelectElement>('my-hands');
 const tempoInput = $<HTMLInputElement>('tempo');
 function applyMyHands(hands: MyHands): void {
   myHandsSelect.value = hands;
   player.myHands = practice.myHands = hands;
-  localStorage.setItem('pianoApp.myHands', hands);
   practice.syncToCursor();
 }
 function applyTempo(percent: number): void {
   tempoInput.value = String(percent);
   player.tempoFactor = practice.tempoFactor = percent / 100;
-  localStorage.setItem('pianoApp.tempo', String(percent));
   showStatus();
 }
 myHandsSelect.addEventListener('change', () => applyMyHands(myHandsSelect.value as MyHands));
@@ -257,6 +254,7 @@ function showStatus(): void {
   $('sound-label').textContent = sounds.label;
   zoomLabel.textContent = `${Math.round(view.zoom * 100)} %`;
   if (!view.isLoaded) return;
+  scheduleSave();
   const position = view.atEnd ? 'fin de la partition' : `mesure ${view.currentMeasure}`;
   status.textContent = `${timingsText} · Curseur : ${position}`;
 }
@@ -298,7 +296,31 @@ function showReport(report: PracticeReport): void {
       measures.append(button);
     }
   }
+  $('report-best').textContent = '';
   reportDialog.showModal();
+  void recordResult(report);
+}
+
+/** Garde le score du passage dans la fiche de la partition, et dit s'il bat le meilleur précédent. */
+async function recordResult(report: PracticeReport): Promise<void> {
+  let previousBest: number | undefined;
+  const entry = await updateScore(scoreId, (entry) => {
+    previousBest = bestAccuracy(entry);
+    entry.results.push({
+      date: new Date().toISOString(),
+      accuracy: report.accuracy,
+      notes: report.notes,
+      wrongs: report.wrongs,
+      durationMs: report.durationMs,
+    });
+  });
+  if (!entry) return;
+  $('report-best').textContent =
+    previousBest === undefined
+      ? 'Premier passage enregistré.'
+      : report.accuracy > previousBest
+        ? `Nouveau record ! (précédent : ${previousBest} %)`
+        : `Meilleur score : ${previousBest} %`;
 }
 
 $('report-restart').addEventListener('click', () => {
@@ -338,47 +360,86 @@ function formatTimings({ loadMs, renderMs }: RenderTimings): string {
   return `Chargement ${loadMs.toFixed(0)} ms, affichage ${renderMs.toFixed(0)} ms`;
 }
 
-async function open(content: string | Blob, title?: string): Promise<void> {
-  status.textContent = 'Chargement…';
-  status.classList.remove('error');
-  try {
-    practice.stop();
-    player.pause();
-    timingsText = formatTimings(await view.load(content, title));
-    showLoop();
-    showStatus();
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') return; // une autre partition a été ouverte entre-temps
-    status.textContent = `Impossible d'ouvrir la partition : ${error instanceof Error ? error.message : String(error)}`;
+function showError(message: string): void {
+  status.textContent = message;
+  status.classList.add('error');
+}
+
+/** Ouvre la partition de la bibliothèque et lui rend ses réglages (mesure, zoom, boucle, tempo, mains jouées). */
+async function openFromLibrary(): Promise<void> {
+  const entry = scoreId ? await getScore(scoreId) : undefined;
+  const file = entry && (await getFile(entry.id));
+  if (!entry || !file) {
+    status.innerHTML = `Partition introuvable dans la bibliothèque. <a href="${base}">Retour à la bibliothèque</a>`;
     status.classList.add('error');
+    return;
   }
+  document.title = `${entry.title} — pianoApp`;
+  status.textContent = 'Chargement…';
+  const settings = entry.settings;
+  if (settings.zoom) view.setZoom(settings.zoom); // avant le chargement : un seul rendu
+  applyMyHands(settings.myHands ?? 'both');
+  applyTempo(settings.tempo ?? 100);
+  try {
+    timingsText = formatTimings(await view.load(file, entry.fileName));
+  } catch (error) {
+    showError(`Impossible d'ouvrir la partition : ${error instanceof Error ? error.message : String(error)}`);
+    return;
+  }
+  if (settings.loop && settings.loop.to <= view.measureCount) view.setLoop(settings.loop);
+  if (settings.measure && settings.measure <= view.measureCount) view.goToMeasure(settings.measure);
+  lastSaved = JSON.stringify(currentSettings());
+  showLoop();
+  showStatus();
+  void updateScore(entry.id, (saved) => {
+    saved.openedAt = new Date().toISOString();
+  });
 }
 
-async function openSample(): Promise<void> {
-  const response = await fetch(SAMPLE_URL);
-  await open(await response.text());
+// Réglages de la partition, enregistrés peu après chaque changement (et en quittant la page).
+let lastSaved = '';
+let saveTimer: number | undefined;
+
+function currentSettings(): ScoreSettings {
+  return {
+    measure: view.atEnd ? undefined : view.currentMeasure,
+    zoom: view.zoom,
+    loop: view.loop ? { from: view.loop.from, to: view.loop.to } : undefined,
+    tempo: Math.round(player.tempoFactor * 100),
+    myHands: player.myHands,
+  };
 }
 
-$<HTMLInputElement>('file').addEventListener('change', (event) => {
-  const input = event.currentTarget as HTMLInputElement;
-  const file = input.files?.[0];
-  if (file) void open(file, file.name);
-  input.value = ''; // pour pouvoir rouvrir le même fichier
-});
-$('sample').addEventListener('click', () => void openSample());
+function saveSettings(): void {
+  clearTimeout(saveTimer);
+  if (!view.isLoaded) return;
+  const settings = currentSettings();
+  const json = JSON.stringify(settings);
+  if (json === lastSaved) return;
+  lastSaved = json;
+  void updateScore(scoreId, (entry) => {
+    entry.settings = settings;
+  });
+}
 
-connectButton.addEventListener('click', async () => {
+function scheduleSave(): void {
+  clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(saveSettings, 800);
+}
+window.addEventListener('pagehide', saveSettings);
+
+async function connectPiano(): Promise<void> {
   connectButton.disabled = true;
   try {
     await midi.connect();
     showPiano(midi.devices.filter((device) => device.connected));
     practiceButton.disabled = false;
   } catch (error) {
-    status.textContent = error instanceof MidiUnavailableError ? error.message : String(error);
-    status.classList.add('error');
+    showError(error instanceof MidiUnavailableError ? error.message : String(error));
     connectButton.disabled = false;
   }
-});
+}
+connectButton.addEventListener('click', () => void connectPiano());
 midi.onDevicesChange((devices) => showPiano(devices.filter((device) => device.connected)));
 
 function showPiano(connected: { name: string }[]): void {
@@ -442,8 +503,7 @@ document.addEventListener('keydown', (event) => {
   action();
 });
 
-const savedHands = localStorage.getItem('pianoApp.myHands');
-applyMyHands(savedHands === 'right' || savedHands === 'left' ? savedHands : 'both');
-applyTempo(Number(localStorage.getItem('pianoApp.tempo')) || 100);
 showStatus();
-void openSample();
+void openFromLibrary();
+// Piano déjà autorisé (une page précédente l'a connecté) : reconnecté sans clic.
+void MidiInput.isAllowed().then((allowed) => (allowed ? connectPiano() : undefined));

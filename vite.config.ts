@@ -10,10 +10,12 @@ export default defineConfig({
   build: {
     // OpenSheetMusicDisplay pèse à lui seul ~1,5 Mo : seuil d'alerte relevé en conséquence.
     chunkSizeWarningLimit: 1600,
-    // Trois pages : l'app (index.html), l'entraînement aux accords (entrainement.html) et le test MIDI (midi-test.html).
+    // Quatre pages : la bibliothèque (index.html, accueil), la partition (partition.html?id=…), l'entraînement aux
+    // accords (entrainement.html) et le test MIDI (midi-test.html).
     rolldownOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
+        score: resolve(import.meta.dirname, 'partition.html'),
         midiTest: resolve(import.meta.dirname, 'midi-test.html'),
         training: resolve(import.meta.dirname, 'entrainement.html'),
       },
@@ -25,6 +27,8 @@ export default defineConfig({
       workbox: {
         // Partitions d'exemple comprises, pour qu'elles s'ouvrent hors connexion.
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,musicxml}'],
+        // partition.html?id=… : servie hors connexion par la page en cache, quel que soit l'identifiant.
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^id$/],
       },
       includeAssets: ['icon.svg'],
       manifest: {

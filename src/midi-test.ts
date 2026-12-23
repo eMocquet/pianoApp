@@ -11,7 +11,7 @@ app.innerHTML = `
     <h1>pianoApp — test MIDI</h1>
     <button id="connect" type="button">Connecter le piano</button>
     <span class="separator"></span>
-    <a class="button" href="${import.meta.env.BASE_URL}">Partition</a>
+    <a class="button" href="${import.meta.env.BASE_URL}">Bibliothèque</a>
     <a class="button" href="${import.meta.env.BASE_URL}entrainement.html">Entraînement</a>
   </header>
   <p id="status" class="status" role="status">

@@ -1,0 +1,293 @@
+import type { MyHands } from './player';
+
+/**
+ * Bibliothèque de partitions, stockée dans le navigateur (IndexedDB) : fiches des partitions (titre, difficulté,
+ * réglages, scores) d'un côté, fichiers MusicXML d'origine de l'autre, pour lister sans charger les fichiers.
+ */
+
+const DB_NAME = 'pianoApp';
+const DB_VERSION = 1;
+const SCORES = 'scores';
+const FILES = 'files';
+
+/** Difficulté choisie par l'utilisateur, de 1 (très facile) à 5 (très difficile). */
+export type Difficulty = 1 | 2 | 3 | 4 | 5;
+export const DIFFICULTIES: Difficulty[] = [1, 2, 3, 4, 5];
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
+  1: 'très facile',
+  2: 'facile',
+  3: 'moyen',
+  4: 'difficile',
+  5: 'très difficile',
+};
+
+/** Réglages retrouvés à la réouverture d'une partition. */
+export interface ScoreSettings {
+  /** Mesure du curseur (absente : début de la partition). */
+  measure?: number;
+  zoom?: number;
+  loop?: { from: number; to: number };
+  /** Tempo en pourcentage du tempo de la partition. */
+  tempo?: number;
+  myHands?: MyHands;
+}
+
+/** Résultat d'un passage complet en mode attente (fenêtre de fin de morceau). */
+export interface ScoreResult {
+  /** Date et heure ISO. */
+  date: string;
+  accuracy: number;
+  notes: number;
+  wrongs: number;
+  durationMs: number;
+}
+
+export interface ScoreEntry {
+  id: string;
+  title: string;
+  composer: string;
+  difficulty?: Difficulty;
+  /** Nom du fichier importé (son extension dit s'il est compressé : .mxl). */
+  fileName: string;
+  size: number;
+  /** Empreinte SHA-256 du fichier, pour refuser les doublons exacts. */
+  hash: string;
+  measures: number;
+  addedAt: string;
+  openedAt?: string;
+  settings: ScoreSettings;
+  results: ScoreResult[];
+}
+
+interface FileRecord {
+  id: string;
+  data: Blob;
+}
+
+function request<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function finished(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Transaction annulée'));
+  });
+}
+
+let database: Promise<IDBDatabase> | undefined;
+
+function db(): Promise<IDBDatabase> {
+  database ??= new Promise((resolve, reject) => {
+    const open = indexedDB.open(DB_NAME, DB_VERSION);
+    open.onupgradeneeded = () => {
+      const scores = open.result.createObjectStore(SCORES, { keyPath: 'id' });
+      scores.createIndex('hash', 'hash');
+      open.result.createObjectStore(FILES, { keyPath: 'id' });
+    };
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+  return database;
+}
+
+export async function listScores(): Promise<ScoreEntry[]> {
+  const tx = (await db()).transaction(SCORES);
+  return request(tx.objectStore(SCORES).getAll() as IDBRequest<ScoreEntry[]>);
+}
+
+export async function getScore(id: string): Promise<ScoreEntry | undefined> {
+  const tx = (await db()).transaction(SCORES);
+  return request(tx.objectStore(SCORES).get(id) as IDBRequest<ScoreEntry | undefined>);
+}
+
+export async function getFile(id: string): Promise<Blob | undefined> {
+  const tx = (await db()).transaction(FILES);
+  const record = await request(tx.objectStore(FILES).get(id) as IDBRequest<FileRecord | undefined>);
+  return record?.data;
+}
+
+async function findByHash(hash: string): Promise<ScoreEntry | undefined> {
+  const tx = (await db()).transaction(SCORES);
+  return request(tx.objectStore(SCORES).index('hash').get(hash) as IDBRequest<ScoreEntry | undefined>);
+}
+
+async function addScore(entry: ScoreEntry, data: Blob): Promise<void> {
+  const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
+  tx.objectStore(SCORES).put(entry);
+  tx.objectStore(FILES).put({ id: entry.id, data } satisfies FileRecord);
+  await finished(tx);
+}
+
+/** Modifie une fiche dans une seule transaction (lecture puis écriture) ; renvoie la fiche modifiée. */
+export async function updateScore(id: string, change: (entry: ScoreEntry) => void): Promise<ScoreEntry | undefined> {
+  const tx = (await db()).transaction(SCORES, 'readwrite');
+  const store = tx.objectStore(SCORES);
+  const entry = await request(store.get(id) as IDBRequest<ScoreEntry | undefined>);
+  if (entry) {
+    change(entry);
+    store.put(entry);
+  }
+  await finished(tx);
+  return entry;
+}
+
+export async function deleteScore(id: string): Promise<void> {
+  const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
+  tx.objectStore(SCORES).delete(id);
+  tx.objectStore(FILES).delete(id);
+  await finished(tx);
+}
+
+async function hashOf(data: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', await data.arrayBuffer());
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export function bestAccuracy(entry: ScoreEntry): number | undefined {
+  return entry.results.length ? Math.max(...entry.results.map((result) => result.accuracy)) : undefined;
+}
+
+export type ImportResult =
+  | { status: 'added'; entry: ScoreEntry }
+  | { status: 'duplicate'; entry: ScoreEntry }
+  | { status: 'error'; message: string };
+
+/** Extensions acceptées à l'import d'une partition. */
+export const SCORE_EXTENSIONS = ['.musicxml', '.xml', '.mxl'];
+
+export function isScoreFile(name: string): boolean {
+  return SCORE_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension));
+}
+
+/**
+ * Ajoute une partition à la bibliothèque : refusée si le même fichier y est déjà, ou si OSMD ne sait pas la lire
+ * (vérifié tout de suite plutôt qu'à l'ouverture). Titre et compositeur lus dans le fichier.
+ */
+export async function importScore(file: File, difficulty?: Difficulty): Promise<ImportResult> {
+  if (!isScoreFile(file.name)) return { status: 'error', message: 'format non reconnu (.musicxml, .xml ou .mxl attendu)' };
+  const hash = await hashOf(file);
+  const existing = await findByHash(hash);
+  if (existing) return { status: 'duplicate', entry: existing };
+  // OSMD n'est chargé qu'au premier import : l'écran Bibliothèque s'ouvre plus vite.
+  const { readScoreInfo } = await import('./score-view');
+  let info;
+  try {
+    info = await readScoreInfo(file, file.name);
+  } catch (error) {
+    return { status: 'error', message: error instanceof Error ? error.message : String(error) };
+  }
+  const entry: ScoreEntry = {
+    id: crypto.randomUUID(),
+    title: info.title,
+    composer: info.composer,
+    difficulty,
+    fileName: file.name,
+    size: file.size,
+    hash,
+    measures: info.measures,
+    addedAt: new Date().toISOString(),
+    settings: {},
+    results: [],
+  };
+  await addScore(entry, file);
+  return { status: 'added', entry };
+}
+
+/** Demande à Chrome de ne pas effacer la bibliothèque quand la place manque ; renvoie vrai si c'est acquis. */
+export async function protectStorage(): Promise<boolean> {
+  if (!navigator.storage?.persist) return false;
+  return (await navigator.storage.persisted()) || navigator.storage.persist();
+}
+
+export async function storageUsage(): Promise<{ used: number; persisted: boolean } | undefined> {
+  if (!navigator.storage?.estimate) return undefined;
+  const [{ usage }, persisted] = await Promise.all([navigator.storage.estimate(), navigator.storage.persisted()]);
+  return { used: usage ?? 0, persisted };
+}
+
+// Sauvegarde : un fichier JSON avec les fiches et les fichiers (en base64).
+
+const BACKUP_FORMAT = 'pianoApp-bibliotheque';
+const BACKUP_VERSION = 1;
+
+interface Backup {
+  format: typeof BACKUP_FORMAT;
+  version: number;
+  exportedAt: string;
+  scores: (ScoreEntry & { file: string })[];
+}
+
+async function toBase64(data: Blob): Promise<string> {
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+function fromBase64(text: string): Blob {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes]);
+}
+
+/** Toute la bibliothèque dans un fichier JSON : partitions, difficultés, réglages et scores. */
+export async function exportLibrary(): Promise<{ blob: Blob; count: number }> {
+  const entries = await listScores();
+  const scores: Backup['scores'] = [];
+  for (const entry of entries) {
+    const data = await getFile(entry.id);
+    if (data) scores.push({ ...entry, file: await toBase64(data) });
+  }
+  const backup: Backup = { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), scores };
+  return { blob: new Blob([JSON.stringify(backup)], { type: 'application/json' }), count: scores.length };
+}
+
+/**
+ * Fusionne une sauvegarde avec la bibliothèque : chaque partition absente est ajoutée avec ses réglages et ses scores ;
+ * une partition déjà présente (même fichier) est laissée telle quelle.
+ */
+export async function restoreLibrary(file: File): Promise<{ added: number; skipped: number; errors: number }> {
+  let backup: Backup;
+  try {
+    backup = JSON.parse(await file.text());
+  } catch {
+    throw new Error("ce fichier n'est pas une sauvegarde de pianoApp (JSON illisible)");
+  }
+  if (backup?.format !== BACKUP_FORMAT || !Array.isArray(backup.scores)) {
+    throw new Error("ce fichier n'est pas une sauvegarde de pianoApp");
+  }
+  if (backup.version > BACKUP_VERSION) throw new Error('sauvegarde faite par une version plus récente de pianoApp');
+  const result = { added: 0, skipped: 0, errors: 0 };
+  for (const { file: encoded, ...saved } of backup.scores) {
+    try {
+      const data = fromBase64(encoded);
+      const hash = await hashOf(data);
+      if (await findByHash(hash)) {
+        result.skipped++;
+        continue;
+      }
+      const id = saved.id && !(await getScore(saved.id)) ? saved.id : crypto.randomUUID();
+      const entry: ScoreEntry = {
+        ...saved,
+        id,
+        title: saved.title || saved.fileName || 'Sans titre',
+        composer: saved.composer ?? '',
+        hash,
+        size: data.size,
+        settings: saved.settings ?? {},
+        results: saved.results ?? [],
+      };
+      await addScore(entry, data);
+      result.added++;
+    } catch {
+      result.errors++;
+    }
+  }
+  return result;
+}

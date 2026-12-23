@@ -72,6 +72,19 @@ export class MidiInput {
     return typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator;
   }
 
+  /**
+   * Vrai si Chrome a déjà autorisé le MIDI pour l'app : la connexion peut alors se faire sans clic, à l'ouverture
+   * d'une page (sans réponse sûre : faux, et le bouton de connexion reste là).
+   */
+  static async isAllowed(): Promise<boolean> {
+    if (!MidiInput.isSupported || !navigator.permissions) return false;
+    try {
+      return (await navigator.permissions.query({ name: 'midi' as PermissionName })).state === 'granted';
+    } catch {
+      return false;
+    }
+  }
+
   /** Demande l'accès au MIDI (Chrome affiche une autorisation la première fois). */
   async connect(): Promise<void> {
     if (!MidiInput.isSupported) {

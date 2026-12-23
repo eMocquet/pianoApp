@@ -513,3 +513,160 @@ body.score-page .keyboard-dock {
   margin-right: 0.2rem;
   border-right: 1px solid #52606d;
 }
+
+/* Bibliothèque (index.html). */
+.toolbar .button.primary {
+  background: #1e7a46;
+  border-color: #2f9e5f;
+}
+.subbar input[type='search'] {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border: 1px solid #52606d;
+  border-radius: 0.4rem;
+  font: inherit;
+}
+.library {
+  margin: 0 1rem 1rem;
+}
+.score-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.score-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  background: #fff;
+  border-radius: 0.4rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+.score-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.4rem 0.75rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 0.4rem;
+}
+.score-open:active {
+  background: #e4e7eb;
+}
+.score-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.score-composer {
+  color: #52606d;
+}
+.score-meta {
+  font-size: 0.85rem;
+  color: #7b8794;
+}
+.score-title,
+.score-composer,
+.score-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.difficulty {
+  min-width: 6rem;
+  text-align: center;
+  color: #c27c0e;
+  letter-spacing: 0.1em;
+}
+.difficulty.muted {
+  letter-spacing: normal;
+  font-size: 0.85rem;
+  color: #9aa5b1;
+}
+.score-item button,
+.edit-dialog button {
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 0.4rem;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.library-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: #52606d;
+}
+.storage {
+  margin: 0 1rem 1rem;
+  padding: 0;
+  font-size: 0.8rem;
+  color: #7b8794;
+}
+/* Fichiers glissés au-dessus de la page (PC). */
+body.dropping .library {
+  outline: 3px dashed #2f9e5f;
+  outline-offset: 0.25rem;
+  border-radius: 0.4rem;
+}
+.edit-dialog {
+  width: min(26rem, 90vw);
+  padding: 1.25rem 1.5rem;
+  border: none;
+  border-radius: 0.6rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+.edit-dialog::backdrop {
+  background: rgb(31 41 51 / 0.5);
+}
+.edit-dialog h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+}
+.edit-dialog label {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  color: #52606d;
+}
+.edit-dialog input,
+.edit-dialog select {
+  min-height: 2.5rem;
+  padding: 0 0.5rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 0.4rem;
+  font: inherit;
+  color: #1f2933;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.edit-dialog button.primary {
+  background: #1f2933;
+  border-color: #1f2933;
+  color: #f5f7fa;
+}
+.edit-dialog button.danger {
+  background: #b42318;
+  border-color: #b42318;
+  color: #fff;
+}
+.report-best {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+  color: #1f2933;
+}
+.report-best:empty {
+  display: none;
+}
