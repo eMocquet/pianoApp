@@ -33,6 +33,10 @@ Application Android d'assistance au piano, installée sur une tablette Samsung G
   - **Effet** : la zone bouclée est surlignée en jaune derrière la partition, un cadre par ligne de partition. Dépasser la mesure B, avec ▶ ou en jouant, ramène au début de la mesure A.
   - **Mode attente** : il démarre à la mesure A ; à chaque retour au début, les couleurs sont effacées et le numéro du passage augmente (« Boucle 2–3, passage 2 »). Changer la boucle pendant le mode attente le relance.
   - **Changement de partition** : ouvrir une partition retire la boucle.
+- **Score en fin de morceau** : fenêtre ouverte quand le mode attente atteint la fin de la partition.
+  - **Contenu** : pourcentage de notes justes du premier coup (sur toutes les notes jouées), nombre de notes et de fausses notes, durée, et mesures à retravailler (celles qui ont eu des fausses notes, de la plus fautive à la moins fautive, au plus 5).
+  - **Boutons** : un clic sur une mesure à retravailler la met en boucle et relance le mode attente ; « Recommencer » ; « Fermer ».
+  - **En boucle** (pas de fin) : la ligne d'état affiche le pourcentage du dernier passage terminé (« passage 3 (précédent : 92 %) »).
 - **Bloc fixe en haut de l'écran** : barre d'outils, barre de boucle et ligne du mode attente restent visibles quand la partition défile. L'icône de l'app remplace le titre, pour la place.
 - **Couleurs gardées après un nouveau rendu** : un rendu (zoom, redimensionnement, rotation) recrée tous les dessins. Les couleurs sont donc retenues sur les notes de la partition (objets `Note` d'OSMD, qui survivent au rendu) et repeintes par le crochet `onRender` d'OSMD, appelé après chaque rendu, y compris ceux qu'OSMD lance seul. Le dessin d'une note se retrouve par son entrée de portée (`GetGraphicalFromSourceStaffEntry`, puis `findGraphicalNoteFromNote`). Le zoom ne relance pas le pas en cours du mode attente ; seuls les déplacements du curseur le font.
 

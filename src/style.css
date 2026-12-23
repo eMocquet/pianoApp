@@ -406,3 +406,58 @@ body:has(.keyboard-dock) {
   top: 0;
   z-index: 3;
 }
+
+/* Fenêtre de fin de morceau. */
+.report {
+  width: min(28rem, 90vw);
+  padding: 1.5rem;
+  border: none;
+  border-radius: 0.6rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+  text-align: center;
+}
+
+.report::backdrop {
+  background: rgb(31 41 51 / 0.5);
+}
+
+.report h2 {
+  margin: 0;
+}
+
+.report-accuracy {
+  margin: 0.5rem 0 0;
+  font-size: 3.5rem;
+  font-weight: 700;
+  color: #1e7a46;
+}
+
+.report button {
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 0.4rem;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.report .rework {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  text-align: left;
+}
+
+.report-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.report-actions button:first-child {
+  background: #1f2933;
+  border-color: #1f2933;
+  color: #f5f7fa;
+}

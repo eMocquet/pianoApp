@@ -1,7 +1,7 @@
 import './style.css';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { VirtualKeyboard } from './keyboard';
-import { Practice, type PracticeState } from './practice';
+import { Practice, type PracticeReport, type PracticeState } from './practice';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
 
 const SAMPLE_URL = `${import.meta.env.BASE_URL}samples/exercice-do-majeur.musicxml`;
@@ -49,6 +49,16 @@ app.innerHTML = `
   <p id="practice-status" class="status practice-status" role="status" hidden></p>
   </div>
   <p id="status" class="status" role="status"></p>
+  <dialog id="report" class="report" aria-labelledby="report-title">
+    <h2 id="report-title"></h2>
+    <p id="report-accuracy" class="report-accuracy"></p>
+    <p id="report-details" class="muted"></p>
+    <div id="report-measures"></div>
+    <div class="report-actions">
+      <button id="report-restart" type="button">Recommencer</button>
+      <button id="report-close" type="button">Fermer</button>
+    </div>
+  </dialog>
   <main id="score" class="score"></main>
   <footer id="keyboard" class="keyboard-dock"></footer>
 `;
@@ -187,15 +197,69 @@ function showStatus(): void {
   status.textContent = `${timingsText} · Curseur : ${position}`;
 }
 
+const reportDialog = $<HTMLDialogElement>('report');
+let reportShown = false;
+
+const formatDuration = (ms: number) => {
+  const seconds = Math.round(ms / 1000);
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')} s`;
+};
+
+/** Fenêtre de fin de morceau : pourcentage de justes, détails et mesures à retravailler (chacune mise en boucle d'un clic). */
+function showReport(report: PracticeReport): void {
+  const title = report.accuracy >= 95 ? 'Excellent !' : report.accuracy >= 80 ? 'Bien joué !' : 'Morceau terminé';
+  $('report-title').textContent = title;
+  $('report-accuracy').textContent = `${report.accuracy} %`;
+  $('report-details').textContent =
+    `justes du premier coup · ${report.notes} notes, ${report.wrongs} fausse${report.wrongs > 1 ? 's' : ''} note${report.wrongs > 1 ? 's' : ''}, ` +
+    `en ${formatDuration(report.durationMs)}`;
+  const measures = $('report-measures');
+  measures.innerHTML = '';
+  if (report.measuresToRework.length === 0) {
+    measures.innerHTML = '<p>Aucune mesure à retravailler.</p>';
+  } else {
+    const intro = document.createElement('p');
+    intro.textContent = 'Mesures à retravailler (un clic pour les mettre en boucle) :';
+    measures.append(intro);
+    for (const { measure, wrongs } of report.measuresToRework.slice(0, 5)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'rework';
+      button.textContent = `Mesure ${measure} — ${wrongs} fausse${wrongs > 1 ? 's' : ''} note${wrongs > 1 ? 's' : ''}`;
+      button.addEventListener('click', () => {
+        reportDialog.close();
+        changeLoop({ from: measure, to: measure }); // relance le mode attente s'il est actif
+        if (!practice.state.active) practice.start();
+      });
+      measures.append(button);
+    }
+  }
+  reportDialog.showModal();
+}
+
+$('report-restart').addEventListener('click', () => {
+  reportDialog.close();
+  practice.start();
+});
+$('report-close').addEventListener('click', () => reportDialog.close());
+
 function showPractice(state: PracticeState): void {
+  // La fenêtre de fin s'ouvre une seule fois par morceau terminé.
+  if (state.finished && state.report && !reportShown) {
+    reportShown = true;
+    showReport(state.report);
+  } else if (!state.finished) {
+    reportShown = false;
+  }
   practiceButton.textContent = state.active ? 'Arrêter' : 'Mode attente';
   practiceButton.classList.toggle('active', state.active);
   practiceStatus.hidden = !state.active && state.stats.hits + state.stats.lateHits + state.stats.wrongs === 0;
   const { hits, lateHits, wrongs } = state.stats;
-  const loop = view.loop ? `Boucle ${view.loop.from}–${view.loop.to}, passage ${state.loopPass} · ` : '';
+  const lastPass = state.lastPassAccuracy === undefined ? '' : ` (précédent : ${state.lastPassAccuracy} %)`;
+  const loop = view.loop ? `Boucle ${view.loop.from}–${view.loop.to}, passage ${state.loopPass}${lastPass} · ` : '';
   const counters = `${loop}justes ${hits} · après erreur ${lateHits} · fausses notes ${wrongs}`;
   if (state.finished) {
-    practiceStatus.textContent = `Terminé ! ${counters}`;
+    practiceStatus.textContent = `Terminé ! ${state.report ? `${state.report.accuracy} % · ` : ''}${counters}`;
   } else if (state.active) {
     const toPlay = state.remaining.map(frenchNoteName).join(' ');
     const wrong = state.lastWrong === undefined ? '' : ` · fausse note : ${frenchNoteName(state.lastWrong)}`;
