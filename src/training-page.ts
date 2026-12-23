@@ -2,6 +2,7 @@ import './style.css';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { QUALITIES, chordNameFr, chordSymbol, midiOf, noteNameFr, type Chord, type ChordQuality } from './chords';
 import { chordToMusicXml } from './chord-musicxml';
+import { VirtualKeyboard } from './keyboard';
 import { ScoreView } from './score-view';
 import { Training, type TrainingState } from './training';
 
@@ -43,6 +44,7 @@ app.innerHTML = `
       <p id="stats" class="stats muted">Réussis 0 · fausses notes 0</p>
     </section>
   </main>
+  <footer id="keyboard" class="keyboard-dock"></footer>
 `;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -61,7 +63,19 @@ const card = document.querySelector<HTMLElement>('.chord-card')!;
 const midi = new MidiInput();
 const staff = new ScoreView($<HTMLElement>('chord-staff'), { compact: true });
 staff.setZoom(1.6);
+const keyboard = new VirtualKeyboard($<HTMLElement>('keyboard'));
 const training = new Training(midi, render);
+
+/** Touches enfoncées jugées selon l'accord (toute octave) ; touches de l'accord en bleu seulement avec l'aide. */
+function refreshKeyboard(): void {
+  const chord = training.state.chord;
+  keyboard.update({
+    expected: chord && hint.checked ? chord.notes.map(midiOf) : [],
+    pressed: midi.pressedNotes,
+    isCorrect: chord ? (note) => chord.pitchClasses.has(note % 12) : undefined,
+  });
+}
+midi.onEvent(refreshKeyboard);
 
 function selectedQualities(): ChordQuality[] {
   return [...document.querySelectorAll<HTMLInputElement>('input[name="quality"]:checked')].map(
@@ -92,6 +106,7 @@ function render(state: TrainingState, newChord: boolean): void {
     void staff.load(chordToMusicXml(chord));
   }
   chordNotes.hidden = !hint.checked;
+  refreshKeyboard();
   const pressed = midi.pressedNotes.map((note) => pressedName(note, chord)).join(' ');
   const check = state.solved ? 'correct' : state.check;
   feedback.textContent = [FEEDBACK[check], check === 'wrong' || check === 'incomplete' ? `(${pressed})` : '']
@@ -140,4 +155,7 @@ for (const box of document.querySelectorAll<HTMLInputElement>('input[name="quali
     if (qualities.length) training.setQualities(qualities); // pris en compte dès l'accord suivant
   });
 }
-hint.addEventListener('change', () => (chordNotes.hidden = !hint.checked));
+hint.addEventListener('change', () => {
+  chordNotes.hidden = !hint.checked;
+  refreshKeyboard();
+});

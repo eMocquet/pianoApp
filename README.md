@@ -14,7 +14,7 @@ Application Android d'assistance au piano, installée sur une tablette Samsung G
 - **App** : application web installable (PWA) en TypeScript (Vite), hébergée sur GitHub Pages et ouverte dans Chrome sur la tablette ; partition affichée par OpenSheetMusicDisplay ; bibliothèque stockée dans le navigateur (IndexedDB).
 
 - **Affichage** (`src/score-view.ts`) : seul module qui parle à OpenSheetMusicDisplay ; charge une partition (texte MusicXML ou fichier `.musicxml`, `.xml`, `.mxl`), l'affiche avec son curseur, donne les notes à jouer sous le curseur et colore leurs têtes, gère le zoom (50 à 200 %) et mesure les temps de chargement et d'affichage.
-- **Écran actuel** (`src/main.ts`) : écran de test, avec une barre d'outils (ouvrir un fichier, partition d'exemple, curseur début/précédent/suivant, zoom) et une ligne d'état (temps mesurés, mesure sous le curseur). Raccourcis clavier : → ou Espace (suivant), ← (précédent), Origine (début), + et − (zoom). La partition d'exemple s'ouvre au démarrage.
+- **Écran actuel** (`src/main.ts`) : écran de test, avec une barre d'outils (ouvrir un fichier, partition d'exemple, curseur début/précédent/suivant, zoom) et une ligne d'état (temps mesurés, mesure sous le curseur). Bouton du piano : « Piano ✓ » une fois connecté (nom de l'appareil en infobulle). Raccourcis clavier : → ou Espace (suivant), ← (précédent), Origine (début), + et − (zoom). La partition d'exemple s'ouvre au démarrage.
 
 - **MIDI** (`src/midi.ts`) : classe `MidiInput` autour de l'API Web MIDI. Elle demande l'accès (autorisation de Chrome la première fois, HTTPS ou localhost obligatoire), écoute toutes les entrées branchées et suit les branchements et débranchements. Elle décode les messages : note enfoncée (avec la vélocité), note relâchée (un note-on de vélocité 0 compte comme relâchée) et pédale de sustain (contrôleur 64). Elle tient la liste des notes enfoncées. Noms des notes en français et en anglais, do central (MIDI 60) = do4 / C4.
 - **Page de test MIDI** (`midi-test.html`, `src/midi-test.ts`) : bouton « Connecter le piano », appareils détectés, notes enfoncées en gros, pédale, journal des 50 derniers événements et délai de traitement. Liens entre les trois pages (Partition, Entraînement, Test MIDI) dans leurs barres d'outils.
@@ -33,6 +33,14 @@ Application Android d'assistance au piano, installée sur une tablette Samsung G
   - **Orthographe** : la plus lisible pour chaque fondamentale (do♯ mineur plutôt que ré♭ mineur), et juste selon la théorie (fa♭ dans fa diminué, fa𝄪 dans si augmenté).
   - **Validation** : l'accord est juste quand les touches enfoncées ensemble donnent exactement ses notes, à n'importe quelle octave (renversements et doublures acceptés). Une touche étrangère à l'accord le fait passer en rouge et compte une fausse note. Une fois l'accord réussi (vert), le suivant arrive quand toutes les touches sont relâchées. « Passer » change d'accord sans le compter.
   - **Compteurs** : réussis, fausses notes, temps moyen pour trouver un accord.
+
+- **Clavier virtuel** (`src/keyboard.ts`) : 88 touches (la0 à do8) dessinées en SVG, fixées en bas de l'écran Partition et de l'écran Entraînement, avec un repère sous le do central. Couleurs :
+  - **bleu** : touche à jouer ;
+  - **vert** : touche enfoncée et juste ;
+  - **rouge** : touche enfoncée et fausse ;
+  - **gris** : touche enfoncée quand rien n'est attendu.
+
+  Écran Partition : les touches à jouer sont les notes sous le curseur ou, en mode attente, celles qui restent à trouver ; une touche enfoncée est juste si elle fait partie du pas en cours. Écran Entraînement : touches enfoncées jugées selon l'accord, à n'importe quelle octave ; les touches de l'accord ne passent en bleu qu'avec l'aide « Afficher les notes ».
 
 ## Utilisation
 
@@ -59,6 +67,7 @@ npm run preview    # sert le build localement
 - `src/practice.ts` : mode attente, qui relie le piano, la partition et la comparaison, et colore les notes.
 - `entrainement.html`, `src/training-page.ts` : page d'entraînement aux accords.
 - `src/chords.ts` : accords sans affichage (types, orthographe, tirage, vérification des touches) ; `src/chord-musicxml.ts` : accord en MusicXML d'une mesure ; `src/training.ts` : déroulement de l'entraînement et compteurs.
+- `src/keyboard.ts` : clavier virtuel (classe `VirtualKeyboard`).
 - `src/score-view.ts` : affichage de la partition, curseur, notes du pas en cours et couleurs (classe `ScoreView`, autour d'OpenSheetMusicDisplay ; option `compact` sans titre ni curseur, pour l'entraînement).
 - `public/samples/exercice-do-majeur.musicxml` : partition d'exemple écrite pour l'app (libre de droits), avec les indications de la première version : deux portées, tempo, nuances, crescendo, doigtés, accent, staccato, accords, pédale, point d'orgue.
 - `public/` : fichiers servis tels quels : icônes de l'app (`icon.svg`, et `icon-192.png`, `icon-512.png` tirées du SVG).

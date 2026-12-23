@@ -1,5 +1,6 @@
 import './style.css';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
+import { VirtualKeyboard } from './keyboard';
 import { Practice, type PracticeState } from './practice';
 import { ScoreView, type RenderTimings } from './score-view';
 
@@ -11,8 +12,8 @@ if (!app) throw new Error('Élément #app introuvable');
 app.innerHTML = `
   <header class="toolbar">
     <h1>pianoApp</h1>
-    <label class="button">
-      Ouvrir une partition…
+    <label class="button" title="Ouvrir une partition (.musicxml, .xml, .mxl)">
+      Ouvrir…
       <input id="file" type="file" accept=".musicxml,.xml,.mxl" hidden />
     </label>
     <button id="sample" type="button">Exemple</button>
@@ -34,6 +35,7 @@ app.innerHTML = `
   <p id="status" class="status" role="status"></p>
   <p id="practice-status" class="status practice-status" role="status" hidden></p>
   <main id="score" class="score"></main>
+  <footer id="keyboard" class="keyboard-dock"></footer>
 `;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -45,10 +47,27 @@ const connectButton = $<HTMLButtonElement>('connect');
 const practiceButton = $<HTMLButtonElement>('practice');
 const practiceStatus = $<HTMLParagraphElement>('practice-status');
 const practice = new Practice(view, midi, showPractice);
+const keyboard = new VirtualKeyboard($<HTMLElement>('keyboard'));
+
+/**
+ * Touches à jouer : en mode attente, celles qui restent à trouver, une touche enfoncée étant juste si elle fait partie
+ * du pas en cours ; sinon les notes sous le curseur.
+ */
+function refreshKeyboard(): void {
+  const state = practice.state;
+  if (state.active && !state.finished) {
+    const step = new Set(state.stepNotes);
+    keyboard.update({ expected: state.remaining, pressed: midi.pressedNotes, isCorrect: (note) => step.has(note) });
+  } else {
+    keyboard.update({ expected: view.currentStep().map((note) => note.midi), pressed: midi.pressedNotes });
+  }
+}
+midi.onEvent(refreshKeyboard);
 
 let timingsText = '';
 
 function showStatus(): void {
+  refreshKeyboard();
   zoomLabel.textContent = `${Math.round(view.zoom * 100)} %`;
   if (!view.isLoaded) return;
   const position = view.atEnd ? 'fin de la partition' : `mesure ${view.currentMeasure}`;
@@ -108,9 +127,7 @@ connectButton.addEventListener('click', async () => {
   connectButton.disabled = true;
   try {
     await midi.connect();
-    const devices = midi.devices.filter((device) => device.connected);
-    connectButton.textContent = devices.length ? `Piano : ${devices[0].name}` : 'Aucun piano détecté';
-    connectButton.disabled = devices.length > 0;
+    showPiano(midi.devices.filter((device) => device.connected));
     practiceButton.disabled = false;
   } catch (error) {
     status.textContent = error instanceof MidiUnavailableError ? error.message : String(error);
@@ -118,11 +135,13 @@ connectButton.addEventListener('click', async () => {
     connectButton.disabled = false;
   }
 });
-midi.onDevicesChange((devices) => {
-  const connected = devices.filter((device) => device.connected);
-  connectButton.textContent = connected.length ? `Piano : ${connected[0].name}` : 'Aucun piano détecté';
+midi.onDevicesChange((devices) => showPiano(devices.filter((device) => device.connected)));
+
+function showPiano(connected: { name: string }[]): void {
+  connectButton.textContent = connected.length ? 'Piano ✓' : 'Aucun piano';
+  connectButton.title = connected.length ? `Connecté : ${connected[0].name}` : 'Aucun appareil MIDI détecté';
   connectButton.disabled = connected.length > 0;
-});
+}
 
 practiceButton.addEventListener('click', () => {
   if (practice.state.active) practice.stop();

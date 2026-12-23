@@ -247,3 +247,63 @@ body {
 .stats {
   margin: 0;
 }
+
+/* Clavier virtuel, fixé en bas de l'écran. */
+.keyboard-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 0.4rem 0.5rem 0.5rem;
+  background: #1f2933;
+}
+
+body:has(.keyboard-dock) {
+  padding-bottom: 8.5rem; /* place pour le clavier : rien de la page n'est caché dessous */
+}
+
+.keyboard {
+  display: block;
+  width: 100%;
+  height: 7.5rem;
+}
+
+.key {
+  stroke: #1f2933;
+  stroke-width: 1;
+  transition: fill 0.08s;
+}
+
+.key.white {
+  fill: #fff;
+}
+
+.key.black {
+  fill: #1f2933;
+}
+
+.key.expected {
+  fill: #5b9cf2;
+}
+
+.key.black.expected {
+  fill: #2f6fd6;
+}
+
+.key.pressed {
+  fill: #9aa5b1;
+}
+
+.key.correct {
+  fill: #1e9e4f;
+}
+
+.key.wrong {
+  fill: #d92d20;
+}
+
+.middle-c {
+  fill: #9aa5b1;
+  pointer-events: none;
+}

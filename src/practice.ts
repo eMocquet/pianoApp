@@ -5,6 +5,8 @@ import { StepMatcher, type PracticeStats } from './step-matcher';
 export interface PracticeState {
   active: boolean;
   finished: boolean;
+  /** Toutes les notes du pas en cours (MIDI). */
+  stepNotes: number[];
   /** Notes encore à jouer sur le pas en cours (MIDI). */
   remaining: number[];
   /** Dernière fausse note enfoncée sur le pas en cours, s'il y en a une. */
@@ -35,6 +37,7 @@ export class Practice {
     return {
       active: this.active,
       finished: this.finished,
+      stepNotes: [...new Set(this.notes.map((note) => note.midi))],
       remaining: this.matcher.remaining,
       lastWrong: this.lastWrong,
       stats: this.matcher.stats,
