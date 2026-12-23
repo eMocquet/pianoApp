@@ -148,6 +148,18 @@ mscore <dossier>/partition.mxl   # relecture et correction dans MuseScore, puis 
 
 Le `.mxl` d'Audiveris s'importe tel quel dans la bibliothèque ; le titre n'est pas reconnu (pas de langue installée pour la lecture du texte) : la fiche prend le nom du fichier, à renommer. Essai du 2026-12-23 sur des PDF imprimés par MuseScore : l'exercice simple est retrouvé sans faute (27 notes et silences sur 27), la démonstration chargée à 29 sur 49 seulement (croches lues comme des noires, 8va perdu, une mesure en moins) ; une partition chargée demande donc une vraie relecture. Conversion en une dizaine de secondes par page.
 
+Essai du 2026-12-23 sur de vraies partitions gravées (PDF du Mutopia Project, domaine public), comparées note à note à leur fichier MIDI d'origine :
+
+| Partition | Notes retrouvées | Défauts |
+|---|---|---|
+| Clementi, sonatine op. 36 n° 1 (3 mouvements) | 100 %, 98 %, 100 % | aucun visible ; un fichier `.mxl` par mouvement (`….mvt1.mxl`, `….mvt2.mxl`…), à importer chacun |
+| Bach, prélude en do (BWV 846) | 90 % (27 mesures justes sur 35) | première ligne mal lue, faux 8va, deux dernières mesures |
+| Beethoven, Für Elise | non mesuré (reprises) | levée, reprises, 1re et 2e fois et pédale reconnues, ordre de jeu juste ; faux bémol à la clé (les si sans bécarre deviennent si♭) et points de staccato en trop |
+
+Une partition gravée et nette passe donc bien ; il reste à relire l'armure, les 8va et les premières mesures dans MuseScore.
+
+**Import MIDI de vrais fichiers** (mêmes morceaux, MIDI du Mutopia Project) : la sonatine est fidèle ; le prélude de Bach est lisible, mais ses notes tenues sont raccourcies (une voix par main) ; Für Elise a ses barres de mesure décalées au début, car le MIDI ne dit pas qu'il commence par une levée (et les fins de reprise incomplètes rattrapent le décalage plus loin). Pour une partition qui existe en PDF, passer plutôt par Audiveris.
+
 **Installation sur la tablette** : ouvrir l'adresse dans Chrome, puis menu ⋮ › « Ajouter à l'écran d'accueil » (ou « Installer l'application »). L'app s'ouvre alors en plein écran et marche hors connexion ; elle se met à jour toute seule à la connexion suivante après une publication.
 
 ## Organisation des fichiers

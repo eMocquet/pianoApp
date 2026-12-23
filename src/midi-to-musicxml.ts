@@ -162,10 +162,17 @@ function singleVoice(notes: GridNote[], length: number): { events: VoiceEvent[];
   return { events, shortened };
 }
 
+/**
+ * Noms de piste d'en-tête posés par les logiciels, qui ne sont pas un titre : « control track » (LilyPond, donc tous
+ * les fichiers du Mutopia Project), « Track 1 », « Untitled », « Sequence », « Tempo Track »…
+ */
+const GENERIC_NAME = /^(control track|tempo track|conductor|track\s*\d*|untitled.*|sequence.*|piano|midi.*|\d+)$/i;
+
 /** Titre : nom de la piste d'en-tête (format 0, ou piste sans notes du format 1), sinon nom du fichier. */
 function titleOf(tracks: { name: string; notes: unknown[] }[], fileName: string): string {
   const header = tracks[0];
   const fromFile = fileName.replace(/\.[^.]+$/, '');
-  if (header?.name && (tracks.length === 1 || header.notes.length === 0)) return header.name;
+  const name = header?.name.trim();
+  if (name && !GENERIC_NAME.test(name) && (tracks.length === 1 || header.notes.length === 0)) return name;
   return fromFile;
 }
