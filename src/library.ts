@@ -49,8 +49,12 @@ export interface ScoreEntry {
   difficulty?: Difficulty;
   /** Nom du fichier importé (son extension dit s'il est compressé : .mxl). */
   fileName: string;
+  /** Origine du fichier : MusicXML (par défaut) ou MIDI converti par l'app, la partition étant alors devinée. */
+  source?: 'musicxml' | 'midi';
+  /** Conversion MIDI : ce qui a été lu, deviné ou perdu (montré à l'import et dans « Modifier »). */
+  conversionNotes?: string[];
   size: number;
-  /** Empreinte SHA-256 du fichier, pour refuser les doublons exacts. */
+  /** Empreinte SHA-256 du fichier importé (le MIDI d'origine pour une conversion), pour refuser les doublons exacts. */
   hash: string;
   measures: number;
   addedAt: string;
@@ -157,44 +161,69 @@ export type ImportResult =
   | { status: 'duplicate'; entry: ScoreEntry }
   | { status: 'error'; message: string };
 
-/** Extensions acceptées à l'import d'une partition. */
-export const SCORE_EXTENSIONS = ['.musicxml', '.xml', '.mxl'];
+/** Extensions acceptées à l'import d'une partition : MusicXML, puis MIDI (converti). */
+export const MUSICXML_EXTENSIONS = ['.musicxml', '.xml', '.mxl'];
+export const MIDI_EXTENSIONS = ['.mid', '.midi'];
+export const SCORE_EXTENSIONS = [...MUSICXML_EXTENSIONS, ...MIDI_EXTENSIONS];
+
+const hasExtension = (name: string, extensions: string[]) =>
+  extensions.some((extension) => name.toLowerCase().endsWith(extension));
 
 export function isScoreFile(name: string): boolean {
-  return SCORE_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension));
+  return hasExtension(name, SCORE_EXTENSIONS);
 }
+
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * Ajoute une partition à la bibliothèque : refusée si le même fichier y est déjà, ou si OSMD ne sait pas la lire
- * (vérifié tout de suite plutôt qu'à l'ouverture). Titre et compositeur lus dans le fichier.
+ * (vérifié tout de suite plutôt qu'à l'ouverture). Titre et compositeur lus dans le fichier. Un fichier MIDI est
+ * d'abord converti en MusicXML, c'est cette partition qui est gardée (avec les remarques de la conversion).
  */
 export async function importScore(file: File, difficulty?: Difficulty): Promise<ImportResult> {
-  if (!isScoreFile(file.name)) return { status: 'error', message: 'format non reconnu (.musicxml, .xml ou .mxl attendu)' };
+  if (!isScoreFile(file.name)) {
+    return { status: 'error', message: `format non reconnu (${SCORE_EXTENSIONS.join(', ')} attendu)` };
+  }
   const hash = await hashOf(file);
   const existing = await findByHash(hash);
   if (existing) return { status: 'duplicate', entry: existing };
+
+  let data: Blob = file;
+  let conversion: { title: string; remarks: string[] } | undefined;
+  if (hasExtension(file.name, MIDI_EXTENSIONS)) {
+    const { midiToMusicXml } = await import('./midi-to-musicxml');
+    try {
+      const result = midiToMusicXml(await file.arrayBuffer(), file.name);
+      data = new Blob([result.xml], { type: 'application/vnd.recordare.musicxml+xml' });
+      conversion = result;
+    } catch (error) {
+      return { status: 'error', message: errorMessage(error) };
+    }
+  }
   // OSMD n'est chargé qu'au premier import : l'écran Bibliothèque s'ouvre plus vite.
   const { readScoreInfo } = await import('./score-view');
   let info;
   try {
-    info = await readScoreInfo(file, file.name);
+    info = await readScoreInfo(data, file.name);
   } catch (error) {
-    return { status: 'error', message: error instanceof Error ? error.message : String(error) };
+    return { status: 'error', message: errorMessage(error) };
   }
   const entry: ScoreEntry = {
     id: crypto.randomUUID(),
-    title: info.title,
+    title: conversion?.title ?? info.title,
     composer: info.composer,
     difficulty,
     fileName: file.name,
-    size: file.size,
+    source: conversion ? 'midi' : 'musicxml',
+    conversionNotes: conversion?.remarks,
+    size: data.size,
     hash,
     measures: info.measures,
     addedAt: new Date().toISOString(),
     settings: {},
     results: [],
   };
-  await addScore(entry, file);
+  await addScore(entry, data);
   return { status: 'added', entry };
 }
 
@@ -267,7 +296,8 @@ export async function restoreLibrary(file: File): Promise<{ added: number; skipp
   for (const { file: encoded, ...saved } of backup.scores) {
     try {
       const data = fromBase64(encoded);
-      const hash = await hashOf(data);
+      // Empreinte de la sauvegarde d'abord : celle d'une conversion MIDI est celle du MIDI, pas du fichier gardé.
+      const hash = saved.hash || (await hashOf(data));
       if (await findByHash(hash)) {
         result.skipped++;
         continue;

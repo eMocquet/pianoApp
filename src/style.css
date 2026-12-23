@@ -670,3 +670,30 @@ body.dropping .library {
 .report-best:empty {
   display: none;
 }
+/* Partition convertie depuis un MIDI. */
+.badge {
+  display: inline-block;
+  padding: 0 0.35rem;
+  border-radius: 0.3rem;
+  background: #fdf3d8;
+  color: #8a5a00;
+  font-size: 0.7rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.edit-dialog.wide {
+  width: min(36rem, 92vw);
+}
+.edit-dialog h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+}
+.edit-dialog ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+  color: #52606d;
+}
+.conversion {
+  margin-bottom: 0.5rem;
+}

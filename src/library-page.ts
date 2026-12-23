@@ -84,9 +84,24 @@ app.innerHTML = `
         </select>
       </label>
       <p class="muted" id="edit-file"></p>
+      <div id="edit-conversion" class="conversion" hidden></div>
       <div class="dialog-actions">
         <button value="cancel" type="submit" formnovalidate>Annuler</button>
         <button value="save" type="submit" class="primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="midi-report" class="edit-dialog wide" aria-labelledby="midi-heading">
+    <form method="dialog">
+      <h2 id="midi-heading">Partition convertie depuis un fichier MIDI</h2>
+      <p>
+        Un fichier MIDI dit quelles touches sont jouées et quand, pas comment c'est écrit : la partition a été devinée.
+        Elle est jouable, mais à vérifier. Pour une partition propre : ouvrir le fichier MIDI dans MuseScore sur PC,
+        corriger, exporter en MusicXML, puis importer ce fichier.
+      </p>
+      <div id="midi-details"></div>
+      <div class="dialog-actions">
+        <button value="ok" type="submit" class="primary">Compris</button>
       </div>
     </form>
   </dialog>
@@ -154,7 +169,7 @@ function render(): void {
   empty.hidden = shown.length > 0;
   empty.textContent = entries.length
     ? 'Aucune partition ne correspond à la recherche.'
-    : 'La bibliothèque est vide : « Importer… » ajoute des partitions MusicXML (.musicxml, .xml, .mxl).';
+    : 'La bibliothèque est vide : « Importer… » ajoute des partitions MusicXML (.musicxml, .xml, .mxl) ou MIDI (.mid, converties).';
 }
 
 function renderEntry(entry: ScoreEntry): HTMLLIElement {
@@ -166,6 +181,13 @@ function renderEntry(entry: ScoreEntry): HTMLLIElement {
   const title = document.createElement('span');
   title.className = 'score-title';
   title.textContent = entry.title;
+  if (entry.source === 'midi') {
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = 'MIDI';
+    badge.title = 'Converti depuis un fichier MIDI : partition devinée, à vérifier';
+    title.append(' ', badge);
+  }
   const composer = document.createElement('span');
   composer.className = 'score-composer';
   composer.textContent = entry.composer || 'Compositeur inconnu';
@@ -217,6 +239,30 @@ async function refresh(): Promise<void> {
   }
 }
 
+/** Remarques d'une conversion MIDI, en liste. */
+function conversionList(entry: ScoreEntry): HTMLElement[] {
+  if (!entry.conversionNotes?.length) return [];
+  const list = document.createElement('ul');
+  for (const remark of entry.conversionNotes) {
+    const item = document.createElement('li');
+    item.textContent = remark;
+    list.append(item);
+  }
+  return [list];
+}
+
+/** Fenêtre montrée après l'import de fichiers MIDI : ce qui a été deviné, partition par partition. */
+function showMidiReport(converted: ScoreEntry[]): void {
+  const details = $('midi-details');
+  details.replaceChildren();
+  for (const entry of converted) {
+    const heading = document.createElement('h3');
+    heading.textContent = `« ${entry.title} » (${entry.fileName}, ${plural(entry.measures, 'mesure')})`;
+    details.append(heading, ...conversionList(entry));
+  }
+  $<HTMLDialogElement>('midi-report').showModal();
+}
+
 // Modification d'une fiche : titre, compositeur, difficulté.
 const editDialog = $<HTMLDialogElement>('edit');
 let editing: ScoreEntry | undefined;
@@ -226,7 +272,10 @@ function editEntry(entry: ScoreEntry): void {
   $<HTMLInputElement>('edit-title').value = entry.title;
   $<HTMLInputElement>('edit-composer').value = entry.composer;
   $<HTMLSelectElement>('edit-difficulty').value = entry.difficulty ? String(entry.difficulty) : '';
-  $('edit-file').textContent = `Fichier : ${entry.fileName} (${Math.ceil(entry.size / 1000)} Ko), ajouté le ${formatDate(entry.addedAt)}`;
+  $('edit-file').textContent = `Fichier : ${entry.fileName}${entry.source === 'midi' ? ', converti en MusicXML' : ''} (${Math.ceil(entry.size / 1000)} Ko), ajouté le ${formatDate(entry.addedAt)}`;
+  const conversion = $('edit-conversion');
+  conversion.hidden = !entry.conversionNotes?.length;
+  conversion.replaceChildren(...conversionList(entry));
   editDialog.returnValue = '';
   editDialog.showModal();
 }
@@ -269,11 +318,15 @@ async function importFiles(files: File[]): Promise<void> {
   if (files.length === 0) return;
   showMessage(`Import de ${plural(files.length, 'fichier')}…`);
   const added: string[] = [];
+  const converted: ScoreEntry[] = [];
   const duplicates: string[] = [];
   const errors: string[] = [];
   for (const file of files) {
     const result = await importScore(file);
-    if (result.status === 'added') added.push(result.entry.title);
+    if (result.status === 'added') {
+      added.push(result.entry.title);
+      if (result.entry.source === 'midi') converted.push(result.entry);
+    }
     else if (result.status === 'duplicate') duplicates.push(`${file.name} (déjà là : « ${result.entry.title} »)`);
     else errors.push(`${file.name} : ${result.message}`);
   }
@@ -284,6 +337,7 @@ async function importFiles(files: File[]): Promise<void> {
   showMessage(`${parts.join(' · ')}.`, errors.length > 0);
   if (added.length) void protectStorage().then(refresh);
   await refresh();
+  if (converted.length) showMidiReport(converted);
 }
 
 $<HTMLInputElement>('import').addEventListener('change', (event) => {
