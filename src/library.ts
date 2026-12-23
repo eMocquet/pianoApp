@@ -1,4 +1,5 @@
 import type { MyHands } from './player';
+import type { ConversionQuality, TimeSignature } from './midi-to-musicxml';
 import { modelToMusicXml, type ScoreModel } from './score-model';
 
 /**
@@ -50,11 +51,22 @@ export interface ScoreResult {
   onTimePercent?: number;
 }
 
+/** Genres proposés (la saisie reste libre : un autre genre peut être tapé). */
+export const GENRES = ['Film', 'Jeu vidéo', 'Animation', 'Série', 'Classique', 'Pop / variété', 'Jazz', 'Traditionnel', 'Autre'];
+
 export interface ScoreEntry {
   id: string;
   title: string;
   composer: string;
   difficulty?: Difficulty;
+  /** Genre : film, jeu vidéo, animation… (texte libre, `GENRES` proposés). */
+  genre?: string;
+  /** Œuvre d'où vient le morceau : titre du film, du jeu, de la série… */
+  work?: string;
+  /** Arrangeur (version pour piano), distinct du compositeur de la musique d'origine. */
+  arranger?: string;
+  /** Étiquettes libres : « medley », « à apprendre »… */
+  tags?: string[];
   /** Nom du fichier importé (son extension dit s'il est compressé : .mxl). */
   fileName: string;
   /**
@@ -70,6 +82,12 @@ export interface ScoreEntry {
   midiData?: string;
   /** Conversion MIDI : levée réglée à la main, en doubles croches (0 ou absent : pas de levée). */
   pickup?: number;
+  /** Conversion MIDI : mesure choisie à la main (absente : celle du fichier, sinon 4/4). */
+  timeSignature?: TimeSignature;
+  /** Conversion MIDI : fiabilité calculée (défauts mesurés), recalculée à chaque reconversion. */
+  quality?: ConversionQuality;
+  /** État posé à la main, prioritaire sur la fiabilité calculée : relue (et corrigée), ou à relire. */
+  review?: 'relue' | 'a-relire';
   size: number;
   /** Empreinte SHA-256 du fichier importé (le MIDI d'origine pour une conversion), pour refuser les doublons exacts. */
   hash: string;
@@ -205,22 +223,38 @@ export async function saveScoreModel(id: string, model?: ScoreModel): Promise<Sc
   return entry;
 }
 
-/** Conversion MIDI d'une fiche avec la levée donnée (sans rien enregistrer) ; undefined sans MIDI d'origine gardé. */
-export async function convertMidiEntry(entry: ScoreEntry, pickup = entry.pickup ?? 0) {
-  if (!entry.midiData) return undefined;
-  const { midiToMusicXml } = await import('./midi-to-musicxml');
-  const bytes = new Uint8Array(await fromBase64(entry.midiData).arrayBuffer());
-  return midiToMusicXml(bytes, entry.fileName, { pickup });
+/** Réglages d'une reconversion MIDI : levée et mesure (null : revenir à celle du fichier). */
+export interface MidiOptions {
+  pickup?: number;
+  time?: TimeSignature | null;
 }
 
 /**
- * Change la levée d'une partition convertie depuis le MIDI : reconversion depuis le MIDI d'origine, fichier remplacé,
- * remarques et nombre de mesures mis à jour ; mesure du curseur et boucle oubliées (les numéros changent). Le titre
- * choisi par l'utilisateur est gardé.
+ * Conversion MIDI d'une fiche avec ses réglages, ou ceux donnés (sans rien enregistrer) ; undefined sans MIDI
+ * d'origine gardé.
  */
-export async function setMidiPickup(id: string, pickup: number): Promise<ScoreEntry | undefined> {
+export async function convertMidiEntry(entry: ScoreEntry, options: MidiOptions = {}) {
+  if (!entry.midiData) return undefined;
+  const { midiToMusicXml } = await import('./midi-to-musicxml');
+  const bytes = new Uint8Array(await fromBase64(entry.midiData).arrayBuffer());
+  const time = options.time === null ? undefined : (options.time ?? entry.timeSignature);
+  return midiToMusicXml(bytes, entry.fileName, { pickup: options.pickup ?? entry.pickup ?? 0, time });
+}
+
+/**
+ * Change la levée ou la mesure d'une partition convertie depuis le MIDI : reconversion depuis le MIDI d'origine,
+ * fichier remplacé, remarques, fiabilité et nombre de mesures mis à jour ; mesure du curseur et boucle oubliées (les
+ * numéros changent). Le titre choisi par l'utilisateur est gardé. Une levée trop longue pour la nouvelle mesure est
+ * remise à zéro.
+ */
+export async function setMidiOptions(id: string, options: MidiOptions): Promise<ScoreEntry | undefined> {
   const entry = await getScore(id);
-  const result = entry && (await convertMidiEntry(entry, pickup));
+  let result = entry && (await convertMidiEntry(entry, options));
+  let pickup = options.pickup ?? entry?.pickup ?? 0;
+  if (entry && result && pickup >= result.measureUnits) {
+    pickup = 0;
+    result = await convertMidiEntry(entry, { ...options, pickup });
+  }
   if (!entry || !result) return entry;
   const data = new Blob([result.xml], { type: 'application/vnd.recordare.musicxml+xml' });
   const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
@@ -228,7 +262,9 @@ export async function setMidiPickup(id: string, pickup: number): Promise<ScoreEn
   const current = await request(scores.get(id) as IDBRequest<ScoreEntry | undefined>);
   if (current) {
     current.pickup = pickup || undefined;
+    if (options.time !== undefined) current.timeSignature = options.time ?? undefined;
     current.conversionNotes = result.remarks;
+    current.quality = result.quality;
     current.measures = result.measures;
     current.size = data.size;
     current.settings.loop = undefined;
@@ -238,6 +274,22 @@ export async function setMidiPickup(id: string, pickup: number): Promise<ScoreEn
   }
   await finished(tx);
   return current;
+}
+
+/** Modifie plusieurs fiches dans une seule transaction (regroupement : genre d'une œuvre entière, par exemple). */
+export async function updateScores(ids: string[], change: (entry: ScoreEntry) => void): Promise<number> {
+  const tx = (await db()).transaction(SCORES, 'readwrite');
+  const store = tx.objectStore(SCORES);
+  let count = 0;
+  for (const id of ids) {
+    const entry = await request(store.get(id) as IDBRequest<ScoreEntry | undefined>);
+    if (!entry) continue;
+    change(entry);
+    store.put(entry);
+    count++;
+  }
+  await finished(tx);
+  return count;
 }
 
 export async function deleteScore(id: string): Promise<void> {
@@ -250,6 +302,22 @@ export async function deleteScore(id: string): Promise<void> {
 async function hashOf(data: Blob): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', await data.arrayBuffer());
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Calcule la fiabilité des partitions converties avant son arrivée (MIDI d'origine gardé) ; renvoie le nombre de
+ * fiches complétées.
+ */
+export async function rateOldConversions(entries: ScoreEntry[]): Promise<number> {
+  let count = 0;
+  for (const entry of entries) {
+    if (entry.source !== 'midi' || entry.quality || !entry.midiData) continue;
+    const result = await convertMidiEntry(entry);
+    if (!result) continue;
+    await updateScore(entry.id, (saved) => (saved.quality = result.quality));
+    count++;
+  }
+  return count;
 }
 
 /** Meilleur score d'un exercice (mode attente par défaut). */
@@ -275,6 +343,19 @@ export function isScoreFile(name: string): boolean {
   return hasExtension(name, SCORE_EXTENSIONS);
 }
 
+/**
+ * Œuvre et titre devinés d'un nom de fichier de la forme « Œuvre - Titre » (« Final Fantasy VII - Aeris' Theme ») ;
+ * sans tiret entouré d'espaces, rien n'est deviné.
+ */
+export function splitFileName(fileName: string): { work: string; title: string } | undefined {
+  const base = fileName.replace(/\.[^.]+$/, '').trim();
+  const at = base.indexOf(' - ');
+  if (at <= 0) return undefined;
+  const work = base.slice(0, at).trim();
+  const title = base.slice(at + 3).trim();
+  return work && title ? { work, title } : undefined;
+}
+
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
@@ -291,7 +372,7 @@ export async function importScore(file: File, difficulty?: Difficulty): Promise<
   if (existing) return { status: 'duplicate', entry: existing };
 
   let data: Blob = file;
-  let conversion: { title: string; remarks: string[] } | undefined;
+  let conversion: { title: string; remarks: string[]; quality: ConversionQuality } | undefined;
   let midiData: string | undefined;
   if (hasExtension(file.name, MIDI_EXTENSIONS)) {
     const { midiToMusicXml } = await import('./midi-to-musicxml');
@@ -312,14 +393,28 @@ export async function importScore(file: File, difficulty?: Difficulty): Promise<
   } catch (error) {
     return { status: 'error', message: errorMessage(error) };
   }
+  // Titre tiré du nom du fichier « Œuvre - Titre » : l'œuvre va dans sa colonne, le titre garde la seconde partie.
+  let title = conversion?.title ?? info.title;
+  const fromName = splitFileName(file.name);
+  const baseName = file.name.replace(/\.[^.]+$/, '').trim();
+  let work: string | undefined;
+  if (fromName && (title.trim() === baseName || title.trim() === fromName.title)) {
+    work = fromName.work;
+    title = fromName.title;
+  } else if (fromName && hasExtension(file.name, MIDI_EXTENSIONS)) {
+    // MIDI : le titre vient d'un nom de piste (« Descendant of the Shinobi »), l'œuvre reste celle du nom du fichier.
+    work = fromName.work;
+  }
   const entry: ScoreEntry = {
     id: crypto.randomUUID(),
-    title: conversion?.title ?? info.title,
+    title,
     composer: info.composer,
     difficulty,
+    work,
     fileName: file.name,
     source: conversion ? 'midi' : 'musicxml',
     conversionNotes: conversion?.remarks,
+    quality: conversion?.quality,
     midiData,
     size: data.size,
     hash,
