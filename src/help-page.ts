@@ -71,6 +71,7 @@ app.innerHTML = `
         [ic('restore', 'Restaurer'), 'ajouter les partitions d’une sauvegarde ; rien n’est écrasé'],
         [ic('storage', 'Stockage'), 'garder la bibliothèque dans un dossier de l’appareil (voir <a href="#stockage">Stockage</a>)'],
         [ic('chords', 'Accords'), 'entraînement aux accords'],
+        [ic('reading', 'Lecture de notes'), 'entraînement à la lecture de notes (voir <a href="#lecture">Lecture de notes</a>)'],
         [ic('pulse', 'Test MIDI'), 'test de la liaison avec le piano'],
         [ic('help', 'Aide'), 'cette page'],
       ])}

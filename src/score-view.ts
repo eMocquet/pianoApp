@@ -6,6 +6,10 @@ export interface RenderTimings {
   renderMs: number;
 }
 
+/** Délai de regroupement des clics de zoom (un seul rendu pour plusieurs clics rapprochés). */
+const ZOOM_SETTLE_MS = 350;
+
+
 /** Ce que la bibliothèque retient d'une partition à son import. */
 export interface ScoreInfo {
   title: string;
@@ -181,19 +185,25 @@ export class ScoreView {
       onRender: () => {
         // Rendu lancé par OSMD seul (autoResize) : réajuster l'étirement juste après, hors de ce rappel.
         if (!this.rendering) requestAnimationFrame(() => this.adjustStretch() && this.osmd.render());
-        if (this.options.compact) this.centerContent();
-        this.drawLoopZone();
-        this.paintHands();
-        this.repaintMarks();
-        this.paintSelection();
-        this.drawNoteNames();
+        this.afterRender();
       },
     });
+  }
+
+  /** Après chaque rendu : recentrage (mode compact) et dessins de l'app repeints (boucle, mains, couleurs, noms). */
+  private afterRender(): void {
+    if (this.options.compact) this.centerContent();
+    this.drawLoopZone();
+    this.paintHands();
+    this.repaintMarks();
+    this.paintSelection();
+    this.drawNoteNames();
   }
 
   /** Charge une partition (texte MusicXML, ou fichier .musicxml/.xml/.mxl) puis l'affiche, curseur au début. */
   async load(content: string | Blob, title?: string): Promise<RenderTimings> {
     this.loaded = false;
+    this.cancelPendingZoom();
     this.marks.clear();
     this.loopRange = undefined; // une boucle ne vaut que pour la partition où elle a été posée
     const t0 = performance.now();
@@ -667,14 +677,54 @@ export class ScoreView {
   }
 
   get zoom(): number {
-    return this.osmd.Zoom;
+    return this.pendingZoom ?? this.osmd.Zoom;
   }
 
-  /** Change le zoom (borné) et redessine la partition. */
+  private pendingZoom?: number;
+  private zoomTimer?: number;
+
+  /**
+   * Change le zoom (borné) et redessine la partition. Un rendu complet prend plusieurs secondes sur la tablette pour une
+   * grande partition : la partition affichée est d'abord agrandie telle quelle (aperçu immédiat), et le rendu n'a lieu
+   * qu'une fois les clics de zoom terminés.
+   */
   setZoom(value: number): void {
     const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(value * 10) / 10));
-    this.osmd.Zoom = zoom;
-    if (this.loaded) this.renderFitted(); // les couleurs sont repeintes par onRender
+    if (!this.loaded || this.options.compact) {
+      this.cancelPendingZoom();
+      this.osmd.Zoom = zoom;
+      if (this.loaded) this.renderFitted(); // les couleurs sont repeintes par onRender
+      return;
+    }
+    this.pendingZoom = zoom;
+    const scale = zoom / this.osmd.Zoom;
+    // Aperçu : chaque élément (pages, curseur, zone de boucle) agrandi depuis le coin du cadre, pas depuis le sien.
+    const frame = this.container.getBoundingClientRect();
+    for (const child of this.container.children) {
+      const element = child as HTMLElement | SVGElement;
+      element.style.transform = '';
+      if (scale === 1) continue;
+      const box = element.getBoundingClientRect();
+      const x = box.left - frame.left + this.container.scrollLeft;
+      const y = box.top - frame.top + this.container.scrollTop;
+      element.style.transformOrigin = '0 0';
+      element.style.transform = `translate(${x * (scale - 1)}px, ${y * (scale - 1)}px) scale(${scale})`;
+    }
+    clearTimeout(this.zoomTimer);
+    this.zoomTimer = window.setTimeout(() => {
+      const target = this.pendingZoom;
+      this.cancelPendingZoom();
+      if (target === undefined || target === this.osmd.Zoom) return;
+      this.osmd.Zoom = target;
+      this.renderFitted();
+    }, ZOOM_SETTLE_MS);
+  }
+
+  /** Abandonne un zoom en attente de rendu et retire son aperçu. */
+  private cancelPendingZoom(): void {
+    clearTimeout(this.zoomTimer);
+    this.pendingZoom = undefined;
+    for (const child of this.container.children) (child as HTMLElement | SVGElement).style.transform = '';
   }
 
   zoomIn(): void {
