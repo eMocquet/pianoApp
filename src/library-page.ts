@@ -90,6 +90,7 @@ app.innerHTML = `
       <button id="storage-open" type="button" class="icon-button" ${labelled('Stockage', "Stockage : garder la bibliothèque dans un dossier de l'appareil, en vrais fichiers")}>${icon('storage')}</button>
       <span class="separator"></span>
       <a class="button icon-button" href="${base}entrainement.html" ${labelled('Accords', 'Entraînement aux accords')}>${icon('chords')}</a>
+      <a class="button icon-button" href="${base}lecture.html" ${labelled('Lecture de notes', 'Entraînement à la lecture de notes : une note sur la portée, à trouver au piano')}>${icon('reading')}</a>
       <a class="button icon-button" href="${base}midi-test.html" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
       <a class="button icon-button" href="${base}aide.html" ${labelled('Aide', "Aide : écrans, imports, sauvegarde, raccourcis, touches de commande (?)")}>${icon('help')}</a>
     </header>

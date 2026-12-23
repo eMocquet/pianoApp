@@ -38,6 +38,10 @@ const PATHS = {
   menu: '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
   focus: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
   focusExit: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>',
+  // Points faibles : courbe qui plonge puis remonte, avec le creux pointé.
+  weak: '<path d="M3 6c3 0 4 11 9 11s6-11 9-11"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/>',
+  // Lecture de notes : portée avec une note.
+  reading: '<path d="M3 7h18M3 11h18M3 15h18M3 19h18"/><ellipse cx="11" cy="13" rx="2.6" ry="2" fill="currentColor"/><path d="M13.6 13V3.5"/>',
   names:
     '<text x="12" y="16.5" text-anchor="middle" font-size="11" font-weight="700" font-family="system-ui, sans-serif" fill="currentColor" stroke="none">do</text><path d="M3.5 20h17"/>',
   score:

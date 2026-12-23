@@ -456,6 +456,12 @@ body:has(.keyboard-dock) {
   margin-top: 1.25rem;
 }
 
+.report-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .report-actions button:first-child {
   background: #1f2933;
   border-color: #1f2933;
@@ -1220,4 +1226,17 @@ body.focus-mode .focus-exit {
 body.focus-mode .focus-exit:hover,
 body.focus-mode .focus-exit:focus-visible {
   opacity: 1;
+}
+
+/* Lecture de notes : portée seule, assez grande pour lire les lignes supplémentaires. */
+.reading-staff {
+  max-width: 22rem;
+  margin: 0.5rem auto;
+}
+/* SVG recadré sur la portée (voir fitStaff dans reading-page.ts) : il prend toute la largeur du cadre. */
+.reading-staff svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: none !important;
 }

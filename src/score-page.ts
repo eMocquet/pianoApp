@@ -7,8 +7,9 @@ import { Practice, type PracticeReport, type PracticeState } from './practice';
 import { Metronome, SoundChooser } from './sound';
 import { COMMANDS, DEFAULT_COMMAND_KEY, PianoCommands, keyFor, type PianoCommand } from './piano-commands';
 import { TempoPractice, type TempoReport, type TempoState } from './tempo-practice';
+import { DEFAULT_LADDER, nextTempo } from './tempo-ladder';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
-import { bestAccuracy, getFile, getScore, updateScore, type ExerciseMode, type ScoreSettings } from './library';
+import { bestAccuracy, getFile, getScore, updateScore, type ExerciseMode, type ScoreResult, type ScoreSettings, weakSpot } from './library';
 
 const base = import.meta.env.BASE_URL;
 /** Partition ouverte : son identifiant dans la bibliothèque, passé dans l'adresse (partition.html?id=…). */
@@ -30,6 +31,7 @@ app.innerHTML = `
         <span class="menu-separator" role="separator"></span>
         <button id="names" type="button" class="menu-item" role="menuitem" title="Aucun, do ré mi, C D E">${icon('names')}<span class="menu-label">Noms des notes</span><kbd>N</kbd></button>
         <button id="hands" type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" title="Main droite en bleu, main gauche en violet">${icon('hands')}<span class="menu-label">Couleur par main</span><kbd>M</kbd></button>
+        <button id="weak-spot" type="button" class="menu-item" role="menuitem" title="Met en boucle les mesures les plus ratées de tes derniers passages et lance l'exercice">${icon('weak')}<span class="menu-label">Points faibles</span><kbd>W</kbd></button>
         <button id="loop-toggle" type="button" class="menu-item" role="menuitem" aria-expanded="false" title="Boucle, main jouée, exercice, métronome, touches de commande, tempo, son">${icon('settings')}<span class="menu-label">Réglages</span><kbd>B</kbd></button>
         <span class="menu-separator" role="separator"></span>
         <a class="menu-item" role="menuitem" href="${base}aide.html#partition">${icon('help')}<span class="menu-label">Aide</span><kbd>?</kbd></a>
@@ -91,6 +93,12 @@ app.innerHTML = `
     <span class="group">
       <label>Tempo : <input id="tempo" type="range" min="50" max="120" step="5" value="100" /></label>
       <span id="tempo-value" class="value"></span>
+      <label title="En mesure, avec une boucle : le tempo monte d'un palier (5 %) après chaque passage réussi (90 % ou plus), redescend sous 70 %">
+        <input id="ladder" type="checkbox" /> monter jusqu'à
+      </label>
+      <select id="ladder-target" aria-label="Tempo visé">
+        ${[70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120].map((v) => `<option value="${v}">${v} %</option>`).join('')}
+      </select>
     </span>
     <span class="group">Son : <span id="sound-label"></span></span>
     <p id="command-help" class="command-help muted"></p>
@@ -108,6 +116,7 @@ app.innerHTML = `
     <div id="report-measures"></div>
     <div class="report-actions">
       <button id="report-restart" type="button">Recommencer</button>
+      <button id="report-weak" type="button" title="Met en boucle les mesures les plus ratées de tes derniers passages">${icon('weak')}Points faibles</button>
       <button id="report-close" type="button">Fermer</button>
     </div>
   </dialog>
@@ -173,6 +182,44 @@ function applyTempo(percent: number): void {
 }
 myHandsSelect.addEventListener('change', () => applyMyHands(myHandsSelect.value as MyHands));
 tempoInput.addEventListener('input', () => applyTempo(Number(tempoInput.value)));
+
+// Montée de tempo en boucle (mode en mesure) : réglage commun à toutes les partitions.
+const LADDER_KEY = 'pianoApp.tempoLadder';
+const ladderBox = $<HTMLInputElement>('ladder');
+const ladderTarget = $<HTMLSelectElement>('ladder-target');
+{
+  const saved = JSON.parse(localStorage.getItem(LADDER_KEY) ?? '{}') as { on?: boolean; target?: number };
+  ladderBox.checked = !!saved.on;
+  ladderTarget.value = String(saved.target ?? DEFAULT_LADDER.target);
+}
+function saveLadder(): void {
+  localStorage.setItem(LADDER_KEY, JSON.stringify({ on: ladderBox.checked, target: Number(ladderTarget.value) }));
+}
+ladderBox.addEventListener('change', saveLadder);
+ladderTarget.addEventListener('change', saveLadder);
+let ladderPass = 0;
+/** Fin d'un passage de boucle en mesure : tempo du passage suivant selon sa justesse. */
+function climbTempo(state: TempoState): void {
+  if (!state.active || !state.loopPass || state.loopPass <= 1) {
+    ladderPass = state.loopPass ?? 0;
+    return;
+  }
+  if (state.loopPass === ladderPass || state.lastPassAccuracy === undefined) return;
+  ladderPass = state.loopPass;
+  if (!ladderBox.checked) return;
+  const current = Math.round(player.tempoFactor * 100);
+  const { tempo: next, change } = nextTempo(current, state.lastPassAccuracy, {
+    ...DEFAULT_LADDER,
+    target: Number(ladderTarget.value),
+  });
+  if (change === 'same') return;
+  if (next !== current) applyTempo(next);
+  showToast(
+    change === 'goal'
+      ? `Passage à ${state.lastPassAccuracy} % au tempo visé (${current} %) : bravo !`
+      : `Passage à ${state.lastPassAccuracy} % : tempo ${current} → ${next} %`,
+  );
+}
 
 // Noms des notes : non → do ré mi → C D E, choix gardé d'une visite à l'autre.
 const NAMES_KEY = 'pianoApp.noteNames';
@@ -431,7 +478,10 @@ function showReport(report: PracticeReport): void {
     ],
     measures: report.measuresToRework.map(({ measure, wrongs }) => ({ measure, label: plural(wrongs, 'fausse note', 'fausses notes') })),
   });
-  void recordResult('attente', report);
+  void recordResult('attente', {
+    ...report,
+    measures: report.measuresToRework.map(({ measure, wrongs }) => ({ measure, errors: wrongs })),
+  });
 }
 
 /** Écart moyen en mots : « en avance de 40 ms en moyenne », « bien centré ». */
@@ -462,13 +512,14 @@ function showTempoReport(report: TempoReport): void {
     wrongs: stats.wrongs,
     durationMs: report.durationMs,
     onTimePercent: report.onTimePercent,
+    measures: report.measuresToRework.map(({ measure, problems }) => ({ measure, errors: problems })),
   });
 }
 
 /** Garde le score du passage dans la fiche de la partition, et dit s'il bat le meilleur précédent du même exercice. */
 async function recordResult(
   mode: ExerciseMode,
-  report: { accuracy: number; notes: number; wrongs: number; durationMs: number; onTimePercent?: number },
+  report: Omit<ScoreResult, 'date' | 'mode'>,
 ): Promise<void> {
   let previousBest: number | undefined;
   const entry = await updateScore(scoreId, (entry) => {
@@ -481,6 +532,7 @@ async function recordResult(
       durationMs: report.durationMs,
       mode,
       onTimePercent: report.onTimePercent,
+      measures: report.measures,
     });
   });
   if (!entry) return;
@@ -497,6 +549,25 @@ $('report-restart').addEventListener('click', () => {
   void startExercise(reportMode);
 });
 $('report-close').addEventListener('click', () => reportDialog.close());
+
+/** Points faibles : met en boucle les mesures les plus ratées des derniers passages, et lance l'exercice si le piano est là. */
+async function workWeakSpot(): Promise<void> {
+  const entry = await getScore(scoreId);
+  const spot = entry && weakSpot(entry.results);
+  if (!spot) {
+    showToast('Pas encore de points faibles : joue le morceau en entier une fois (mode attente ou en mesure).', 4000);
+    return;
+  }
+  reportDialog.close();
+  changeLoop({ from: spot.from, to: spot.to });
+  // Avec la montée de tempo en mesure, le passage repart lentement.
+  if (ladderBox.checked && exercise === 'mesure' && player.tempoFactor * 100 > 70) applyTempo(70);
+  const where = spot.from === spot.to ? `mesure ${spot.from}` : `mesures ${spot.from}–${spot.to}`;
+  showToast(`Points faibles : ${where} (${plural(spot.errors, 'erreur')} sur ${plural(spot.runs, 'passage')})`, 3000);
+  if (!practiceButton.disabled) await startExercise(exercise);
+}
+$('weak-spot').addEventListener('click', () => void workWeakSpot());
+$('report-weak').addEventListener('click', () => void workWeakSpot());
 
 function showPractice(state: PracticeState): void {
   // La fenêtre de fin s'ouvre une seule fois par morceau terminé.
@@ -542,6 +613,7 @@ function describeLast(last: TempoState['last']): string {
 }
 
 function showTempo(state: TempoState): void {
+  climbTempo(state);
   if (state.finished && state.report && !tempoReportShown) {
     tempoReportShown = true;
     showTempoReport(state.report);
@@ -781,11 +853,11 @@ showCommands();
 /** Bulle brève au milieu de l'écran : confirme une commande donnée depuis le piano. */
 const toast = $('toast');
 let toastTimer: number | undefined;
-function showToast(text: string): void {
+function showToast(text: string, ms = 1500): void {
   toast.textContent = text;
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (toast.hidden = true), 1500);
+  toastTimer = window.setTimeout(() => (toast.hidden = true), ms);
 }
 
 /**
@@ -840,6 +912,9 @@ async function runCommand(command: PianoCommand): Promise<void> {
     case 'focus':
       toggleFocus();
       return;
+    case 'weak':
+      await workWeakSpot();
+      return;
   }
 }
 
@@ -872,6 +947,8 @@ const keys: Record<string, () => void> = {
   k: toggleKeyboard,
   K: toggleKeyboard,
   f: toggleFocus,
+  w: () => void workWeakSpot(),
+  W: () => void workWeakSpot(),
   F: toggleFocus,
   '?': () => location.assign(`${base}aide.html#partition`),
   F1: () => location.assign(`${base}aide.html#partition`),

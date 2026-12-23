@@ -49,6 +49,44 @@ export interface ScoreResult {
   mode?: ExerciseMode;
   /** En mesure : part des notes justes jouées à temps, en %. */
   onTimePercent?: number;
+  /** Erreurs par mesure (fausses notes ; en mesure, aussi les notes manquées ou hors temps), pour les points faibles. */
+  measures?: { measure: number; errors: number }[];
+}
+
+/** Passage à retravailler : les mesures les plus ratées des derniers passages enregistrés. */
+export interface WeakSpot {
+  from: number;
+  to: number;
+  errors: number;
+  /** Nombre de passages enregistrés pris en compte. */
+  runs: number;
+}
+
+/**
+ * Points faibles d'une partition : erreurs par mesure cumulées sur les `lastRuns` derniers passages complets (tous
+ * exercices), puis la mesure la plus ratée, élargie à ses voisines ratées elles aussi (3 mesures au plus).
+ */
+export function weakSpot(results: ScoreResult[], lastRuns = 5): WeakSpot | undefined {
+  const recent = results.filter((result) => result.measures).slice(-lastRuns);
+  const errors = new Map<number, number>();
+  for (const result of recent) {
+    for (const { measure, errors: count } of result.measures!) errors.set(measure, (errors.get(measure) ?? 0) + count);
+  }
+  if (errors.size === 0) return undefined;
+  const [worst] = [...errors].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  let from = worst;
+  let to = worst;
+  // Élargit d'une mesure à la fois du côté de la voisine la plus ratée, tant qu'elle a des erreurs.
+  while (to - from < 2) {
+    const before = errors.get(from - 1) ?? 0;
+    const after = errors.get(to + 1) ?? 0;
+    if (before === 0 && after === 0) break;
+    if (after >= before) to++;
+    else from--;
+  }
+  let total = 0;
+  for (let measure = from; measure <= to; measure++) total += errors.get(measure) ?? 0;
+  return { from, to, errors: total, runs: recent.length };
 }
 
 /** Genres proposés (la saisie reste libre : un autre genre peut être tapé). */

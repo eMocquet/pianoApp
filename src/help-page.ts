@@ -44,6 +44,7 @@ app.innerHTML = `
       <a href="#saisie">Saisie au piano</a>
       <a href="#pdf">PDF et impression</a>
       <a href="#accords">Entraînement aux accords</a>
+      <a href="#lecture">Lecture de notes</a>
       <a href="#depannage">En cas de souci</a>
     </nav>
 
@@ -151,6 +152,7 @@ app.innerHTML = `
         [ic('plug', 'Piano'), 'connecter le piano (MIDI) ; une fois connecté, l’entrée affiche son nom en vert'],
         [ic('names', 'Noms des notes'), 'sous les têtes : aucun, do ré mi, C D E (chaque toucher passe au suivant)'],
         [ic('hands', 'Couleur par main'), 'main droite en bleu, gauche en violet (✓ quand c’est actif)'],
+        [ic('weak', 'Points faibles'), 'met en boucle les mesures les plus ratées de tes derniers passages et lance l’exercice (voir <a href="#points-faibles">Points faibles</a>)'],
         [ic('settings', 'Réglages'), 'ouvre la barre des réglages (ci-dessous)'],
         [ic('help', 'Aide'), 'cette aide'],
       ])}
@@ -161,7 +163,7 @@ app.innerHTML = `
         <li><strong>Je joue</strong> : les deux mains, ou une seule (l'app joue l'autre en accompagnement).</li>
         <li><strong>Exercice</strong> : mode attente ou en mesure ; métronome ; reprendre la mesure après une faute (mode attente).</li>
         <li><strong>Touches de commande</strong> : commander l'app depuis le piano (voir <a href="#commandes">ci-dessous</a>) ; le bouton « Touche : … » change la touche de commande (enfoncer la touche voulue).</li>
-        <li><strong>Tempo</strong> : de 50 à 120 % du tempo de la partition.</li>
+        <li><strong>Tempo</strong> : de 50 à 120 % du tempo de la partition ; « monter jusqu'à » active la <a href="#montee-tempo">montée de tempo</a> et choisit le tempo visé.</li>
       </ul>
       <p>Chaque partition garde sa mesure, son zoom, sa boucle, son tempo, la main jouée et ses scores. Noms des notes, couleur par main et clavier affiché sont communs à toutes.</p>
     </section>
@@ -172,6 +174,16 @@ app.innerHTML = `
       <p>La partition attend que tu joues les notes sous le curseur (un accord peut être arpégé). Vert : juste ; rouge : fausse note ; orange : trouvée après une fausse note. En fin de morceau : pourcentage de notes justes du premier coup et mesures à retravailler.</p>
       <h3>En mesure</h3>
       <p>Une mesure de décompte, puis la partition défile au tempo (métronome au choix). Chaque note est jugée à temps, en avance, en retard, manquée ou fausse ; en fin de morceau : justesse, régularité et tendance (en avance ou en retard).</p>
+      <h3 id="montee-tempo">Montée de tempo</h3>
+      <p>La méthode classique pour un passage difficile : le jouer lentement, puis accélérer par petits paliers. Dans les réglages, cocher « monter jusqu'à » et choisir le tempo visé, mettre le passage en boucle et lancer l'exercice <strong>en mesure</strong>, à un tempo lent (70 % par exemple). À la fin de chaque passage de boucle :</p>
+      <ul>
+        <li>90 % de notes justes ou plus : le tempo monte de 5 % (sans dépasser le tempo visé) ;</li>
+        <li>moins de 70 % : il redescend de 5 % (pas en dessous de 50 %) ;</li>
+        <li>entre les deux : il reste, le temps de consolider.</li>
+      </ul>
+      <p>Un message dit chaque changement. En mode attente, la partition attend tes notes : le tempo n'y règle que l'accompagnement, la montée ne s'y applique donc pas.</p>
+      <h3 id="points-faibles">Points faibles</h3>
+      <p>Chaque morceau joué en entier enregistre ses erreurs par mesure. ${ic('weak', 'Points faibles')} (menu ${icon('menu')}, fenêtre de fin de morceau, touche ${k('W')} ou touche de commande du piano) additionne les erreurs des 5 derniers passages, prend la mesure la plus ratée avec ses voisines ratées elles aussi (3 mesures au plus), la met en boucle et lance l'exercice. Avec la montée de tempo en mesure, le passage repart à 70 %.</p>
       <h3>Lecture et accompagnement</h3>
       <p>${ic('play', 'Lecture')} joue toute la partition ; avec « Je joue : main droite », l'app joue la main gauche pendant l'exercice, et inversement.</p>
     </section>
@@ -198,6 +210,7 @@ app.innerHTML = `
         [k('F'), 'mode concentration (partition seule), ou en sortir'],
         [k('Échap'), 'fermer le menu, ou sortir du mode concentration'],
         [k('B'), 'ouvrir ou fermer les réglages'],
+        [k('W'), 'points faibles : boucle sur les mesures les plus ratées'],
         [k('P'), 'lecture ou pause'],
         [k('?', 'F1'), 'aide'],
       ])}
@@ -233,6 +246,18 @@ app.innerHTML = `
     <section id="accords">
       <h2>Entraînement aux accords</h2>
       <p>${ic('chords', 'Accords')} : l'app tire un accord (types cochés : majeur, mineur…), à jouer au piano dans n'importe quelle position et à n'importe quelle octave ; l'accord suivant vient quand toutes les touches sont relâchées. « Afficher les notes » donne la réponse, « Passer » change d'accord sans le compter.</p>
+    </section>
+
+    <section id="lecture">
+      <h2>Lecture de notes</h2>
+      <p>${ic('reading', 'Lecture de notes')} dans la Bibliothèque : une note s'affiche sur la portée, à jouer au piano (ou à toucher sur le clavier à l'écran). Le temps pour la trouver s'affiche ; la note suivante vient tout de suite.</p>
+      <ul>
+        <li><strong>Clé</strong> : sol (main droite), fa (main gauche) ou les deux en alternance.</li>
+        <li><strong>Niveau</strong> : 1 = notes de la portée ; 2 = jusqu'à deux lignes supplémentaires ; 3 = avec dièses et bémols. Le niveau monte tout seul quand les 20 dernières notes sont trouvées à 90 % du premier coup, en 3 s en moyenne au plus.</li>
+        <li><strong>Notes difficiles</strong> : une note ratée ou lente revient plus souvent ; « À revoir » cite les plus difficiles. Ces statistiques sont gardées d'une séance à l'autre (« Remettre les statistiques à zéro » pour repartir de rien).</li>
+        <li><strong>N'importe quelle octave</strong> : pour débuter, un do joué à n'importe quelle hauteur compte pour un do. Sinon, il faut la bonne touche (do4 = do central).</li>
+        <li><strong>Afficher le nom</strong> : donne la réponse, nom et touche.</li>
+      </ul>
     </section>
 
     <section id="depannage">
