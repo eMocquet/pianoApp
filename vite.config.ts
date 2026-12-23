@@ -6,9 +6,17 @@ const base = '/pianoApp/';
 
 export default defineConfig({
   base,
+  build: {
+    // OpenSheetMusicDisplay pèse à lui seul ~1,5 Mo : seuil d'alerte relevé en conséquence.
+    chunkSizeWarningLimit: 1600,
+  },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        // Partitions d'exemple comprises, pour qu'elles s'ouvrent hors connexion.
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,musicxml}'],
+      },
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'pianoApp',

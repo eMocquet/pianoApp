@@ -12,5 +12,8 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vite-plugin-pwa": "^2.0.0"
+  },
+  "dependencies": {
+    "opensheetmusicdisplay": "^3.0.0"
   }
 }
