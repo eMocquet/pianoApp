@@ -1,6 +1,6 @@
 /**
- * Écriture d'une partition de piano en MusicXML (deux portées, une voix par main), commune à la conversion MIDI et à
- * la saisie au piano. Le temps est compté en unités entières (`unitsPerQuarter` par noire).
+ * Écriture d'une partition de piano en MusicXML (deux portées, une ou deux voix par main), commune à la conversion
+ * MIDI et à la saisie au piano. Le temps est compté en unités entières (`unitsPerQuarter` par noire).
  */
 
 /** Un accord (ou un silence si `pitches` est vide) d'une main, de `start` à `end` (en unités). */
@@ -28,6 +28,12 @@ export interface PianoScore {
   unitsPerQuarter: number;
   right: VoiceEvent[];
   left: VoiceEvent[];
+  /**
+   * Deuxième voix de chaque main (hampes en bas), pour les notes tenues pendant que la même main en joue d'autres ;
+   * écrite seulement dans les mesures où elle a des notes, la première voix a alors ses hampes en haut.
+   */
+  right2?: VoiceEvent[];
+  left2?: VoiceEvent[];
   /** Longueur minimale (en unités) : une mesure vide de plus pour la saisie, par exemple. */
   minLength?: number;
   /**
@@ -78,7 +84,8 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
   const values = VALUES.map((value) => ({ ...value, units: value.quarters * upq })).filter((value) =>
     Number.isInteger(value.units),
   );
-  const length = Math.max(score.minLength ?? 0, ...[...score.right, ...score.left].map((event) => event.end), 1);
+  const all = [...score.right, ...score.left, ...(score.right2 ?? []), ...(score.left2 ?? [])];
+  const length = Math.max(score.minLength ?? 0, ...all.map((event) => event.end), 1);
   const pickup = score.pickup && score.pickup > 0 && score.pickup < measureUnits ? score.pickup : 0;
   // Bornes des mesures : la levée d'abord (si elle existe), puis des mesures entières.
   const bounds: { from: number; to: number }[] = pickup ? [{ from: 0, to: pickup }] : [];
@@ -89,6 +96,10 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
   const total = bounds[bounds.length - 1].to;
   const right = complete(score.right, total);
   const left = complete(score.left, total);
+  const right2 = complete(score.right2 ?? [], total);
+  const left2 = complete(score.left2 ?? [], total);
+  const sounding = (events: VoiceEvent[], from: number, to: number) =>
+    events.some((event) => event.pitches.length > 0 && event.end > from && event.start < to);
 
   const pitch = (midi: number, event: VoiceEvent) => {
     const { step, alter, octave } = spell(midi, score.fifths, event.flip?.includes(midi));
@@ -114,13 +125,13 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
     events: VoiceEvent[],
     from: number,
     to: number,
-    where: { voice: number; staff: number },
+    where: { voice: number; staff: number; stem?: 'up' | 'down' },
     /** Position dans la mesure du début de la portion (la levée occupe la fin d'une mesure). */
     phase: number,
   ) => {
     const inMeasure = events.filter((event) => event.end > from && event.start < to);
     const tail = `<voice>${where.voice}</voice>`;
-    const staff = `<staff>${where.staff}</staff>`;
+    const staff = `${where.stem ? `<stem>${where.stem}</stem>` : ''}<staff>${where.staff}</staff>`;
     if (inMeasure.every((event) => event.pitches.length === 0)) {
       return `<note><rest measure="yes"/><duration>${to - from}</duration>${tail}${staff}</note>`;
     }
@@ -132,7 +143,7 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
       pieces.forEach((value, index) => {
         const type = `<type>${value.type}</type>${value.dot ? '<dot/>' : ''}`;
         if (event.pitches.length === 0) {
-          xml += `<note><rest/><duration>${value.units}</duration>${tail}${type}${staff}</note>`;
+          xml += `<note><rest/><duration>${value.units}</duration>${tail}${type}<staff>${where.staff}</staff></note>`;
           return;
         }
         const fromBefore = index > 0 || event.start < from;
@@ -166,9 +177,19 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
           `<per-minute>${score.bpm}</per-minute></metronome></direction-type><staff>1</staff><sound tempo="${score.bpm}"/></direction>`
         : `<sound tempo="${score.bpm}"/>`;
     }
-    body += voice(right, from, to, { voice: 1, staff: 1 }, phase);
+    // Chaque main : sa première voix, puis la deuxième si elle a des notes dans la mesure (hampes opposées).
+    const hand = (first: VoiceEvent[], second: VoiceEvent[], staff: number, voiceNumber: number) => {
+      const two = sounding(second, from, to);
+      let xml = voice(first, from, to, { voice: voiceNumber, staff, stem: two ? 'up' : undefined }, phase);
+      if (two) {
+        xml += `<backup><duration>${to - from}</duration></backup>`;
+        xml += voice(second, from, to, { voice: voiceNumber + 1, staff, stem: 'down' }, phase);
+      }
+      return xml;
+    };
+    body += hand(right, right2, 1, 1);
     body += `<backup><duration>${to - from}</duration></backup>`;
-    body += voice(left, from, to, { voice: 5, staff: 2 }, phase);
+    body += hand(left, left2, 2, 5);
     const number = pickup ? index : index + 1;
     parts.push(`<measure number="${number}"${pickup && index === 0 ? ' implicit="yes"' : ''}>${body}</measure>`);
   });

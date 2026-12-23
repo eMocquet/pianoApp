@@ -89,6 +89,8 @@ export interface ScoreEntry {
   /** État posé à la main, prioritaire sur la fiabilité calculée : relue (et corrigée), ou à relire. */
   review?: 'relue' | 'a-relire';
   size: number;
+  /** Change à chaque réécriture du fichier de la partition : dit au dossier de l'appareil quels fichiers recopier. */
+  fileStamp?: string;
   /** Empreinte SHA-256 du fichier importé (le MIDI d'origine pour une conversion), pour refuser les doublons exacts. */
   hash: string;
   measures: number;
@@ -155,11 +157,23 @@ async function findByHash(hash: string): Promise<ScoreEntry | undefined> {
   return request(tx.objectStore(SCORES).index('hash').get(hash) as IDBRequest<ScoreEntry | undefined>);
 }
 
+const newStamp = () => crypto.randomUUID().slice(0, 8);
+
+/**
+ * Après chaque modification de la bibliothèque : recopie différée dans le dossier de l'appareil, s'il est relié
+ * (module chargé à la demande, sans effet sinon).
+ */
+function changed(): void {
+  void import('./device-folder').then((folder) => folder.scheduleSync()).catch(() => undefined);
+}
+
 async function addScore(entry: ScoreEntry, data: Blob): Promise<void> {
+  entry.fileStamp ??= newStamp();
   const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
   tx.objectStore(SCORES).put(entry);
   tx.objectStore(FILES).put({ id: entry.id, data } satisfies FileRecord);
   await finished(tx);
+  changed();
 }
 
 /** Modifie une fiche dans une seule transaction (lecture puis écriture) ; renvoie la fiche modifiée. */
@@ -172,6 +186,7 @@ export async function updateScore(id: string, change: (entry: ScoreEntry) => voi
     store.put(entry);
   }
   await finished(tx);
+  if (entry) changed();
   return entry;
 }
 
@@ -213,6 +228,7 @@ export async function saveScoreModel(id: string, model?: ScoreModel): Promise<Sc
     const data = new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' });
     entry.measures = measures;
     entry.size = data.size;
+    entry.fileStamp = newStamp();
     const { loop, measure } = entry.settings;
     if (loop && loop.to > measures) entry.settings.loop = undefined;
     if (measure && measure > measures) entry.settings.measure = undefined;
@@ -220,6 +236,7 @@ export async function saveScoreModel(id: string, model?: ScoreModel): Promise<Sc
     tx.objectStore(FILES).put({ id, data } satisfies FileRecord);
   }
   await finished(tx);
+  if (entry) changed();
   return entry;
 }
 
@@ -267,12 +284,14 @@ export async function setMidiOptions(id: string, options: MidiOptions): Promise<
     current.quality = result.quality;
     current.measures = result.measures;
     current.size = data.size;
+    current.fileStamp = newStamp();
     current.settings.loop = undefined;
     current.settings.measure = undefined;
     scores.put(current);
     tx.objectStore(FILES).put({ id, data } satisfies FileRecord);
   }
   await finished(tx);
+  if (current) changed();
   return current;
 }
 
@@ -289,6 +308,7 @@ export async function updateScores(ids: string[], change: (entry: ScoreEntry) =>
     count++;
   }
   await finished(tx);
+  if (count) changed();
   return count;
 }
 
@@ -297,6 +317,7 @@ export async function deleteScore(id: string): Promise<void> {
   tx.objectStore(SCORES).delete(id);
   tx.objectStore(FILES).delete(id);
   await finished(tx);
+  changed();
 }
 
 async function hashOf(data: Blob): Promise<string> {
@@ -494,30 +515,56 @@ export async function restoreLibrary(file: File): Promise<{ added: number; skipp
   if (backup.version > BACKUP_VERSION) throw new Error('sauvegarde faite par une version plus récente de pianoApp');
   const result = { added: 0, skipped: 0, errors: 0 };
   for (const { file: encoded, ...saved } of backup.scores) {
-    try {
-      const data = fromBase64(encoded);
-      // Empreinte de la sauvegarde d'abord : celle d'une conversion MIDI est celle du MIDI, pas du fichier gardé.
-      const hash = saved.hash || (await hashOf(data));
-      if (await findByHash(hash)) {
-        result.skipped++;
-        continue;
-      }
-      const id = saved.id && !(await getScore(saved.id)) ? saved.id : crypto.randomUUID();
-      const entry: ScoreEntry = {
-        ...saved,
-        id,
-        title: saved.title || saved.fileName || 'Sans titre',
-        composer: saved.composer ?? '',
-        hash,
-        size: data.size,
-        settings: saved.settings ?? {},
-        results: saved.results ?? [],
-      };
-      await addScore(entry, data);
-      result.added++;
-    } catch {
-      result.errors++;
-    }
+    await mergeSaved(saved, async () => fromBase64(encoded), result);
   }
+  return result;
+}
+
+type MergeResult = { added: number; skipped: number; errors: number };
+
+/**
+ * Ajoute une fiche sauvegardée (sauvegarde JSON ou dossier de l'appareil) si sa partition n'est pas déjà là (même
+ * empreinte) ; elle garde son identifiant s'il est libre, avec ses réglages et ses scores.
+ */
+async function mergeSaved(saved: Partial<ScoreEntry>, load: () => Promise<Blob | undefined>, result: MergeResult): Promise<void> {
+  try {
+    const data = await load();
+    if (!data) {
+      result.errors++;
+      return;
+    }
+    // Empreinte de la sauvegarde d'abord : celle d'une conversion MIDI est celle du MIDI, pas du fichier gardé.
+    const hash = saved.hash || (await hashOf(data));
+    if (await findByHash(hash)) {
+      result.skipped++;
+      return;
+    }
+    const id = saved.id && !(await getScore(saved.id)) ? saved.id : crypto.randomUUID();
+    const entry = {
+      ...saved,
+      id,
+      title: saved.title || saved.fileName || 'Sans titre',
+      composer: saved.composer ?? '',
+      fileName: saved.fileName ?? 'partition.musicxml',
+      measures: saved.measures ?? 0,
+      addedAt: saved.addedAt ?? new Date().toISOString(),
+      hash,
+      size: data.size,
+      settings: saved.settings ?? {},
+      results: saved.results ?? [],
+    } as ScoreEntry;
+    await addScore(entry, data);
+    result.added++;
+  } catch {
+    result.errors++;
+  }
+}
+
+/** Fusionne les fiches lues dans le dossier de l'appareil (chacune avec de quoi lire son fichier). */
+export async function mergeFromFolder(
+  items: { entry: Partial<ScoreEntry>; load: () => Promise<Blob | undefined> }[],
+): Promise<MergeResult> {
+  const result = { added: 0, skipped: 0, errors: 0 };
+  for (const item of items) await mergeSaved(item.entry, item.load, result);
   return result;
 }

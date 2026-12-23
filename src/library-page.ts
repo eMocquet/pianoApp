@@ -26,6 +26,16 @@ import {
 
 import { TIME_SIGNATURES, sixteenthsName, type MeterSuggestion, type TimeSignature } from './midi-to-musicxml';
 import { emptyModel } from './score-model';
+import {
+  chooseFolder,
+  folderScoreCount,
+  folderStatus,
+  forgetFolder,
+  loadFromFolder,
+  reconnectFolder,
+  syncNow,
+  type FolderStatus,
+} from './device-folder';
 
 const base = import.meta.env.BASE_URL;
 /** Partitions d'exemple, chacune ajoutée une seule fois (supprimée, elle ne revient pas) : clé du navigateur, difficulté. */
@@ -76,6 +86,7 @@ app.innerHTML = `
         Restaurer…
         <input id="restore" type="file" accept=".json,application/json" hidden />
       </label>
+      <button id="storage-open" type="button" title="Garder la bibliothèque dans un dossier de l'appareil, en vrais fichiers">Stockage…</button>
       <span class="separator"></span>
       <a class="button" href="${base}entrainement.html" title="Entraînement aux accords">Accords</a>
       <a class="button" href="${base}midi-test.html" title="Test de la liaison MIDI">MIDI</a>
@@ -134,7 +145,29 @@ app.innerHTML = `
     <ul id="list" class="score-list"></ul>
     <p id="empty" class="library-empty" hidden></p>
   </main>
-  <p id="storage" class="status storage"></p>
+  <p class="status storage"><span id="storage"></span> <span id="folder-line"></span></p>
+  <dialog id="folder" class="edit-dialog wide" aria-labelledby="folder-heading">
+    <form method="dialog">
+      <h2 id="folder-heading">Dossier de la bibliothèque sur l'appareil</h2>
+      <p>
+        Les partitions sont gardées dans un dossier de l'appareil que tu choisis (par exemple Documents/pianoApp) :
+        un fichier MusicXML par partition, dans <code>partitions/</code>, et toutes les fiches (titre, œuvre, réglages,
+        scores) dans <code>bibliotheque.json</code>. L'app y recopie chaque modification. Si Chrome efface ses
+        données, relier de nouveau ce dossier recharge toute la bibliothèque.
+      </p>
+      <p id="folder-state" class="folder-state"></p>
+      <div class="folder-actions">
+        <button id="folder-choose" type="button" class="primary">Choisir un dossier…</button>
+        <button id="folder-reconnect" type="button" class="primary">Reprendre l'accès</button>
+        <button id="folder-sync" type="button">Recopier maintenant</button>
+        <button id="folder-load" type="button">Recharger depuis le dossier</button>
+        <button id="folder-forget" type="button">Ne plus utiliser</button>
+      </div>
+      <div class="dialog-actions">
+        <button value="close" type="submit">Fermer</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="edit" class="edit-dialog" aria-labelledby="edit-heading">
     <form method="dialog">
       <h2 id="edit-heading">Modifier la partition</h2>
@@ -611,7 +644,7 @@ async function refresh(): Promise<void> {
       `${plural(entries.length, 'partition')} · ${megabytes} Mo utilisés · ` +
       (usage.persisted
         ? 'stockage protégé (Chrome ne l’effacera pas pour faire de la place)'
-        : 'stockage non protégé : Chrome peut l’effacer si la place manque ; installer l’app et exporter régulièrement');
+        : 'stockage du navigateur non protégé : Chrome peut l’effacer si la place manque ; relier un dossier de l’appareil (« Stockage… ») ou exporter régulièrement');
   }
 }
 
@@ -991,6 +1024,133 @@ $<HTMLInputElement>('restore').addEventListener('change', async (event) => {
   await refresh();
 });
 
+// Dossier de l'appareil : état, choix, reprise de l'accès, rechargement.
+const folderDialog = $<HTMLDialogElement>('folder');
+const when = (iso?: string) =>
+  iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'pas encore';
+
+function describeFolder(state: FolderStatus): string {
+  switch (state.status) {
+    case 'unsupported':
+      return 'Ce navigateur ne sait pas écrire dans un dossier de l’appareil : utiliser « Exporter » pour sauvegarder.';
+    case 'none':
+      return 'Aucun dossier relié : la bibliothèque n’est que dans le navigateur.';
+    case 'needs-permission':
+      return `Dossier « ${state.name} » relié, mais Chrome redemande l’autorisation d’y écrire depuis son redémarrage.`;
+    case 'ready':
+      return `Dossier « ${state.name} » relié · dernière copie : ${when(state.lastSync)}.`;
+  }
+}
+
+async function showFolderState(): Promise<FolderStatus> {
+  const state = await folderStatus();
+  const visible: Record<string, boolean> = {
+    'folder-choose': state.status !== 'unsupported',
+    'folder-reconnect': state.status === 'needs-permission',
+    'folder-sync': state.status === 'ready',
+    'folder-load': state.status === 'ready',
+    'folder-forget': state.status === 'ready' || state.status === 'needs-permission',
+  };
+  for (const [id, shown] of Object.entries(visible)) $(id).hidden = !shown;
+  $('folder-choose').textContent = state.status === 'none' ? 'Choisir un dossier…' : 'Changer de dossier…';
+  $('folder-state').textContent = describeFolder(state);
+  // Ligne du bas : état court, et bouton de reprise quand Chrome redemande l'accès.
+  const line = $('folder-line');
+  line.replaceChildren();
+  if (state.status === 'ready') line.textContent = `· copie dans le dossier « ${state.name} » (${when(state.lastSync)})`;
+  if (state.status === 'needs-permission') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'link-button';
+    button.textContent = `Reprendre l’accès au dossier « ${state.name} »`;
+    button.addEventListener('click', () => void reconnect());
+    line.append('· ', button);
+  }
+  return state;
+}
+
+const folderError = (error: unknown) => showMessage(`Dossier : ${error instanceof Error ? error.message : String(error)}`, true);
+
+/** Partitions ajoutées par l'utilisateur (hors exemples). */
+const userEntries = () => entries.filter((entry) => !SAMPLES.some((sample) => sample.file === entry.fileName));
+
+/** Recharge le dossier dans la bibliothèque, puis y recopie la bibliothèque (ce qui n'était que dans le navigateur). */
+async function loadAndSync(): Promise<void> {
+  const { added, skipped, errors } = await loadFromFolder();
+  await syncNow();
+  await refresh();
+  const parts = [`${plural(added, 'partition')} ${added > 1 ? 'rechargées' : 'rechargée'} depuis le dossier`];
+  if (skipped) parts.push(`${skipped} déjà là`);
+  if (errors) parts.push(`${errors} illisible${errors > 1 ? 's' : ''} (fichier absent du dossier ?)`);
+  showMessage(`${parts.join(', ')}.`, errors > 0);
+}
+
+async function reconnect(): Promise<void> {
+  try {
+    if (!(await reconnectFolder())) return void showMessage('Accès au dossier refusé.', true);
+    await loadAndSync();
+  } catch (error) {
+    folderError(error);
+  }
+  await showFolderState();
+}
+
+$('storage-open').addEventListener('click', async () => {
+  await showFolderState();
+  folderDialog.showModal();
+});
+$('folder-choose').addEventListener('click', async () => {
+  try {
+    const name = await chooseFolder();
+    if (!name) return;
+    // Dossier déjà rempli (autre appareil, données du navigateur effacées) : ses partitions sont ajoutées d'abord.
+    await loadAndSync();
+    showMessage(`Bibliothèque gardée dans le dossier « ${name} » (${plural(entries.length, 'partition')}).`);
+  } catch (error) {
+    folderError(error);
+  }
+  await showFolderState();
+});
+$('folder-reconnect').addEventListener('click', () => void reconnect());
+$('folder-sync').addEventListener('click', async () => {
+  try {
+    await syncNow();
+    showMessage('Bibliothèque recopiée dans le dossier.');
+  } catch (error) {
+    folderError(error);
+  }
+  await showFolderState();
+});
+$('folder-load').addEventListener('click', async () => {
+  try {
+    await loadAndSync();
+  } catch (error) {
+    folderError(error);
+  }
+  await showFolderState();
+});
+$('folder-forget').addEventListener('click', async () => {
+  await forgetFolder();
+  showMessage('Le dossier n’est plus utilisé ; ses fichiers restent sur l’appareil.');
+  await showFolderState();
+});
+
+/**
+ * Au démarrage, dossier accessible : bibliothèque du navigateur vide (données effacées, autre appareil) → rechargée
+ * depuis le dossier ; sinon le dossier est mis à jour (modifications faites quand il n'était pas accessible).
+ */
+async function startFolder(): Promise<void> {
+  const state = await showFolderState();
+  if (state.status !== 'ready') return;
+  try {
+    if (!userEntries().length && (await folderScoreCount())) await loadAndSync();
+    else await syncNow();
+  } catch (error) {
+    folderError(error);
+  }
+  await showFolderState();
+}
+
 // Recherche, tri (gardé d'une visite à l'autre) et filtre par difficulté.
 search.addEventListener('input', render);
 level.addEventListener('change', render);
@@ -1028,6 +1188,7 @@ async function start(): Promise<void> {
   try {
     await addSamplesOnce();
     await refresh();
+    await startFolder();
   } catch (error) {
     showMessage(`Bibliothèque inaccessible : ${error instanceof Error ? error.message : String(error)}`, true);
   }

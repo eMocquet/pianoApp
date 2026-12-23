@@ -982,3 +982,27 @@ svg .note-selected,
   min-height: 2.25rem;
   margin-left: 0.3rem;
 }
+/* Dossier de la bibliothèque sur l'appareil. */
+.folder-state {
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.4rem;
+  background: #f0f4f8;
+  font-weight: 600;
+}
+.folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.folder-actions [hidden] {
+  display: none;
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1d4ed8;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

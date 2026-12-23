@@ -123,9 +123,9 @@ export function rateConversion(facts: {
   if (facts.timeSignature === 'suspecte') found.push([2, 'mesure du fichier suspecte (moins de deux temps) : barres sans doute fausses']);
   else if (facts.timeSignature === 'absente') found.push([1, 'mesure absente du fichier : 4/4 supposé']);
   if (facts.timeChangesIgnored) found.push([1, 'changements de mesure ignorés : barres décalées après le premier']);
-  if (facts.shortenedPercent > 25) found.push([3, `${facts.shortenedPercent} % des notes tenues raccourcies (une voix par main) : accompagnement très appauvri`]);
-  else if (facts.shortenedPercent > 10) found.push([2, `${facts.shortenedPercent} % des notes tenues raccourcies (une voix par main)`]);
-  else if (facts.shortenedPercent > 3) found.push([1, `${facts.shortenedPercent} % des notes tenues raccourcies (une voix par main)`]);
+  if (facts.shortenedPercent > 25) found.push([3, `${facts.shortenedPercent} % des notes tenues raccourcies (plus de deux lignes à la fois dans une main) : accompagnement très appauvri`]);
+  else if (facts.shortenedPercent > 10) found.push([2, `${facts.shortenedPercent} % des notes tenues raccourcies (plus de deux lignes à la fois dans une main)`]);
+  else if (facts.shortenedPercent > 3) found.push([1, `${facts.shortenedPercent} % des notes tenues raccourcies (plus de deux lignes à la fois dans une main)`]);
   if (!facts.handsByTrack) found.push([1, 'mains séparées au do central : notes croisées ou proches du do mal rangées']);
   if (!facts.keyFound) found.push([1, 'armure absente : altérations écrites note par note, orthographe à revoir']);
   found.sort((a, b) => b[0] - a[0]);
@@ -276,15 +276,24 @@ export function midiToMusicXml(
       : 'Pas de levée : la première note tombe sur le premier temps. Si le morceau commence par une levée, la régler (le MIDI ne le dit pas).',
   );
   let shortened = 0;
+  let secondVoiceNotes = 0;
   const voices: Record<Hand, VoiceEvent[]> = { right: [], left: [] };
+  const seconds: Record<Hand, VoiceEvent[]> = { right: [], left: [] };
   for (const hand of ['right', 'left'] as const) {
-    const result = singleVoice(hands[hand], length);
-    voices[hand] = result.events;
+    const result = twoVoices(hands[hand]);
+    voices[hand] = result.upper;
+    seconds[hand] = result.lower;
     shortened += result.shortened;
+    secondVoiceNotes += result.lower.reduce((sum, event) => sum + event.pitches.length, 0);
+  }
+  if (secondVoiceNotes > 0) {
+    remarks.push(
+      `Deux voix par main : ${secondVoiceNotes} note${secondVoiceNotes > 1 ? 's' : ''} écrite${secondVoiceNotes > 1 ? 's' : ''} dans une deuxième voix (hampes en bas) pour garder les notes tenues pendant que la même main joue.`,
+    );
   }
   if (shortened > 0) {
     remarks.push(
-      `${shortened} note${shortened > 1 ? 's' : ''} tenue${shortened > 1 ? 's' : ''} raccourcie${shortened > 1 ? 's' : ''} : une seule voix par main (une note tenue s'arrête quand la même main rejoue).`,
+      `${shortened} note${shortened > 1 ? 's' : ''} tenue${shortened > 1 ? 's' : ''} raccourcie${shortened > 1 ? 's' : ''} : plus de deux lignes à la fois dans une main, ou notes d'un même accord de durées différentes.`,
     );
   }
   remarks.push('Ni nuances, ni doigtés, ni liaisons, ni pédale : le MIDI ne les donne pas sous forme de notation.');
@@ -302,6 +311,10 @@ export function midiToMusicXml(
     unitsPerQuarter: UNITS_PER_QUARTER,
     right: voices.right,
     left: voices.left,
+    right2: seconds.right,
+    left2: seconds.left,
+    // Mesures entières jusqu'à la dernière note (la dernière mesure est complétée de silences).
+    minLength: length,
     pickup,
   });
   const quality = rateConversion({
@@ -319,7 +332,11 @@ export function midiToMusicXml(
     measures,
     remarks,
     measureUnits,
-    preview: previewOf(voices, pickup, measureUnits),
+    preview: previewOf(
+      { right: mergeVoices(voices.right, seconds.right), left: mergeVoices(voices.left, seconds.left) },
+      pickup,
+      measureUnits,
+    ),
     quality,
     fileTime,
     time: { beats, beatType },
@@ -331,24 +348,91 @@ export function midiToMusicXml(
  * Réduit les notes d'une main à une seule voix d'accords : les notes qui commencent ensemble forment un accord, qui
  * dure jusqu'à la fin de sa note la plus longue sans dépasser l'accord suivant. Les trous deviennent des silences.
  */
-function singleVoice(notes: GridNote[], length: number): { events: VoiceEvent[]; shortened: number } {
+interface Chord {
+  start: number;
+  end: number;
+  pitches: number[];
+}
+
+/**
+ * Range les notes d'une main en deux voix, pour qu'une note tenue garde sa durée pendant que la même main joue
+ * d'autres notes. À chaque instant où des notes commencent : celles qui durent au-delà du prochain départ de la main
+ * (tenues) et les autres (brèves) forment deux accords ; l'accord le plus aigu va dans la voix du haut, l'autre dans
+ * celle du bas. Un accord seul va dans une voix libre (celle du haut d'abord). Quand aucune voix n'est libre, la note
+ * tenue qui finit le plus tôt est coupée (comptée dans `shortened`). Dans un accord, les notes de durées différentes
+ * prennent la plus courte (tenues) ou la plus longue (brèves), comme une seule valeur écrite.
+ */
+function twoVoices(notes: GridNote[]): { upper: VoiceEvent[]; lower: VoiceEvent[]; shortened: number } {
   const byStart = new Map<number, GridNote[]>();
   for (const note of notes) byStart.set(note.start, [...(byStart.get(note.start) ?? []), note]);
   const starts = [...byStart.keys()].sort((a, b) => a - b);
-  const events: VoiceEvent[] = [];
+  const lanes: Chord[][] = [[], []];
+  const laneEnd = [0, 0];
   let shortened = 0;
-  let time = 0;
+  const average = (pitches: number[]) => pitches.reduce((sum, pitch) => sum + pitch, 0) / pitches.length;
+  const unique = (group: GridNote[]) => [...new Set(group.map((note) => note.midi))].sort((a, b) => a - b);
+  /** Coupe la voix à l'instant donné si sa dernière note dure encore. */
+  const cut = (lane: number, time: number) => {
+    const last = lanes[lane][lanes[lane].length - 1];
+    if (last && last.end > time) {
+      shortened += last.pitches.length;
+      last.end = time;
+    }
+    laneEnd[lane] = Math.min(laneEnd[lane], time);
+  };
+  const place = (lane: number, chord: Chord) => {
+    cut(lane, chord.start);
+    lanes[lane].push(chord);
+    laneEnd[lane] = chord.end;
+  };
+
   starts.forEach((start, index) => {
     const group = byStart.get(start)!;
-    const next = starts[index + 1] ?? length;
-    const end = Math.min(next, Math.max(...group.map((note) => note.end)));
-    shortened += group.filter((note) => note.end > end).length;
-    if (start > time) events.push({ start: time, end: start, pitches: [] });
-    events.push({ start, end, pitches: [...new Set(group.map((note) => note.midi))].sort((a, b) => a - b) });
-    time = end;
+    const next = starts[index + 1] ?? Infinity;
+    const held = group.filter((note) => note.end > next);
+    const brief = group.filter((note) => note.end <= next);
+    const chords: Chord[] = [];
+    if (held.length) {
+      const end = Math.min(...held.map((note) => note.end));
+      shortened += held.filter((note) => note.end > end).length;
+      chords.push({ start, end, pitches: unique(held) });
+    }
+    if (brief.length) chords.push({ start, end: Math.max(...brief.map((note) => note.end)), pitches: unique(brief) });
+    // Une même hauteur dans les deux accords : gardée dans le tenu seulement.
+    if (chords.length === 2) {
+      chords[1].pitches = chords[1].pitches.filter((pitch) => !chords[0].pitches.includes(pitch));
+      if (!chords[1].pitches.length) chords.pop();
+    }
+
+    if (chords.length === 2) {
+      const [high, low] = average(chords[0].pitches) >= average(chords[1].pitches) ? chords : [chords[1], chords[0]];
+      place(0, high);
+      place(1, low);
+      return;
+    }
+    const chord = chords[0];
+    const free = [0, 1].filter((lane) => laneEnd[lane] <= start);
+    if (free.length === 2 || free.length === 0) {
+      // Deux voix libres : celle du haut ; aucune : on coupe la tenue qui finit le plus tôt.
+      place(free.length ? 0 : laneEnd[0] <= laneEnd[1] ? 0 : 1, chord);
+    } else {
+      place(free[0], chord);
+    }
   });
-  if (time < length) events.push({ start: time, end: length, pitches: [] });
-  return { events, shortened };
+  const events = (lane: Chord[]): VoiceEvent[] =>
+    lane.filter((chord) => chord.end > chord.start).map((chord) => ({ start: chord.start, end: chord.end, pitches: chord.pitches }));
+  return { upper: events(lanes[0]), lower: events(lanes[1]), shortened };
+}
+
+/** Les deux voix d'une main réunies, dans l'ordre (aperçu du début). */
+function mergeVoices(upper: VoiceEvent[], lower: VoiceEvent[]): VoiceEvent[] {
+  const byStart = new Map<number, VoiceEvent>();
+  for (const event of [...upper, ...lower]) {
+    const known = byStart.get(event.start);
+    if (known) known.pitches = [...new Set([...known.pitches, ...event.pitches])];
+    else byStart.set(event.start, { ...event, pitches: [...event.pitches] });
+  }
+  return [...byStart.values()].sort((a, b) => a.start - b.start);
 }
 
 /** Trois premières mesures (levée comprise) de la main droite, ou de la gauche si la droite ne joue pas encore. */
