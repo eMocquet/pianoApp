@@ -1,0 +1,186 @@
+/**
+ * Écriture d'une partition de piano en MusicXML (deux portées, une voix par main), commune à la conversion MIDI et à
+ * la saisie au piano. Le temps est compté en unités entières (`unitsPerQuarter` par noire).
+ */
+
+/** Un accord (ou un silence si `pitches` est vide) d'une main, de `start` à `end` (en unités). */
+export interface VoiceEvent {
+  start: number;
+  end: number;
+  pitches: number[];
+  /** Hauteurs écrites avec l'autre orthographe que celle de l'armure (ré♭ au lieu de do♯, ou l'inverse). */
+  flip?: number[];
+}
+
+export interface PianoScore {
+  title: string;
+  composer?: string;
+  /** Logiciel noté dans le fichier (identification). */
+  software: string;
+  beats: number;
+  beatType: number;
+  /** Armure : dièses (positif) ou bémols (négatif). */
+  fifths: number;
+  minor: boolean;
+  bpm: number;
+  /** Indication de métronome écrite (sinon le tempo ne sert qu'à la lecture). */
+  showTempo: boolean;
+  unitsPerQuarter: number;
+  right: VoiceEvent[];
+  left: VoiceEvent[];
+  /** Longueur minimale (en unités) : une mesure vide de plus pour la saisie, par exemple. */
+  minLength?: number;
+}
+
+/** Valeurs de notes écrites, en noires, de la plus longue à la plus courte (pointées comprises). */
+const VALUES: { quarters: number; type: string; dot: boolean }[] = [
+  { quarters: 4, type: 'whole', dot: false },
+  { quarters: 3, type: 'half', dot: true },
+  { quarters: 2, type: 'half', dot: false },
+  { quarters: 1.5, type: 'quarter', dot: true },
+  { quarters: 1, type: 'quarter', dot: false },
+  { quarters: 0.75, type: 'eighth', dot: true },
+  { quarters: 0.5, type: 'eighth', dot: false },
+  { quarters: 0.375, type: '16th', dot: true },
+  { quarters: 0.25, type: '16th', dot: false },
+  { quarters: 0.125, type: '32nd', dot: false },
+];
+
+const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+export function measureUnitsOf(beats: number, beatType: number, unitsPerQuarter: number): number {
+  return (beats * unitsPerQuarter * 4) / beatType;
+}
+
+/** Hauteur MusicXML d'une note : dièses ou bémols selon l'armure, ou l'inverse si l'orthographe est retournée. */
+export function spell(midi: number, fifths: number, flipped = false): { step: string; alter: number; octave: number } {
+  const flats = fifths < 0 !== flipped;
+  const name = (flats ? FLAT_NAMES : SHARP_NAMES)[midi % 12];
+  return {
+    step: name[0],
+    alter: name.length > 1 ? (name[1] === '#' ? 1 : -1) : 0,
+    octave: Math.floor(midi / 12) - 1,
+  };
+}
+
+export function writePianoScore(score: PianoScore): { xml: string; measures: number } {
+  const { unitsPerQuarter: upq, beats, beatType } = score;
+  const measureUnits = measureUnitsOf(beats, beatType, upq);
+  // Temps : la noire, ou la noire pointée en mesure composée (6/8, 9/8, 12/8).
+  const compound = beatType === 8 && beats % 3 === 0 && beats > 3;
+  const beatUnits = compound ? (3 * upq) / 2 : (upq * 4) / beatType;
+  const values = VALUES.map((value) => ({ ...value, units: value.quarters * upq })).filter((value) =>
+    Number.isInteger(value.units),
+  );
+  const length = Math.max(score.minLength ?? 0, ...[...score.right, ...score.left].map((event) => event.end), 1);
+  const measures = Math.ceil(length / measureUnits);
+  const total = measures * measureUnits;
+  const right = complete(score.right, total);
+  const left = complete(score.left, total);
+
+  const pitch = (midi: number, event: VoiceEvent) => {
+    const { step, alter, octave } = spell(midi, score.fifths, event.flip?.includes(midi));
+    return `<pitch><step>${step}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${octave}</octave></pitch>`;
+  };
+
+  /** Découpe une durée en valeurs liées, chacune sur une subdivision du temps (une blanche ne part pas d'une croche faible). */
+  const written = (position: number, units: number) => {
+    const pieces: typeof values = [];
+    while (units > 0) {
+      const value =
+        values.find((candidate) => candidate.units <= units && position % Math.min(candidate.units, beatUnits) === 0) ??
+        values[values.length - 1];
+      pieces.push(value);
+      position += value.units;
+      units -= value.units;
+    }
+    return pieces;
+  };
+
+  /** Une main sur une mesure : événements coupés à la barre (notes liées), durées écrites en valeurs de notes. */
+  const voice = (events: VoiceEvent[], from: number, to: number, where: { voice: number; staff: number }) => {
+    const inMeasure = events.filter((event) => event.end > from && event.start < to);
+    const tail = `<voice>${where.voice}</voice>`;
+    const staff = `<staff>${where.staff}</staff>`;
+    if (inMeasure.every((event) => event.pitches.length === 0)) {
+      return `<note><rest measure="yes"/><duration>${to - from}</duration>${tail}${staff}</note>`;
+    }
+    let xml = '';
+    for (const event of inMeasure) {
+      const start = Math.max(event.start, from);
+      const end = Math.min(event.end, to);
+      const pieces = written(start - from, end - start);
+      pieces.forEach((value, index) => {
+        const type = `<type>${value.type}</type>${value.dot ? '<dot/>' : ''}`;
+        if (event.pitches.length === 0) {
+          xml += `<note><rest/><duration>${value.units}</duration>${tail}${type}${staff}</note>`;
+          return;
+        }
+        const fromBefore = index > 0 || event.start < from;
+        const toAfter = index < pieces.length - 1 || event.end > to;
+        const ties = (fromBefore ? '<tie type="stop"/>' : '') + (toAfter ? '<tie type="start"/>' : '');
+        const tied = (fromBefore ? '<tied type="stop"/>' : '') + (toAfter ? '<tied type="start"/>' : '');
+        const notations = tied ? `<notations>${tied}</notations>` : '';
+        event.pitches.forEach((midi, rank) => {
+          xml +=
+            `<note>${rank > 0 ? '<chord/>' : ''}${pitch(midi, event)}<duration>${value.units}</duration>${ties}` +
+            `${tail}${type}${staff}${notations}</note>`;
+        });
+      });
+    }
+    return xml;
+  };
+
+  const parts: string[] = [];
+  for (let index = 0; index < measures; index++) {
+    const from = index * measureUnits;
+    const to = from + measureUnits;
+    let body = '';
+    if (index === 0) {
+      body +=
+        `<attributes><divisions>${upq}</divisions>` +
+        `<key><fifths>${score.fifths}</fifths><mode>${score.minor ? 'minor' : 'major'}</mode></key>` +
+        `<time><beats>${beats}</beats><beat-type>${beatType}</beat-type></time>` +
+        '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef>' +
+        '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>';
+      body += score.showTempo
+        ? '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>' +
+          `<per-minute>${score.bpm}</per-minute></metronome></direction-type><staff>1</staff><sound tempo="${score.bpm}"/></direction>`
+        : `<sound tempo="${score.bpm}"/>`;
+    }
+    body += voice(right, from, to, { voice: 1, staff: 1 });
+    body += `<backup><duration>${measureUnits}</duration></backup>`;
+    body += voice(left, from, to, { voice: 5, staff: 2 });
+    parts.push(`<measure number="${index + 1}">${body}</measure>`);
+  }
+
+  const composer = score.composer ? `<creator type="composer">${escapeXml(score.composer)}</creator>` : '';
+  const xml =
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n' +
+    '<score-partwise version="4.0">' +
+    `<work><work-title>${escapeXml(score.title)}</work-title></work>` +
+    `<identification>${composer}<encoding><software>${escapeXml(score.software)}</software></encoding></identification>` +
+    '<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>' +
+    `<part id="P1">${parts.join('\n')}</part></score-partwise>\n`;
+  return { xml, measures };
+}
+
+/** Comble de silences les trous d'une main, jusqu'à `total`. */
+function complete(events: VoiceEvent[], total: number): VoiceEvent[] {
+  const sorted = [...events].sort((a, b) => a.start - b.start);
+  const result: VoiceEvent[] = [];
+  let time = 0;
+  for (const event of sorted) {
+    if (event.start > time) result.push({ start: time, end: event.start, pitches: [] });
+    result.push(event);
+    time = Math.max(time, event.end);
+  }
+  if (time < total) result.push({ start: time, end: total, pitches: [] });
+  return result;
+}
+
+function escapeXml(text: string): string {
+  return text.replace(/[<>&"']/g, (char) => `&#${char.charCodeAt(0)};`);
+}

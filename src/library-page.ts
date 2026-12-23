@@ -10,11 +10,15 @@ import {
   listScores,
   protectStorage,
   restoreLibrary,
+  saveScoreModel,
+  createScore,
   storageUsage,
   updateScore,
   type Difficulty,
   type ScoreEntry,
 } from './library';
+
+import { emptyModel } from './score-model';
 
 const base = import.meta.env.BASE_URL;
 const SAMPLE_URL = `${base}samples/exercice-do-majeur.musicxml`;
@@ -24,6 +28,19 @@ const SORT_KEY = 'pianoApp.librarySort';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Élément #app introuvable');
+
+/** Armures de 7 bémols à 7 dièses, nommées en majeur et en mineur relatif. */
+function keyOptions(): string {
+  const major = ['do♭', 'sol♭', 'ré♭', 'la♭', 'mi♭', 'si♭', 'fa', 'do', 'sol', 'ré', 'la', 'mi', 'si', 'fa♯', 'do♯'];
+  const minor = ['la♭', 'mi♭', 'si♭', 'fa', 'do', 'sol', 'ré', 'la', 'mi', 'si', 'fa♯', 'do♯', 'sol♯', 'ré♯', 'la♯'];
+  return major
+    .map((name, index) => {
+      const fifths = index - 7;
+      const signs = fifths === 0 ? 'sans altération' : `${Math.abs(fifths)} ${fifths > 0 ? '♯' : '♭'}`;
+      return `<option value="${fifths}"${fifths === 0 ? ' selected' : ''}>${name} majeur / ${minor[index]} mineur (${signs})</option>`;
+    })
+    .join('');
+}
 
 const difficultyOptions = DIFFICULTIES.map(
   (level) => `<option value="${level}">${stars(level)} ${DIFFICULTY_LABELS[level]}</option>`,
@@ -38,6 +55,7 @@ app.innerHTML = `
         Importer…
         <input id="import" type="file" accept="${SCORE_EXTENSIONS.join(',')}" multiple hidden />
       </label>
+      <button id="new" type="button" title="Créer une partition en la jouant au piano, note par note">Nouvelle partition</button>
       <span class="separator"></span>
       <button id="export" type="button" title="Enregistrer toute la bibliothèque dans un fichier (sauvegarde)">Exporter</button>
       <label class="button" title="Ajouter les partitions d'une sauvegarde (fichier .json exporté)">
@@ -102,6 +120,26 @@ app.innerHTML = `
       <div id="midi-details"></div>
       <div class="dialog-actions">
         <button value="ok" type="submit" class="primary">Compris</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="new-score" class="edit-dialog" aria-labelledby="new-heading">
+    <form method="dialog">
+      <h2 id="new-heading">Nouvelle partition</h2>
+      <label>Titre <input id="new-title" required /></label>
+      <label>Compositeur <input id="new-composer" /></label>
+      <label>Mesure
+        <select id="new-time">
+          ${['2/4', '3/4', '4/4', '2/2', '3/8', '6/8', '9/8', '12/8'].map((time) => `<option${time === '4/4' ? ' selected' : ''}>${time}</option>`).join('')}
+        </select>
+      </label>
+      <label>Armure
+        <select id="new-key">${keyOptions()}</select>
+      </label>
+      <label>Tempo (noires par minute) <input id="new-tempo" type="number" inputmode="numeric" min="30" max="240" value="80" /></label>
+      <div class="dialog-actions">
+        <button value="cancel" type="submit" formnovalidate>Annuler</button>
+        <button value="create" type="submit" class="primary">Créer et saisir</button>
       </div>
     </form>
   </dialog>
@@ -181,11 +219,15 @@ function renderEntry(entry: ScoreEntry): HTMLLIElement {
   const title = document.createElement('span');
   title.className = 'score-title';
   title.textContent = entry.title;
-  if (entry.source === 'midi') {
+  const badges: Partial<Record<NonNullable<ScoreEntry['source']>, [string, string]>> = {
+    midi: ['MIDI', 'Converti depuis un fichier MIDI : partition devinée, à vérifier'],
+    saisie: ['Saisie', 'Saisie au piano dans l’app : modifiable avec « Saisir »'],
+  };
+  const badgeInfo = entry.source && badges[entry.source];
+  if (badgeInfo) {
     const badge = document.createElement('span');
-    badge.className = 'badge';
-    badge.textContent = 'MIDI';
-    badge.title = 'Converti depuis un fichier MIDI : partition devinée, à vérifier';
+    badge.className = `badge ${entry.source}`;
+    [badge.textContent, badge.title] = badgeInfo;
     title.append(' ', badge);
   }
   const composer = document.createElement('span');
@@ -221,7 +263,16 @@ function renderEntry(entry: ScoreEntry): HTMLLIElement {
   remove.type = 'button';
   remove.textContent = 'Supprimer';
   remove.addEventListener('click', () => confirmDelete(entry));
-  item.append(link, difficulty, edit, remove);
+  item.append(link, difficulty);
+  if (entry.model) {
+    const resume = document.createElement('button');
+    resume.type = 'button';
+    resume.textContent = 'Saisir';
+    resume.title = 'Reprendre la saisie au piano';
+    resume.addEventListener('click', () => location.assign(editorUrl(entry.id)));
+    item.append(resume);
+  }
+  item.append(edit, remove);
   return item;
 }
 
@@ -290,8 +341,29 @@ editDialog.addEventListener('close', async () => {
     entry.composer = composer;
     entry.difficulty = chosen ? (Number(chosen) as Difficulty) : undefined;
   });
+  // Partition saisie : titre et compositeur sont réécrits dans son fichier.
+  if (editing.model) await saveScoreModel(editing.id);
   showMessage(`« ${title} » modifiée.`);
   await refresh();
+});
+
+// Nouvelle partition à saisir au piano.
+const editorUrl = (id: string) => `${base}saisie.html?id=${encodeURIComponent(id)}`;
+const newDialog = $<HTMLDialogElement>('new-score');
+$('new').addEventListener('click', () => {
+  newDialog.returnValue = '';
+  $<HTMLInputElement>('new-title').value = '';
+  newDialog.showModal();
+});
+newDialog.addEventListener('close', async () => {
+  if (newDialog.returnValue !== 'create') return;
+  const title = $<HTMLInputElement>('new-title').value.trim() || 'Sans titre';
+  const [beats, beatType] = $<HTMLSelectElement>('new-time').value.split('/').map(Number);
+  const tempo = Math.min(240, Math.max(30, Number($<HTMLInputElement>('new-tempo').value) || 80));
+  const model = emptyModel({ beats, beatType, fifths: Number($<HTMLSelectElement>('new-key').value), tempo });
+  const entry = await createScore({ title, composer: $<HTMLInputElement>('new-composer').value.trim() }, model);
+  void protectStorage();
+  location.assign(editorUrl(entry.id));
 });
 
 // Suppression, après confirmation.

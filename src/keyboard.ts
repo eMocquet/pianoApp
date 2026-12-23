@@ -29,6 +29,7 @@ export interface KeyboardState {
 
 export class VirtualKeyboard {
   private readonly keys = new Map<number, SVGRectElement>();
+  private readonly svg: SVGSVGElement;
 
   constructor(
     container: HTMLElement,
@@ -36,6 +37,7 @@ export class VirtualKeyboard {
     highest = PIANO_HIGHEST,
   ) {
     const svg = document.createElementNS(SVG_NS, 'svg');
+    this.svg = svg;
     svg.classList.add('keyboard');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'Clavier de piano');
@@ -74,6 +76,17 @@ export class VirtualKeyboard {
       key.classList.toggle('correct', down && !!judge?.(midi));
       key.classList.toggle('wrong', down && !!judge && !judge(midi));
     }
+  }
+
+  /** Rend le clavier tactile : `listener` reçoit la touche touchée (ou cliquée). */
+  onPress(listener: (midi: number) => void): void {
+    this.svg.classList.add('playable');
+    this.svg.addEventListener('pointerdown', (event) => {
+      const midi = Number((event.target as Element).getAttribute('data-midi'));
+      if (!midi) return;
+      event.preventDefault();
+      listener(midi);
+    });
   }
 
   private addKey(svg: SVGSVGElement, midi: number, x: number, width: number, height: number, color: string): void {

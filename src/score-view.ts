@@ -1,4 +1,4 @@
-import { OpenSheetMusicDisplay, type GraphicalNote, type GraphicalVoiceEntry, type Note } from 'opensheetmusicdisplay';
+import { OpenSheetMusicDisplay, PointF2D, type GraphicalNote, type GraphicalVoiceEntry, type Note } from 'opensheetmusicdisplay';
 
 /** Durées mesurées au dernier chargement, pour juger des performances (notamment sur la Tab A8). */
 export interface RenderTimings {
@@ -41,6 +41,17 @@ export function handOf(note: Note): Hand | undefined {
   const staves = staff?.ParentInstrument?.Staves ?? [];
   if (staves.length !== 2) return undefined;
   return staves.indexOf(staff) === 0 ? 'right' : 'left';
+}
+
+/**
+ * Main d'une note dessinée, d'après la portée de sa mesure : plus sûr que la note source pour un silence de mesure
+ * entière, qu'OSMD ne rattache pas toujours à sa portée.
+ */
+function handOfDrawn(graphicalNote: GraphicalNote): Hand | undefined {
+  const staff = graphicalNote.parentVoiceEntry?.parentStaffEntry?.parentMeasure?.ParentStaff;
+  const staves = staff?.ParentInstrument?.Staves ?? [];
+  if (staff && staves.length === 2) return staves.indexOf(staff) === 0 ? 'right' : 'left';
+  return handOf(graphicalNote.sourceNote);
 }
 
 const HAND_CLASSES: Record<Hand, string> = { right: 'hand-right', left: 'hand-left' };
@@ -146,6 +157,8 @@ export class ScoreView {
   private handColors = false;
   /** Boucle sur un passage : mesures de `from` à `to` (numérotées à partir de 1), bornes comprises. */
   private loopRange?: { from: number; to: number };
+  /** Notes surlignées (saisie) : main et intervalle de temps, en rondes. */
+  private selection?: { hand: Hand; from: number; to: number };
   private readonly container: HTMLElement;
 
   /** `compact` : sans titre, compositeur ni curseur (accord isolé du mode entraînement). */
@@ -172,6 +185,7 @@ export class ScoreView {
         this.drawLoopZone();
         this.paintHands();
         this.repaintMarks();
+        this.paintSelection();
         this.drawNoteNames();
       },
     });
@@ -462,6 +476,66 @@ export class ScoreView {
       (chordNote): chordNote is GraphicalNote => !!chordNote,
     );
     return noteheadsOf(chord).get(graphicalNote);
+  }
+
+  /** Place le curseur sur la première position à partir de l'instant `time` (en rondes depuis le début). */
+  goToTime(time: number): void {
+    if (!this.loaded) return;
+    const cursor = this.osmd.cursor;
+    cursor.reset();
+    while (!cursor.Iterator.EndReached && cursor.Iterator.CurrentSourceTimestamp.RealValue < time - 1e-6) cursor.next();
+  }
+
+  /**
+   * Note (ou silence) dessinée sous un point de l'écran, par exemple un toucher : sa main et son instant de début
+   * (en rondes). Rien si le point est loin de toute note.
+   */
+  noteAt(clientX: number, clientY: number): { hand: Hand; time: number } | undefined {
+    const sheet = this.osmd.GraphicSheet;
+    if (!this.loaded || !sheet) return undefined;
+    const point = sheet.svgToOsmd(sheet.domToSvg(new PointF2D(clientX, clientY)));
+    // Recherche parmi toutes les notes et tous les silences dessinés (GetNearestNote d'OSMD ignore les silences).
+    // Unités OSMD : ~ un interligne ; au-delà de quelques-unes, le toucher n'était sur aucune note.
+    let nearest: GraphicalNote | undefined;
+    let best = Infinity;
+    for (const voiceEntry of this.drawnVoiceEntries()) {
+      for (const graphicalNote of voiceEntry.notes) {
+        const position = graphicalNote.PositionAndShape.AbsolutePosition;
+        const dx = position.x - point.x;
+        const dy = position.y - point.y;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 5) continue;
+        const distance = dx * dx + dy * dy;
+        if (distance < best) {
+          best = distance;
+          nearest = graphicalNote;
+        }
+      }
+    }
+    if (!nearest?.sourceNote) return undefined;
+    return { hand: handOfDrawn(nearest) ?? 'right', time: nearest.sourceNote.getAbsoluteTimestamp().RealValue };
+  }
+
+  /** Surligne les notes et silences d'une main entre deux instants (en rondes) ; sans argument, efface. */
+  setSelection(selection?: { hand: Hand; from: number; to: number }): void {
+    this.selection = selection;
+    if (this.loaded) this.paintSelection();
+  }
+
+  private paintSelection(): void {
+    for (const element of this.container.querySelectorAll('.note-selected')) element.classList.remove('note-selected');
+    const selection = this.selection;
+    if (!selection) return;
+    for (const voiceEntry of this.drawnVoiceEntries()) {
+      const first = voiceEntry.notes[0];
+      if (!first || handOfDrawn(first) !== selection.hand) continue;
+      const time = first.sourceNote.getAbsoluteTimestamp().RealValue;
+      if (time < selection.from - 1e-6 || time >= selection.to - 1e-6) continue;
+      const heads = noteheadsOf(voiceEntry.notes);
+      for (const graphicalNote of voiceEntry.notes as DrawnNote[]) {
+        const element = graphicalNote.sourceNote.isRest() ? graphicalNote.getSVGGElement?.() : heads.get(graphicalNote);
+        element?.classList.add('note-selected');
+      }
+    }
   }
 
   /** Tempo à la position du curseur, en noires par minute (changements de tempo de la partition compris). */

@@ -55,6 +55,16 @@ export class MidiUnavailableError extends Error {}
  * Accès aux claviers MIDI branchés : liste des appareils (mise à jour au branchement et au débranchement),
  * notes enfoncées et événements reçus de toutes les entrées.
  */
+/**
+ * Ports MIDI virtuels qui ne sont pas un instrument : « Midi Through » de Linux renvoie tel quel ce qu'il reçoit
+ * (envoyer le son du lecteur là donne du silence, et ses échos passeraient pour des touches jouées).
+ */
+const VIRTUAL_PORT = /\bmidi through\b/i;
+
+function isInstrument(port: MIDIPort): boolean {
+  return !VIRTUAL_PORT.test(port.name ?? '');
+}
+
 export class MidiInput {
   private access?: MIDIAccess;
   private readonly pressed = new Set<number>();
@@ -106,7 +116,7 @@ export class MidiInput {
 
   get devices(): MidiDevice[] {
     if (!this.access) return [];
-    return [...this.access.inputs.values()].map((input) => ({
+    return [...this.access.inputs.values()].filter(isInstrument).map((input) => ({
       id: input.id,
       name: input.name ?? 'Appareil MIDI sans nom',
       manufacturer: input.manufacturer ?? '',
@@ -114,10 +124,13 @@ export class MidiInput {
     }));
   }
 
-  /** Sortie MIDI vers le piano : celle qui porte le nom d'une entrée branchée, sinon la première branchée. */
+  /**
+   * Sortie MIDI vers le piano : celle qui porte le nom d'une entrée branchée, sinon la première branchée ; jamais un
+   * port virtuel (sans piano, le son passe alors par le synthétiseur).
+   */
   private get output(): MIDIOutput | undefined {
     if (!this.access) return undefined;
-    const outputs = [...this.access.outputs.values()].filter((output) => output.state === 'connected');
+    const outputs = [...this.access.outputs.values()].filter((output) => output.state === 'connected' && isInstrument(output));
     const inputNames = new Set(this.devices.filter((device) => device.connected).map((device) => device.name));
     return outputs.find((output) => output.name && inputNames.has(output.name)) ?? outputs[0];
   }
@@ -184,6 +197,10 @@ export class MidiInput {
   private attachInputs(): void {
     if (!this.access) return;
     for (const input of this.access.inputs.values()) {
+      if (!isInstrument(input)) {
+        input.onmidimessage = null;
+        continue;
+      }
       const name = input.name ?? input.id;
       // Remplacer onmidimessage (plutôt qu'ajouter un écouteur) évite les doublons quand l'état change.
       input.onmidimessage = (message) => {

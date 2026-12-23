@@ -10,12 +10,13 @@ export default defineConfig({
   build: {
     // OpenSheetMusicDisplay pèse à lui seul ~1,5 Mo : seuil d'alerte relevé en conséquence.
     chunkSizeWarningLimit: 1600,
-    // Quatre pages : la bibliothèque (index.html, accueil), la partition (partition.html?id=…), l'entraînement aux
-    // accords (entrainement.html) et le test MIDI (midi-test.html).
+    // Cinq pages : la bibliothèque (index.html, accueil), la partition (partition.html?id=…), la saisie au piano
+    // (saisie.html?id=…), l'entraînement aux accords (entrainement.html) et le test MIDI (midi-test.html).
     rolldownOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         score: resolve(import.meta.dirname, 'partition.html'),
+        editor: resolve(import.meta.dirname, 'saisie.html'),
         midiTest: resolve(import.meta.dirname, 'midi-test.html'),
         training: resolve(import.meta.dirname, 'entrainement.html'),
       },

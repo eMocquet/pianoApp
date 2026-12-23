@@ -1,4 +1,5 @@
 import type { MyHands } from './player';
+import { modelToMusicXml, type ScoreModel } from './score-model';
 
 /**
  * Bibliothèque de partitions, stockée dans le navigateur (IndexedDB) : fiches des partitions (titre, difficulté,
@@ -49,8 +50,13 @@ export interface ScoreEntry {
   difficulty?: Difficulty;
   /** Nom du fichier importé (son extension dit s'il est compressé : .mxl). */
   fileName: string;
-  /** Origine du fichier : MusicXML (par défaut) ou MIDI converti par l'app, la partition étant alors devinée. */
-  source?: 'musicxml' | 'midi';
+  /**
+   * Origine du fichier : MusicXML (par défaut), MIDI converti par l'app (partition devinée), ou saisie au piano
+   * (le fichier est alors tiré de `model` à chaque modification).
+   */
+  source?: 'musicxml' | 'midi' | 'saisie';
+  /** Saisie au piano : la partition modifiable, d'où le MusicXML est tiré. */
+  model?: ScoreModel;
   /** Conversion MIDI : ce qui a été lu, deviné ou perdu (montré à l'import et dans « Modifier »). */
   conversionNotes?: string[];
   size: number;
@@ -135,6 +141,54 @@ export async function updateScore(id: string, change: (entry: ScoreEntry) => voi
   if (entry) {
     change(entry);
     store.put(entry);
+  }
+  await finished(tx);
+  return entry;
+}
+
+/** Crée une partition vide à saisir au piano ; renvoie sa fiche. */
+export async function createScore(info: { title: string; composer: string }, model: ScoreModel): Promise<ScoreEntry> {
+  const id = crypto.randomUUID();
+  const { xml, measures } = modelToMusicXml(model, info);
+  const data = new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' });
+  const entry: ScoreEntry = {
+    id,
+    title: info.title,
+    composer: info.composer,
+    fileName: `${info.title}.musicxml`,
+    source: 'saisie',
+    model,
+    size: data.size,
+    // Pas de doublon possible : empreinte propre à la partition, stable malgré les modifications.
+    hash: `saisie:${id}`,
+    measures,
+    addedAt: new Date().toISOString(),
+    settings: {},
+    results: [],
+  };
+  await addScore(entry, data);
+  return entry;
+}
+
+/**
+ * Enregistre une partition saisie : son modèle, et le MusicXML qui en est tiré (titre et compositeur de la fiche).
+ * Les réglages gardés hors de la partition (boucle, mesure) sont remis dans ses bornes.
+ */
+export async function saveScoreModel(id: string, model?: ScoreModel): Promise<ScoreEntry | undefined> {
+  const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
+  const scores = tx.objectStore(SCORES);
+  const entry = await request(scores.get(id) as IDBRequest<ScoreEntry | undefined>);
+  if (entry && (model ?? entry.model)) {
+    entry.model = model ?? entry.model;
+    const { xml, measures } = modelToMusicXml(entry.model!, entry);
+    const data = new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' });
+    entry.measures = measures;
+    entry.size = data.size;
+    const { loop, measure } = entry.settings;
+    if (loop && loop.to > measures) entry.settings.loop = undefined;
+    if (measure && measure > measures) entry.settings.measure = undefined;
+    scores.put(entry);
+    tx.objectStore(FILES).put({ id, data } satisfies FileRecord);
   }
   await finished(tx);
   return entry;
