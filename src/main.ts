@@ -1,4 +1,6 @@
 import './style.css';
+import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
+import { Practice, type PracticeState } from './practice';
 import { ScoreView, type RenderTimings } from './score-view';
 
 const SAMPLE_URL = `${import.meta.env.BASE_URL}samples/exercice-do-majeur.musicxml`;
@@ -23,9 +25,13 @@ app.innerHTML = `
     <span id="zoom" class="value"></span>
     <button id="zoom-in" type="button" title="Zoom avant (+)">+</button>
     <span class="separator"></span>
+    <button id="connect" type="button">Connecter le piano</button>
+    <button id="practice" type="button" disabled>Mode attente</button>
+    <span class="separator"></span>
     <a class="button" href="${import.meta.env.BASE_URL}midi-test.html">Test MIDI</a>
   </header>
   <p id="status" class="status" role="status"></p>
+  <p id="practice-status" class="status practice-status" role="status" hidden></p>
   <main id="score" class="score"></main>
 `;
 
@@ -33,6 +39,11 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const status = $<HTMLParagraphElement>('status');
 const zoomLabel = $<HTMLSpanElement>('zoom');
 const view = new ScoreView($<HTMLElement>('score'));
+const midi = new MidiInput();
+const connectButton = $<HTMLButtonElement>('connect');
+const practiceButton = $<HTMLButtonElement>('practice');
+const practiceStatus = $<HTMLParagraphElement>('practice-status');
+const practice = new Practice(view, midi, showPractice);
 
 let timingsText = '';
 
@@ -43,6 +54,24 @@ function showStatus(): void {
   status.textContent = `${timingsText} · Curseur : ${position}`;
 }
 
+function showPractice(state: PracticeState): void {
+  practiceButton.textContent = state.active ? 'Arrêter' : 'Mode attente';
+  practiceButton.classList.toggle('active', state.active);
+  practiceStatus.hidden = !state.active && state.stats.hits + state.stats.lateHits + state.stats.wrongs === 0;
+  const { hits, lateHits, wrongs } = state.stats;
+  const counters = `justes ${hits} · après erreur ${lateHits} · fausses notes ${wrongs}`;
+  if (state.finished) {
+    practiceStatus.textContent = `Terminé ! ${counters}`;
+  } else if (state.active) {
+    const toPlay = state.remaining.map(frenchNoteName).join(' ');
+    const wrong = state.lastWrong === undefined ? '' : ` · fausse note : ${frenchNoteName(state.lastWrong)}`;
+    practiceStatus.textContent = `À jouer : ${toPlay}${wrong} · ${counters}`;
+  } else {
+    practiceStatus.textContent = `Arrêté · ${counters}`;
+  }
+  showStatus();
+}
+
 function formatTimings({ loadMs, renderMs }: RenderTimings): string {
   return `Chargement ${loadMs.toFixed(0)} ms, affichage ${renderMs.toFixed(0)} ms`;
 }
@@ -51,6 +80,7 @@ async function open(content: string | Blob, title?: string): Promise<void> {
   status.textContent = 'Chargement…';
   status.classList.remove('error');
   try {
+    practice.stop();
     timingsText = formatTimings(await view.load(content, title));
     showStatus();
   } catch (error) {
@@ -73,6 +103,31 @@ $<HTMLInputElement>('file').addEventListener('change', (event) => {
 });
 $('sample').addEventListener('click', () => void openSample());
 
+connectButton.addEventListener('click', async () => {
+  connectButton.disabled = true;
+  try {
+    await midi.connect();
+    const devices = midi.devices.filter((device) => device.connected);
+    connectButton.textContent = devices.length ? `Piano : ${devices[0].name}` : 'Aucun piano détecté';
+    connectButton.disabled = devices.length > 0;
+    practiceButton.disabled = false;
+  } catch (error) {
+    status.textContent = error instanceof MidiUnavailableError ? error.message : String(error);
+    status.classList.add('error');
+    connectButton.disabled = false;
+  }
+});
+midi.onDevicesChange((devices) => {
+  const connected = devices.filter((device) => device.connected);
+  connectButton.textContent = connected.length ? `Piano : ${connected[0].name}` : 'Aucun piano détecté';
+  connectButton.disabled = connected.length > 0;
+});
+
+practiceButton.addEventListener('click', () => {
+  if (practice.state.active) practice.stop();
+  else practice.start();
+});
+
 const actions: Record<string, () => void> = {
   reset: () => view.reset(),
   prev: () => view.previous(),
@@ -83,7 +138,7 @@ const actions: Record<string, () => void> = {
 for (const [id, action] of Object.entries(actions)) {
   $(id).addEventListener('click', () => {
     action();
-    showStatus();
+    afterCursorMove();
   });
 }
 
@@ -100,8 +155,13 @@ document.addEventListener('keydown', (event) => {
   if (!action || event.target instanceof HTMLInputElement) return;
   event.preventDefault();
   action();
-  showStatus();
+  afterCursorMove();
 });
+
+function afterCursorMove(): void {
+  practice.syncToCursor();
+  showStatus();
+}
 
 showStatus();
 void openSample();

@@ -145,3 +145,33 @@ body {
   font-family: ui-monospace, monospace;
   font-size: 0.9rem;
 }
+
+.toolbar button.active {
+  background: #1e7a46;
+  border-color: #2f9e5f;
+}
+
+.practice-status {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #1f2933;
+}
+
+/* Résultat des notes jouées, posé sur les dessins de la partition (les règles CSS l'emportent sur les attributs SVG). */
+.note-ok,
+.note-ok path {
+  fill: #1e9e4f;
+  stroke: #1e9e4f;
+}
+
+.note-late,
+.note-late path {
+  fill: #e07b00;
+  stroke: #e07b00;
+}
+
+.note-wrong,
+.note-wrong path {
+  fill: #d92d20;
+  stroke: #d92d20;
+}

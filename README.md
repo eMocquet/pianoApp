@@ -13,11 +13,19 @@ Application Android d'assistance au piano, installée sur une tablette Samsung G
 - **Notes jouées** : reçues en MIDI depuis le piano, relié en USB à la tablette, par l'API Web MIDI de Chrome.
 - **App** : application web installable (PWA) en TypeScript (Vite), hébergée sur GitHub Pages et ouverte dans Chrome sur la tablette ; partition affichée par OpenSheetMusicDisplay ; bibliothèque stockée dans le navigateur (IndexedDB).
 
-- **Affichage** (`src/score-view.ts`) : seul module qui parle à OpenSheetMusicDisplay ; charge une partition (texte MusicXML ou fichier `.musicxml`, `.xml`, `.mxl`), l'affiche avec son curseur, gère le zoom (50 à 200 %) et mesure les temps de chargement et d'affichage.
+- **Affichage** (`src/score-view.ts`) : seul module qui parle à OpenSheetMusicDisplay ; charge une partition (texte MusicXML ou fichier `.musicxml`, `.xml`, `.mxl`), l'affiche avec son curseur, donne les notes à jouer sous le curseur et colore leurs têtes, gère le zoom (50 à 200 %) et mesure les temps de chargement et d'affichage.
 - **Écran actuel** (`src/main.ts`) : écran de test, avec une barre d'outils (ouvrir un fichier, partition d'exemple, curseur début/précédent/suivant, zoom) et une ligne d'état (temps mesurés, mesure sous le curseur). Raccourcis clavier : → ou Espace (suivant), ← (précédent), Origine (début), + et − (zoom). La partition d'exemple s'ouvre au démarrage.
 
 - **MIDI** (`src/midi.ts`) : classe `MidiInput` autour de l'API Web MIDI. Elle demande l'accès (autorisation de Chrome la première fois, HTTPS ou localhost obligatoire), écoute toutes les entrées branchées et suit les branchements et débranchements. Elle décode les messages : note enfoncée (avec la vélocité), note relâchée (un note-on de vélocité 0 compte comme relâchée) et pédale de sustain (contrôleur 64). Elle tient la liste des notes enfoncées. Noms des notes en français et en anglais, do central (MIDI 60) = do4 / C4.
 - **Page de test MIDI** (`midi-test.html`, `src/midi-test.ts`) : bouton « Connecter le piano », appareils détectés, notes enfoncées en gros, pédale, journal des 50 derniers événements et délai de traitement. Lien depuis la barre d'outils de l'écran principal (« Test MIDI »).
+
+- **Mode attente** (`src/practice.ts`, `src/step-matcher.ts`) : bouton « Connecter le piano » puis « Mode attente » dans la barre d'outils. La partition repart du début et n'avance que quand toutes les notes du pas en cours (position du curseur, les deux mains) ont été jouées, dans n'importe quel ordre : un accord peut être arpégé. Les positions sans note à jouer sont sautées : silences, suites de liaison de durée, notes d'ornement, notes invisibles. Couleurs posées sur les têtes de notes :
+  - **vert** : juste du premier coup ;
+  - **rouge** : note encore à trouver après une fausse note ;
+  - **orange** : juste mais après une fausse note sur ce pas.
+
+  Ligne d'état : notes à jouer, dernière fausse note, compteurs (justes, après erreur, fausses notes). Déplacer le curseur à la main fait reprendre le mode attente à la nouvelle position. Ouvrir une partition l'arrête.
+- **Correspondance des notes** : numéro MIDI = `halfTone` d'OSMD + 12 (do4 = 60). Le curseur d'OSMD ne renvoie que les notes qui commencent à sa position (une note tenue n'est pas redemandée). Les notes d'un accord partagent un dessin et chacune renvoie toutes les têtes de l'accord, de la plus grave à la plus aiguë : chaque note colore la tête de son rang de hauteur.
 
 ## Utilisation
 
@@ -40,7 +48,9 @@ npm run preview    # sert le build localement
 - `src/main.ts` : point d'entrée de l'app, écran de test de l'affichage ; `src/style.css` : styles globaux.
 - `midi-test.html`, `src/midi-test.ts` : page de test MIDI (deuxième page de l'app, déclarée dans `vite.config.ts`).
 - `src/midi.ts` : réception MIDI (classe `MidiInput`, décodage des messages, noms des notes).
-- `src/score-view.ts` : affichage de la partition et curseur (classe `ScoreView`, autour d'OpenSheetMusicDisplay).
+- `src/step-matcher.ts` : comparaison pure des notes jouées avec un pas de la partition (règles du mode attente, compteurs).
+- `src/practice.ts` : mode attente, qui relie le piano, la partition et la comparaison, et colore les notes.
+- `src/score-view.ts` : affichage de la partition, curseur, notes du pas en cours et couleurs (classe `ScoreView`, autour d'OpenSheetMusicDisplay).
 - `public/samples/exercice-do-majeur.musicxml` : partition d'exemple écrite pour l'app (libre de droits), avec les indications de la première version : deux portées, tempo, nuances, crescendo, doigtés, accent, staccato, accords, pédale, point d'orgue.
 - `public/` : fichiers servis tels quels : icônes de l'app (`icon.svg`, et `icon-192.png`, `icon-512.png` tirées du SVG).
 - `vite.config.ts` : configuration Vite ; `base` vaut `/pianoApp/`, le chemin de l'app sur GitHub Pages. Le plugin `vite-plugin-pwa` y génère le manifeste et le service worker (mise en cache de l'app et des partitions d'exemple pour le hors connexion, mise à jour automatique). Seuil d'alerte de taille relevé à 1,6 Mo : OpenSheetMusicDisplay pèse ~1,5 Mo.
