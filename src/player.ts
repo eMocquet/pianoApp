@@ -1,5 +1,5 @@
 import type { Hand, ScoreView, StepNote } from './score-view';
-import type { SoundOutput } from './sound';
+import type { Metronome, SoundOutput } from './sound';
 
 /** Mains que joue l'utilisateur ; l'app joue les autres (accompagnement). */
 export type MyHands = 'both' | 'right' | 'left';
@@ -61,6 +61,14 @@ export class Player {
   myHands: MyHands = 'both';
   /** Facteur de tempo (1 = tempo de la partition). */
   tempoFactor = 1;
+  /**
+   * Accompagnement seul (mode « en mesure ») : seules les mains qui ne sont pas celles de l'utilisateur sonnent, et
+   * rien avec « les deux mains » ; sinon (écoute), « les deux mains » fait tout sonner.
+   */
+  accompanyOnly = false;
+  /** Prévenu de chaque pas programmé : ses notes, son instant et la durée d'une ronde (mode « en mesure »). */
+  onStep?: (step: StepNote[], at: number, msPerWhole: number, measure: number) => void;
+  private metronome?: Metronome;
 
   constructor(
     private readonly view: ScoreView,
@@ -71,16 +79,31 @@ export class Player {
     return { playing: this.playing, sounding: [...this.sounding.keys()].sort((a, b) => a - b) };
   }
 
-  /** Démarre la lecture à la position du curseur (au début si la partition est terminée). */
-  start(sound: SoundOutput): void {
+  /**
+   * Démarre la lecture à la position du curseur (au début si la partition est terminée). Options, avec un
+   * métronome : une mesure de décompte avant la première note, et un tic sur chaque temps pendant le morceau.
+   */
+  start(sound: SoundOutput, options: { metronome?: Metronome; countIn?: boolean; beats?: boolean } = {}): void {
     if (this.playing || !this.view.isLoaded) return;
     if (this.view.atEnd) this.view.restart();
     this.sound = sound;
+    this.metronome = options.beats ? options.metronome : undefined;
     this.playing = true;
     this.stepDone = false; // reprise : le pas sous le curseur est (re)joué
     this.nextTime = performance.now() + 50;
+    if (options.countIn && options.metronome) {
+      const { beats, beatType } = this.view.timeSignature;
+      const beatMs = wholeNoteMs(this.view.currentBpm * this.tempoFactor) / beatType;
+      for (let beat = 0; beat < beats; beat++) options.metronome.click(this.nextTime + beat * beatMs, beat === 0);
+      this.nextTime += beats * beatMs;
+    }
     this.notify();
     this.tick();
+  }
+
+  /** Instant prévu (horloge performance.now()) du prochain pas, pour savoir quand le décompte se termine. */
+  get startTime(): number {
+    return this.nextTime;
   }
 
   /** Met en pause : le curseur reste où il est, tout ce qui sonne est coupé. */
@@ -117,13 +140,18 @@ export class Player {
     const msPerWhole = wholeNoteMs(this.view.currentBpm * this.tempoFactor);
     const step = this.view.currentStep();
     // « Les deux mains » : écoute complète. Sinon l'app ne joue que les mains qui ne sont pas celles de l'utilisateur.
-    const notes = this.myHands === 'both' ? step : step.filter((note) => !isMine(note.hand, this.myHands));
+    const notes =
+      this.myHands === 'both' && !this.accompanyOnly ? step : step.filter((note) => !isMine(note.hand, this.myHands));
     if (this.sound) {
       for (const { midi, start, end } of playNotes(this.sound, notes, at, msPerWhole)) {
         this.later(() => this.setSounding(midi, end), start);
         this.later(() => this.clearSounding(midi, end), end);
       }
     }
+    for (const beat of this.metronome ? this.view.beatsInStep() : []) {
+      this.metronome?.click(at + beat.offset * msPerWhole, beat.downbeat);
+    }
+    this.onStep?.(step, at, msPerWhole, this.view.currentMeasure);
     this.nextTime = at + this.view.stepLengthWhole() * msPerWhole;
     this.stepDone = true;
     this.notify();

@@ -580,10 +580,39 @@ export class ScoreView {
       measure.AbsoluteTimestamp.RealValue + measure.Duration.RealValue - iterator.CurrentSourceTimestamp.RealValue;
     const next = iterator.clone();
     next.moveToNext();
-    const leavesLoop = !!this.loopRange && next.CurrentMeasureIndex + 1 > this.loopRange.to;
+    const leavesLoop = !!this.loopRange && this.measureNumbers[next.CurrentMeasureIndex] > this.loopRange.to;
     if (next.EndReached || leavesLoop) return restOfMeasure > 0 ? restOfMeasure : 0.25;
     const length = next.CurrentEnrolledTimestamp.RealValue - iterator.CurrentEnrolledTimestamp.RealValue;
     return length > 0 ? length : 0.25;
+  }
+
+  /** Instant joué du curseur, en rondes depuis le début, reprises dépliées : il recule quand une boucle recommence. */
+  get playedTime(): number {
+    return this.loaded ? this.osmd.cursor.Iterator.CurrentEnrolledTimestamp.RealValue : 0;
+  }
+
+  /** Chiffrage de la mesure sous le curseur (4/4 par défaut). */
+  get timeSignature(): { beats: number; beatType: number } {
+    const signature = this.loaded ? this.osmd.cursor.Iterator.CurrentMeasure?.ActiveTimeSignature : undefined;
+    return signature ? { beats: signature.Numerator, beatType: signature.Denominator } : { beats: 4, beatType: 4 };
+  }
+
+  /**
+   * Temps de la mesure qui tombent pendant le pas sous le curseur : leur décalage depuis le début du pas (en rondes),
+   * et s'il s'agit du premier temps. Sert au métronome.
+   */
+  beatsInStep(): { offset: number; downbeat: boolean }[] {
+    if (!this.loaded || this.atEnd) return [];
+    const iterator = this.osmd.cursor.Iterator;
+    const measure = iterator.CurrentMeasure;
+    const beat = 1 / this.timeSignature.beatType;
+    const position = iterator.CurrentSourceTimestamp.RealValue - measure.AbsoluteTimestamp.RealValue;
+    const end = Math.min(position + this.stepLengthWhole(), measure.Duration.RealValue);
+    const beats: { offset: number; downbeat: boolean }[] = [];
+    for (let time = Math.ceil(position / beat - 1e-6) * beat; time < end - 1e-6; time += beat) {
+      beats.push({ offset: time - position, downbeat: time < 1e-6 });
+    }
+    return beats;
   }
 
   /** Numéro imprimé de la mesure sous le curseur. */

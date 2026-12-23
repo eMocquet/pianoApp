@@ -123,6 +123,36 @@ export class SynthSound implements SoundOutput {
   }
 }
 
+/**
+ * Métronome (Web Audio, toujours sur la tablette ou le PC, même quand le piano joue) : un « tic » court et aigu,
+ * plus fort et plus aigu sur le premier temps de la mesure.
+ */
+export class Metronome {
+  private context?: AudioContext;
+
+  /** À appeler depuis un geste de l'utilisateur, comme pour le synthétiseur. */
+  async resume(): Promise<void> {
+    this.context ??= new AudioContext();
+    await this.context.resume();
+  }
+
+  click(at: number, downbeat: boolean): void {
+    const context = this.context;
+    if (!context) return;
+    const start = context.currentTime + Math.max(0, (at - performance.now()) / 1000);
+    const oscillator = context.createOscillator();
+    oscillator.type = 'square';
+    oscillator.frequency.value = downbeat ? 1760 : 1320;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(downbeat ? 0.18 : 0.1, start + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.05);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + 0.06);
+  }
+}
+
 /** Choisit le son : le piano s'il est branché avec une sortie MIDI, sinon le synthétiseur (créé au premier besoin). */
 export class SoundChooser {
   private piano: PianoSound;

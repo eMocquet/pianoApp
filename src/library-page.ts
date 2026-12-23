@@ -238,10 +238,14 @@ function renderEntry(entry: ScoreEntry): HTMLLIElement {
   const meta = document.createElement('span');
   meta.className = 'score-meta';
   const best = bestAccuracy(entry);
+  const bestTempo = bestAccuracy(entry, 'mesure');
+  const scores = [best === undefined ? '' : `${best} % en attente`, bestTempo === undefined ? '' : `${bestTempo} % en mesure`]
+    .filter(Boolean)
+    .join(', ');
   meta.textContent = [
     plural(entry.measures, 'mesure'),
     entry.openedAt ? `ouverte le ${formatDate(entry.openedAt)}` : `ajoutée le ${formatDate(entry.addedAt)}, jamais ouverte`,
-    best === undefined ? '' : `meilleur score ${best} % (${plural(entry.results.length, 'passage')})`,
+    scores ? `meilleurs scores : ${scores} (${plural(entry.results.length, 'passage')})` : '',
   ]
     .filter(Boolean)
     .join(' · ');

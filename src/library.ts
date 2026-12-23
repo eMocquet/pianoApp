@@ -33,14 +33,21 @@ export interface ScoreSettings {
   myHands?: MyHands;
 }
 
-/** Résultat d'un passage complet en mode attente (fenêtre de fin de morceau). */
+/** Exercice d'où vient un score : mode attente (par défaut, scores plus anciens compris) ou « en mesure ». */
+export type ExerciseMode = 'attente' | 'mesure';
+
+/** Résultat d'un passage complet (fenêtre de fin de morceau). */
 export interface ScoreResult {
   /** Date et heure ISO. */
   date: string;
+  /** Mode attente : justes du premier coup ; en mesure : notes justes (à temps ou non) sur notes attendues + fausses. */
   accuracy: number;
   notes: number;
   wrongs: number;
   durationMs: number;
+  mode?: ExerciseMode;
+  /** En mesure : part des notes justes jouées à temps, en %. */
+  onTimePercent?: number;
 }
 
 export interface ScoreEntry {
@@ -206,8 +213,10 @@ async function hashOf(data: Blob): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export function bestAccuracy(entry: ScoreEntry): number | undefined {
-  return entry.results.length ? Math.max(...entry.results.map((result) => result.accuracy)) : undefined;
+/** Meilleur score d'un exercice (mode attente par défaut). */
+export function bestAccuracy(entry: ScoreEntry, mode: ExerciseMode = 'attente'): number | undefined {
+  const results = entry.results.filter((result) => (result.mode ?? 'attente') === mode);
+  return results.length ? Math.max(...results.map((result) => result.accuracy)) : undefined;
 }
 
 export type ImportResult =

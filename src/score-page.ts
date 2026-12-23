@@ -3,9 +3,10 @@ import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { VirtualKeyboard } from './keyboard';
 import { Player, type MyHands, type PlayerState } from './player';
 import { Practice, type PracticeReport, type PracticeState } from './practice';
-import { SoundChooser } from './sound';
+import { Metronome, SoundChooser } from './sound';
+import { TempoPractice, type TempoReport, type TempoState } from './tempo-practice';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
-import { bestAccuracy, getFile, getScore, updateScore, type ScoreSettings } from './library';
+import { bestAccuracy, getFile, getScore, updateScore, type ExerciseMode, type ScoreSettings } from './library';
 
 const base = import.meta.env.BASE_URL;
 /** Partition ouverte : son identifiant dans la bibliothèque, passé dans l'adresse (partition.html?id=…). */
@@ -58,6 +59,17 @@ app.innerHTML = `
       </select>
     </label>
     <span class="group">
+      <label>Exercice :
+        <select id="exercise">
+          <option value="attente">mode attente</option>
+          <option value="mesure">en mesure</option>
+        </select>
+      </label>
+      <label title="Tic sur chaque temps pendant le mode en mesure (le décompte d'une mesure a toujours lieu)">
+        <input id="metronome" type="checkbox" checked /> métronome
+      </label>
+    </span>
+    <span class="group">
       <label>Tempo : <input id="tempo" type="range" min="50" max="120" step="5" value="100" /></label>
       <span id="tempo-value" class="value"></span>
     </span>
@@ -89,20 +101,32 @@ const midi = new MidiInput();
 const connectButton = $<HTMLButtonElement>('connect');
 const practiceButton = $<HTMLButtonElement>('practice');
 const practiceStatus = $<HTMLParagraphElement>('practice-status');
+// Exercice choisi (mode attente ou en mesure), commun à toutes les partitions : lui seul écrit la ligne d'état.
+const EXERCISE_KEY = 'pianoApp.exercise';
+let exercise: ExerciseMode = localStorage.getItem(EXERCISE_KEY) === 'mesure' ? 'mesure' : 'attente';
 const practice = new Practice(view, midi, showPractice);
 const keyboard = new VirtualKeyboard($<HTMLElement>('keyboard'));
 const sounds = new SoundChooser(midi);
 practice.sound = () => sounds.current;
 const playButton = $<HTMLButtonElement>('play');
 const player = new Player(view, showPlayer);
+const metronome = new Metronome();
+const tempo = new TempoPractice(view, midi, player, showTempo);
 
 function showPlayer(state: PlayerState): void {
-  playButton.textContent = state.playing ? '⏸ Pause' : '▶ Lecture';
-  playButton.classList.toggle('active', state.playing);
+  // Pendant le mode en mesure, le lecteur tourne pour l'exercice : le bouton Lecture n'est pas « en pause ».
+  const listening = state.playing && !tempo.state.active;
+  playButton.textContent = listening ? '⏸ Pause' : '▶ Lecture';
+  playButton.classList.toggle('active', listening);
+  if (!state.playing) tempo.playerStopped();
   showStatus();
 }
 
 async function togglePlay(): Promise<void> {
+  if (tempo.state.active) {
+    tempo.stop();
+    return;
+  }
   if (player.state.playing) {
     player.pause();
     return;
@@ -117,7 +141,7 @@ const myHandsSelect = $<HTMLSelectElement>('my-hands');
 const tempoInput = $<HTMLInputElement>('tempo');
 function applyMyHands(hands: MyHands): void {
   myHandsSelect.value = hands;
-  player.myHands = practice.myHands = hands;
+  player.myHands = practice.myHands = tempo.myHands = hands;
   practice.syncToCursor();
 }
 function applyTempo(percent: number): void {
@@ -192,6 +216,7 @@ function toggleLoopPanel(): void {
 }
 
 function changeLoop(range: { from: number; to: number } | undefined): void {
+  tempo.stop();
   view.setLoop(range);
   if (practice.state.active) practice.restartLoop();
   else if (range) view.goToMeasure(view.loop!.from);
@@ -227,6 +252,12 @@ applyNoteNames(savedNames && NAMES_CYCLE.includes(savedNames) ? savedNames : 'of
  * du pas en cours ; sinon les notes sous le curseur.
  */
 function refreshKeyboard(): void {
+  const tempoState = tempo.state;
+  if (tempoState.active) {
+    // En mesure : touches attendues dans leur fenêtre de jeu ; touche enfoncée verte si elle vient d'être jugée juste.
+    keyboard.update({ expected: tempo.expectedNow(), pressed: midi.pressedNotes, isCorrect: (note) => tempo.wasHit(note) });
+    return;
+  }
   if (player.state.playing) {
     keyboard.update({ expected: player.state.sounding, pressed: midi.pressedNotes });
     return;
@@ -268,51 +299,109 @@ const formatDuration = (ms: number) => {
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')} s`;
 };
 
-/** Fenêtre de fin de morceau : pourcentage de justes, détails et mesures à retravailler (chacune mise en boucle d'un clic). */
-function showReport(report: PracticeReport): void {
-  const title = report.accuracy >= 95 ? 'Excellent !' : report.accuracy >= 80 ? 'Bien joué !' : 'Morceau terminé';
-  $('report-title').textContent = title;
-  $('report-accuracy').textContent = `${report.accuracy} %`;
-  $('report-details').textContent =
-    `justes du premier coup · ${report.notes} notes, ${report.wrongs} fausse${report.wrongs > 1 ? 's' : ''} note${report.wrongs > 1 ? 's' : ''}, ` +
-    `en ${formatDuration(report.durationMs)}`;
+/** « 1 fausse note », « 2 fausses notes » : pluriel donné quand il ne suffit pas d'ajouter un s. */
+const plural = (count: number, word: string, words = `${word}s`) => `${count} ${count > 1 ? words : word}`;
+
+/**
+ * Fenêtre de fin de morceau : pourcentage, détails et mesures à retravailler (chacune mise en boucle d'un clic, qui
+ * relance l'exercice).
+ */
+function openReport(options: {
+  mode: ExerciseMode;
+  accuracy: number;
+  details: string[];
+  measures: { measure: number; label: string }[];
+}): void {
+  const { accuracy } = options;
+  $('report-title').textContent = accuracy >= 95 ? 'Excellent !' : accuracy >= 80 ? 'Bien joué !' : 'Morceau terminé';
+  $('report-accuracy').textContent = `${accuracy} %`;
+  const details = $('report-details');
+  details.replaceChildren(
+    ...options.details.flatMap((line, index) => (index ? [document.createElement('br'), line] : [line])),
+  );
   const measures = $('report-measures');
   measures.innerHTML = '';
-  if (report.measuresToRework.length === 0) {
+  if (options.measures.length === 0) {
     measures.innerHTML = '<p>Aucune mesure à retravailler.</p>';
   } else {
     const intro = document.createElement('p');
     intro.textContent = 'Mesures à retravailler (un clic pour les mettre en boucle) :';
     measures.append(intro);
-    for (const { measure, wrongs } of report.measuresToRework.slice(0, 5)) {
+    for (const { measure, label } of options.measures.slice(0, 5)) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'rework';
-      button.textContent = `Mesure ${measure} — ${wrongs} fausse${wrongs > 1 ? 's' : ''} note${wrongs > 1 ? 's' : ''}`;
+      button.textContent = `Mesure ${measure} — ${label}`;
       button.addEventListener('click', () => {
         reportDialog.close();
-        changeLoop({ from: measure, to: measure }); // relance le mode attente s'il est actif
-        if (!practice.state.active) practice.start();
+        changeLoop({ from: measure, to: measure });
+        void startExercise(options.mode);
       });
       measures.append(button);
     }
   }
   $('report-best').textContent = '';
+  reportMode = options.mode;
   reportDialog.showModal();
-  void recordResult(report);
 }
 
-/** Garde le score du passage dans la fiche de la partition, et dit s'il bat le meilleur précédent. */
-async function recordResult(report: PracticeReport): Promise<void> {
+let reportMode: ExerciseMode = 'attente';
+
+function showReport(report: PracticeReport): void {
+  openReport({
+    mode: 'attente',
+    accuracy: report.accuracy,
+    details: [
+      `justes du premier coup · ${plural(report.notes, 'note')}, ${plural(report.wrongs, 'fausse note', 'fausses notes')}, en ${formatDuration(report.durationMs)}`,
+    ],
+    measures: report.measuresToRework.map(({ measure, wrongs }) => ({ measure, label: plural(wrongs, 'fausse note', 'fausses notes') })),
+  });
+  void recordResult('attente', report);
+}
+
+/** Écart moyen en mots : « en avance de 40 ms en moyenne », « bien centré ». */
+function tendency(meanOffset: number): string {
+  if (Math.abs(meanOffset) < 20) return 'bien centré en moyenne';
+  return `${meanOffset < 0 ? 'en avance' : 'en retard'} de ${Math.abs(meanOffset)} ms en moyenne`;
+}
+
+function showTempoReport(report: TempoReport): void {
+  const { stats } = report;
+  openReport({
+    mode: 'mesure',
+    accuracy: report.accuracy,
+    details: [
+      `notes justes · ${plural(stats.missed, 'manquée')}, ${plural(stats.wrongs, 'fausse note', 'fausses notes')}, en ${formatDuration(report.durationMs)}`,
+      `${report.onTimePercent} % à temps (${stats.onTime}) · en avance ${stats.early} · en retard ${stats.late}`,
+      `${tendency(report.meanOffset)} · régularité ± ${report.spread} ms`,
+    ],
+    measures: report.measuresToRework.map(({ measure, problems }) => ({ measure, label: plural(problems, 'erreur') })),
+  });
+  void recordResult('mesure', {
+    accuracy: report.accuracy,
+    notes: stats.onTime + stats.early + stats.late,
+    wrongs: stats.wrongs,
+    durationMs: report.durationMs,
+    onTimePercent: report.onTimePercent,
+  });
+}
+
+/** Garde le score du passage dans la fiche de la partition, et dit s'il bat le meilleur précédent du même exercice. */
+async function recordResult(
+  mode: ExerciseMode,
+  report: { accuracy: number; notes: number; wrongs: number; durationMs: number; onTimePercent?: number },
+): Promise<void> {
   let previousBest: number | undefined;
   const entry = await updateScore(scoreId, (entry) => {
-    previousBest = bestAccuracy(entry);
+    previousBest = bestAccuracy(entry, mode);
     entry.results.push({
       date: new Date().toISOString(),
       accuracy: report.accuracy,
       notes: report.notes,
       wrongs: report.wrongs,
       durationMs: report.durationMs,
+      mode,
+      onTimePercent: report.onTimePercent,
     });
   });
   if (!entry) return;
@@ -326,7 +415,7 @@ async function recordResult(report: PracticeReport): Promise<void> {
 
 $('report-restart').addEventListener('click', () => {
   reportDialog.close();
-  practice.start();
+  void startExercise(reportMode);
 });
 $('report-close').addEventListener('click', () => reportDialog.close());
 
@@ -338,8 +427,8 @@ function showPractice(state: PracticeState): void {
   } else if (!state.finished) {
     reportShown = false;
   }
-  practiceButton.textContent = state.active ? 'Arrêter' : 'Mode attente';
-  practiceButton.classList.toggle('active', state.active);
+  showPracticeButton();
+  if (exercise !== 'attente') return showStatus();
   practiceStatus.hidden = !state.active && state.stats.hits + state.stats.lateHits + state.stats.wrongs === 0;
   const { hits, lateHits, wrongs } = state.stats;
   const lastPass = state.lastPassAccuracy === undefined ? '' : ` (précédent : ${state.lastPassAccuracy} %)`;
@@ -355,6 +444,93 @@ function showPractice(state: PracticeState): void {
     practiceStatus.textContent = `Arrêté · ${counters}`;
   }
   showStatus();
+}
+
+// Mode « en mesure ».
+let tempoReportShown = false;
+
+function describeLast(last: TempoState['last']): string {
+  if (!last) return '';
+  const name = frenchNoteName(last.midi);
+  const texts = {
+    onTime: `${name} à temps`,
+    early: `${name} en avance de ${Math.abs(last.offset ?? 0)} ms`,
+    late: `${name} en retard de ${last.offset ?? 0} ms`,
+    missed: `${name} manquée`,
+    wrong: `fausse note : ${name}`,
+  };
+  return ` · ${texts[last.kind]}`;
+}
+
+function showTempo(state: TempoState): void {
+  if (state.finished && state.report && !tempoReportShown) {
+    tempoReportShown = true;
+    showTempoReport(state.report);
+  } else if (!state.finished) {
+    tempoReportShown = false;
+  }
+  showPracticeButton();
+  if (exercise !== 'mesure') return showStatus();
+  const { onTime, early, late, missed, wrongs } = state.stats;
+  const any = onTime + early + late + missed + wrongs > 0;
+  practiceStatus.hidden = !state.active && !any;
+  if (state.active || any) {
+    const lastPass = state.lastPassAccuracy === undefined ? '' : ` (précédent : ${state.lastPassAccuracy} %)`;
+    const loop = state.loopPass ? `Boucle ${view.loop?.from}–${view.loop?.to}, passage ${state.loopPass}${lastPass} · ` : '';
+    const counters = `${loop}à temps ${onTime} · en avance ${early} · en retard ${late} · manquées ${missed} · fausses ${wrongs}`;
+    const prefix = state.countingIn ? 'Décompte… · ' : state.finished ? 'Terminé ! · ' : state.active ? 'En mesure · ' : 'Arrêté · ';
+    practiceStatus.textContent = `${prefix}${counters}${state.active ? describeLast(state.last) : ''}`;
+  }
+  showStatus();
+}
+
+// Choix de l'exercice et du métronome, communs à toutes les partitions.
+const METRONOME_KEY = 'pianoApp.metronome';
+const exerciseSelect = $<HTMLSelectElement>('exercise');
+const metronomeBox = $<HTMLInputElement>('metronome');
+exerciseSelect.value = exercise;
+metronomeBox.checked = tempo.metronomeOn = localStorage.getItem(METRONOME_KEY) !== 'off';
+exerciseSelect.addEventListener('change', () => {
+  practice.stop();
+  tempo.stop();
+  exercise = exerciseSelect.value as ExerciseMode;
+  localStorage.setItem(EXERCISE_KEY, exercise);
+  practiceStatus.hidden = true;
+  showPracticeButton();
+});
+metronomeBox.addEventListener('change', () => {
+  tempo.metronomeOn = metronomeBox.checked;
+  localStorage.setItem(METRONOME_KEY, metronomeBox.checked ? 'on' : 'off');
+});
+
+function showPracticeButton(): void {
+  const active = practice.state.active || tempo.state.active;
+  practiceButton.textContent = active ? 'Arrêter' : exercise === 'mesure' ? 'En mesure' : 'Mode attente';
+  practiceButton.title =
+    exercise === 'mesure'
+      ? 'En mesure : la partition défile au tempo après une mesure de décompte ; chaque note est jugée juste et à temps'
+      : "Mode attente : la partition attend que chaque note soit jouée";
+  practiceButton.classList.toggle('active', active);
+}
+
+/** Démarre un exercice (mode attente ou en mesure), en arrêtant ce qui tourne. */
+async function startExercise(mode: ExerciseMode): Promise<void> {
+  if (mode !== exercise) {
+    exercise = mode;
+    exerciseSelect.value = mode;
+    localStorage.setItem(EXERCISE_KEY, mode);
+  }
+  practice.stop();
+  tempo.stop();
+  player.pause();
+  if (mode === 'mesure') {
+    const sound = await sounds.prepare(); // dans le geste de l'utilisateur : son et métronome autorisés
+    await metronome.resume();
+    tempo.start(sound, metronome);
+  } else {
+    if (practice.myHands !== 'both') await sounds.prepare(); // l'accompagnement a besoin du son
+    practice.start();
+  }
 }
 
 function formatTimings({ loadMs, renderMs }: RenderTimings): string {
@@ -451,18 +627,18 @@ function showPiano(connected: { name: string }[]): void {
   showStatus(); // la source du son peut changer (piano branché ou débranché)
 }
 
-practiceButton.addEventListener('click', async () => {
-  if (practice.state.active) {
+practiceButton.addEventListener('click', () => {
+  if (practice.state.active || tempo.state.active) {
     practice.stop();
+    tempo.stop();
     return;
   }
-  player.pause();
-  if (practice.myHands !== 'both') await sounds.prepare(); // l'accompagnement a besoin du son
-  practice.start();
+  void startExercise(exercise);
 });
 
 /** Déplacements du curseur : le mode attente reprend à la nouvelle position. */
 const moveCursor = (move: () => void) => () => {
+  tempo.stop(); // en mesure, le curseur suit le tempo : le déplacer arrête l'exercice
   move();
   practice.syncToCursor();
   showStatus();
