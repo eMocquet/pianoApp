@@ -169,9 +169,10 @@ function showLoop(): void {
   loopToggle.textContent = loop ? `Boucle ${loop.from}–${loop.to}` : 'Réglages';
   loopApply.textContent = loop ? 'Désactiver' : 'Activer';
   loopApply.classList.toggle('active', !!loop);
-  const count = view.measureCount;
-  loopFrom.max = loopTo.max = String(count);
-  $('loop-count').textContent = `(sur ${count})`;
+  const { first, last } = view.measureRange;
+  loopFrom.min = loopTo.min = String(first);
+  loopFrom.max = loopTo.max = String(last);
+  $('loop-count').textContent = `(${first} à ${last})`;
   if (loop) {
     loopFrom.value = String(loop.from);
     loopTo.value = String(loop.to);
@@ -183,9 +184,9 @@ function toggleLoopPanel(): void {
   loopToggle.setAttribute('aria-expanded', String(!loopPanel.hidden));
   if (!loopPanel.hidden && !view.loop) {
     // Proposition par défaut : 4 mesures à partir de celle du curseur.
-    const from = Math.max(1, view.currentMeasure);
+    const from = view.currentMeasure;
     loopFrom.value = String(from);
-    loopTo.value = String(Math.min(from + 3, view.measureCount));
+    loopTo.value = String(Math.min(from + 3, view.measureRange.last));
   }
   showLoop();
 }
@@ -386,8 +387,9 @@ async function openFromLibrary(): Promise<void> {
     showError(`Impossible d'ouvrir la partition : ${error instanceof Error ? error.message : String(error)}`);
     return;
   }
-  if (settings.loop && settings.loop.to <= view.measureCount) view.setLoop(settings.loop);
-  if (settings.measure && settings.measure <= view.measureCount) view.goToMeasure(settings.measure);
+  const { last } = view.measureRange;
+  if (settings.loop && settings.loop.to <= last) view.setLoop(settings.loop);
+  if (settings.measure !== undefined && settings.measure <= last) view.goToMeasure(settings.measure);
   lastSaved = JSON.stringify(currentSettings());
   showLoop();
   showStatus();

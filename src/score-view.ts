@@ -282,16 +282,36 @@ export class ScoreView {
     else this.reset();
   }
 
-  /** Place le curseur sur la première position de la mesure donnée (numérotée à partir de 1). */
-  goToMeasure(measure: number): void {
-    if (!this.loaded) return;
-    const cursor = this.osmd.cursor;
-    cursor.reset();
-    while (!cursor.Iterator.EndReached && cursor.Iterator.CurrentMeasureIndex + 1 < measure) cursor.next();
+  /**
+   * Numéros des mesures tels qu'imprimés (rang dans le fichier → numéro) : une levée porte le 0, la mesure suivante
+   * le 1. L'app compte toujours en numéros imprimés (ligne d'état, boucle, mesures à retravailler, réglages).
+   */
+  private get measureNumbers(): number[] {
+    return this.loaded ? this.osmd.Sheet.SourceMeasures.map((measure) => measure.getPrintedMeasureNumber()) : [];
   }
 
-  get measureCount(): number {
-    return this.loaded ? this.osmd.Sheet.SourceMeasures.length : 0;
+  /** Rang dans le fichier de la mesure de numéro `measure` (la première qui le porte, sinon la suivante). */
+  private indexOfMeasure(measure: number): number {
+    const numbers = this.measureNumbers;
+    const exact = numbers.indexOf(measure);
+    if (exact >= 0) return exact;
+    const after = numbers.findIndex((number) => number > measure);
+    return after >= 0 ? after : numbers.length - 1;
+  }
+
+  /** Place le curseur sur la première position de la mesure de numéro `measure`. */
+  goToMeasure(measure: number): void {
+    if (!this.loaded) return;
+    const index = this.indexOfMeasure(measure);
+    const cursor = this.osmd.cursor;
+    cursor.reset();
+    while (!cursor.Iterator.EndReached && cursor.Iterator.CurrentMeasureIndex < index) cursor.next();
+  }
+
+  /** Numéros de la première et de la dernière mesure (0 et n avec une levée, 1 et n sinon). */
+  get measureRange(): { first: number; last: number } {
+    const numbers = this.measureNumbers;
+    return numbers.length ? { first: Math.min(...numbers), last: Math.max(...numbers) } : { first: 1, last: 1 };
   }
 
   get loop(): { from: number; to: number } | undefined {
@@ -301,7 +321,8 @@ export class ScoreView {
   /** Active la boucle sur les mesures `from` à `to` (bornes remises dans l'ordre et dans la partition), ou la retire. */
   setLoop(range: { from: number; to: number } | undefined): void {
     if (range) {
-      const clamp = (measure: number) => Math.min(Math.max(1, Math.round(measure)), Math.max(1, this.measureCount));
+      const { first, last } = this.measureRange;
+      const clamp = (measure: number) => Math.min(Math.max(first, Math.round(measure)), last);
       const [from, to] = [clamp(range.from), clamp(range.to)].sort((a, b) => a - b);
       this.loopRange = { from, to };
     } else {
@@ -317,7 +338,9 @@ export class ScoreView {
     const measures = this.osmd.GraphicSheet.MeasureList;
     // Cadres des mesures de la boucle, regroupés par système (une boucle peut s'étendre sur plusieurs lignes).
     const systems = new Map<unknown, { svg: SVGSVGElement; boxes: DOMRect[] }>();
-    for (let index = this.loopRange.from - 1; index < this.loopRange.to && index < measures.length; index++) {
+    const numbers = this.measureNumbers;
+    for (let index = 0; index < measures.length; index++) {
+      if (numbers[index] < this.loopRange.from || numbers[index] > this.loopRange.to) continue;
       for (const measure of measures[index] ?? []) {
         const group = measure?.getSVGGElement?.();
         const svg = group?.ownerSVGElement;
@@ -563,9 +586,11 @@ export class ScoreView {
     return length > 0 ? length : 0.25;
   }
 
-  /** Numéro de la mesure sous le curseur (à partir de 1). */
+  /** Numéro imprimé de la mesure sous le curseur. */
   get currentMeasure(): number {
-    return this.loaded ? this.osmd.cursor.Iterator.CurrentMeasureIndex + 1 : 0;
+    if (!this.loaded) return 0;
+    const index = this.osmd.cursor.Iterator.CurrentMeasureIndex;
+    return this.measureNumbers[index] ?? index + 1;
   }
 
   get atEnd(): boolean {

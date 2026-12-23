@@ -21,9 +21,11 @@ import {
 import { emptyModel } from './score-model';
 
 const base = import.meta.env.BASE_URL;
-const SAMPLE_URL = `${base}samples/exercice-do-majeur.musicxml`;
-/** Partition d'exemple ajoutée une seule fois : supprimée, elle ne revient pas. */
-const SAMPLE_KEY = 'pianoApp.sampleAdded';
+/** Partitions d'exemple, chacune ajoutée une seule fois (supprimée, elle ne revient pas) : clé du navigateur, difficulté. */
+const SAMPLES = [
+  { file: 'exercice-do-majeur.musicxml', key: 'pianoApp.sampleAdded', difficulty: 1 },
+  { file: 'demonstration-notation.musicxml', key: 'pianoApp.sampleAdded.demonstration', difficulty: 3 },
+] as const;
 const SORT_KEY = 'pianoApp.librarySort';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -471,23 +473,24 @@ sort.addEventListener('change', () => {
   render();
 });
 
-/** Premier lancement : la partition d'exemple est ajoutée, pour avoir de quoi essayer tout de suite. */
-async function addSampleOnce(): Promise<void> {
-  if (localStorage.getItem(SAMPLE_KEY)) return;
-  try {
-    const response = await fetch(SAMPLE_URL);
-    if (!response.ok) return;
-    const file = new File([await response.blob()], 'exercice-do-majeur.musicxml');
-    const result = await importScore(file, 1);
-    if (result.status !== 'error') localStorage.setItem(SAMPLE_KEY, 'yes');
-  } catch {
-    // Sans réseau au premier lancement : l'exemple sera ajouté à la visite suivante.
+/** Partitions d'exemple ajoutées une fois chacune (premier lancement, ou après l'arrivée d'un nouvel exemple). */
+async function addSamplesOnce(): Promise<void> {
+  for (const sample of SAMPLES) {
+    if (localStorage.getItem(sample.key)) continue;
+    try {
+      const response = await fetch(`${base}samples/${sample.file}`);
+      if (!response.ok) continue;
+      const result = await importScore(new File([await response.blob()], sample.file), sample.difficulty);
+      if (result.status !== 'error') localStorage.setItem(sample.key, 'yes');
+    } catch {
+      // Sans réseau : l'exemple sera ajouté à la visite suivante.
+    }
   }
 }
 
 async function start(): Promise<void> {
   try {
-    await addSampleOnce();
+    await addSamplesOnce();
     await refresh();
   } catch (error) {
     showMessage(`Bibliothèque inaccessible : ${error instanceof Error ? error.message : String(error)}`, true);
