@@ -1,4 +1,5 @@
 import { OpenSheetMusicDisplay, PointF2D, type GraphicalNote, type GraphicalVoiceEntry, type Note } from 'opensheetmusicdisplay';
+import { DynamicsMap, levelFromName, type DynamicMark, type DynamicTarget, type Hairpin } from './dynamics';
 
 /** Durées mesurées au dernier chargement, pour juger des performances (notamment sur la Tab A8). */
 export interface RenderTimings {
@@ -163,6 +164,8 @@ export class ScoreView {
   private loopRange?: { from: number; to: number };
   /** Notes surlignées (saisie) : main et intervalle de temps, en rondes. */
   private selection?: { hand: Hand; from: number; to: number };
+  /** Nuances de la partition chargée, lues au premier besoin. */
+  private dynamicsMap?: DynamicsMap;
   private readonly container: HTMLElement;
 
   /** `compact` : sans titre, compositeur ni curseur (accord isolé du mode entraînement). */
@@ -215,6 +218,7 @@ export class ScoreView {
     this.loaded = false;
     this.cancelPendingZoom();
     this.marks.clear();
+    this.dynamicsMap = undefined;
     this.loopRange = undefined; // une boucle ne vaut que pour la partition où elle a été posée
     const t0 = performance.now();
     await this.osmd.load(content, title);
@@ -649,6 +653,44 @@ export class ScoreView {
   /** Instant joué du curseur, en rondes depuis le début, reprises dépliées : il recule quand une boucle recommence. */
   get playedTime(): number {
     return this.loaded ? this.osmd.cursor.Iterator.CurrentEnrolledTimestamp.RealValue : 0;
+  }
+
+  /** Nuances de la partition (marques p, mf, f… et soufflets), lues une fois par chargement. */
+  private get dynamics(): DynamicsMap {
+    if (this.dynamicsMap) return this.dynamicsMap;
+    const sheet = this.osmd.Sheet;
+    const staves = sheet.Staves;
+    const marks: DynamicMark[] = [];
+    const hairpins: Hairpin[] = [];
+    for (const measure of sheet.SourceMeasures) {
+      measure.StaffLinkedExpressions.forEach((expressions, staff) => {
+        for (const expression of expressions) {
+          const time = expression.AbsoluteTimestamp.RealValue;
+          const level = expression.InstantaneousDynamic && levelFromName(expression.InstantaneousDynamic.DynamicExpression);
+          if (level) marks.push({ time, staff, level });
+          const wedge = expression.StartingContinuousDynamic;
+          const end = wedge?.EndMultiExpression?.AbsoluteTimestamp.RealValue;
+          if (wedge && end !== undefined && end > time) {
+            hairpins.push({ start: time, end, staff, kind: wedge.DynamicType === 0 ? 'cresc' : 'dim' });
+          }
+        }
+      });
+    }
+    const groups = sheet.Instruments.map((instrument) => instrument.Staves.map((staff) => staves.indexOf(staff)));
+    this.dynamicsMap = new DynamicsMap(marks, hairpins, groups);
+    return this.dynamicsMap;
+  }
+
+  /** La partition porte-t-elle des nuances ? */
+  get hasDynamics(): boolean {
+    return this.loaded && !this.dynamics.isEmpty;
+  }
+
+  /** Nuance demandée pour une note de la partition (rien avant la première nuance écrite). */
+  dynamicOf(note: Note): DynamicTarget | undefined {
+    if (!this.loaded) return undefined;
+    const staff = this.osmd.Sheet.Staves.indexOf(note.ParentStaff);
+    return this.dynamics.at(note.getAbsoluteTimestamp().RealValue, staff);
   }
 
   /** Position du curseur en rondes depuis le début, sans déplier les reprises (pour `goToTime`). */

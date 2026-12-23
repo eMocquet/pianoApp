@@ -3,6 +3,8 @@ import { isMine, playNotes, wholeNoteMs, type MyHands } from './player';
 import type { ScoreView, StepNote } from './score-view';
 import type { SoundOutput } from './sound';
 import { StepMatcher, type PracticeStats } from './step-matcher';
+import { DynamicsTally, type DynamicJudgement, type DynamicTarget, type DynamicsSummary } from './dynamics';
+import type { Note } from 'opensheetmusicdisplay';
 
 /** Bilan d'un morceau (ou d'un passage de boucle). */
 export interface PracticeReport {
@@ -14,6 +16,8 @@ export interface PracticeReport {
   durationMs: number;
   /** Mesures avec des fausses notes, de la plus fautive à la moins fautive. */
   measuresToRework: { measure: number; wrongs: number }[];
+  /** Nuances jouées contre nuances écrites, si la partition en porte (et le jugement est actif). */
+  dynamics?: DynamicsSummary;
 }
 
 /** Bilan à partir de compteurs : justes du premier coup sur toutes les notes jouées. */
@@ -38,6 +42,8 @@ export interface PracticeState {
   report?: PracticeReport;
   /** Pourcentage de justes du dernier passage de boucle terminé. */
   lastPassAccuracy?: number;
+  /** Nuance de la dernière note juste jugée. */
+  lastDynamic?: DynamicJudgement;
 }
 
 /**
@@ -58,6 +64,9 @@ export class Practice {
   /** Compteurs au début du passage de boucle en cours, pour le bilan du passage. */
   private passStart: PracticeStats = { hits: 0, lateHits: 0, wrongs: 0 };
   private lastPassAccuracy?: number;
+  /** Nuance demandée pour une note (rien : pas de jugement des nuances). */
+  dynamicsOf?: (note: Note) => DynamicTarget | undefined;
+  private readonly dynamics = new DynamicsTally();
   /** Notes du pas en cours que joue l'app (accompagnement), et si elles ont déjà sonné. */
   private appNotes: StepNote[] = [];
   private appPlayed = false;
@@ -96,6 +105,7 @@ export class Practice {
       stats: this.matcher.stats,
       report: this.finished ? this.report() : undefined,
       lastPassAccuracy: this.view.loop ? this.lastPassAccuracy : undefined,
+      lastDynamic: this.dynamics.last,
     };
   }
 
@@ -109,6 +119,7 @@ export class Practice {
       measuresToRework: [...this.wrongsByMeasure]
         .map(([measure, wrongs]) => ({ measure, wrongs }))
         .sort((a, b) => b.wrongs - a.wrongs || a.measure - b.measure),
+      dynamics: this.dynamics.summary(),
     };
   }
 
@@ -120,6 +131,7 @@ export class Practice {
     this.loopPass = 1;
     this.matcher.resetStats();
     this.wrongsByMeasure.clear();
+    this.dynamics.reset();
     this.passStart = this.matcher.stats;
     this.lastPassAccuracy = undefined;
     this.startedAt = performance.now();
@@ -163,6 +175,9 @@ export class Practice {
       for (const note of this.notes) {
         if (note.midi === result.midi) this.view.mark(note.note, result.late ? 'late' : 'ok');
       }
+      const played = this.notes.find((note) => note.midi === result.midi);
+      const dynamic = played && this.dynamicsOf?.(played.note);
+      if (dynamic) this.dynamics.add(dynamic, event.velocity);
       if (result.complete) {
         this.advance();
         this.prepareStep();

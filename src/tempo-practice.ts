@@ -4,6 +4,7 @@ import { isMine, type MyHands, type Player } from './player';
 import type { ScoreView, StepNote } from './score-view';
 import type { Metronome, SoundOutput } from './sound';
 import { PEDAL, TakeRecorder, factorAt, type Take } from './take';
+import { DynamicsTally, type DynamicJudgement, type DynamicTarget, type DynamicsSummary } from './dynamics';
 import {
   TimingJudge,
   emptyTimingStats,
@@ -31,6 +32,8 @@ export interface TempoReport {
   partial: boolean;
   /** Bilan d'une réécoute (prise rejouée), jamais enregistré. */
   replay?: boolean;
+  /** Nuances jouées contre nuances écrites, si la partition en porte (et le jugement est actif). */
+  dynamics?: DynamicsSummary;
 }
 
 /** Avance avec laquelle les notes d'une prise réécoutée sont envoyées au son. */
@@ -63,6 +66,8 @@ export interface TempoState {
   /** Notes juste de chaque passage de boucle terminé, en %. */
   lastPassAccuracy?: number;
   report?: TempoReport;
+  /** Nuance de la dernière note juste jugée. */
+  lastDynamic?: DynamicJudgement;
 }
 
 /** Couleur posée sur la note : vert à temps, orange en avance ou en retard, rouge manquée. */
@@ -101,6 +106,11 @@ export class TempoPractice {
   private replaying?: Replay;
   /** Rang du prochain pas annoncé par le lecteur depuis le départ. */
   private stepIndex = 0;
+  /** Nuance demandée pour une note (rien : pas de jugement des nuances). */
+  dynamicsOf?: (note: Note) => DynamicTarget | undefined;
+  private readonly dynamics = new DynamicsTally();
+  /** Dernière vélocité de chaque touche enfoncée, pour juger la nuance quand la note est rattachée à la partition. */
+  private readonly velocities = new Map<number, number>();
 
   constructor(
     private readonly view: ScoreView,
@@ -122,6 +132,7 @@ export class TempoPractice {
       loopPass: this.view.loop ? this.loopPass : undefined,
       lastPassAccuracy: this.lastPassAccuracy,
       report: this.report,
+      lastDynamic: this.dynamics.last,
     };
   }
 
@@ -171,6 +182,7 @@ export class TempoPractice {
     this.view.clearMarks();
     this.judge.reset();
     this.problems.clear();
+    this.dynamics.reset();
     this.finished = false;
     this.report = undefined;
     this.last = undefined;
@@ -240,6 +252,7 @@ export class TempoPractice {
         if (this.replaying !== replay) return;
         if (velocity > 0) {
           replay.pressed.add(note);
+          this.velocities.set(note, velocity);
           this.judge.press(note, at, this.window);
         } else {
           replay.pressed.delete(note);
@@ -275,6 +288,7 @@ export class TempoPractice {
         .sort((a, b) => b.problems - a.problems || a.measure - b.measure),
       partial: this.partial,
       replay: !!this.replaying,
+      dynamics: this.dynamics.summary(),
     };
     const take = this.recorder?.finish(this.finishedAt, { finished: true, accuracy: summary.accuracy });
     this.recorder = undefined;
@@ -316,6 +330,7 @@ export class TempoPractice {
     else if (event.kind === 'note-off') this.recorder?.event(event.time, event.note, 0);
     else this.recorder?.event(event.time, PEDAL, event.down ? 127 : 0);
     if (event.kind !== 'note-on') return;
+    this.velocities.set(event.note, event.velocity);
     this.judge.press(event.note, event.time, this.window);
     this.notify();
   }
@@ -325,6 +340,9 @@ export class TempoPractice {
     if (judgement.kind !== 'wrong') this.view.mark(judgement.note, MARKS[judgement.kind]);
     if (judgement.kind === 'onTime' || judgement.kind === 'early' || judgement.kind === 'late') {
       this.hits.set(judgement.midi, performance.now());
+      const dynamic = this.dynamicsOf?.(judgement.note);
+      const velocity = this.velocities.get(judgement.midi);
+      if (dynamic && velocity !== undefined) this.dynamics.add(dynamic, velocity);
     }
     if (judgement.kind !== 'onTime' && judgement.measure !== undefined) {
       this.problems.set(judgement.measure, (this.problems.get(judgement.measure) ?? 0) + 1);

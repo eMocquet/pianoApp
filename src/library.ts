@@ -53,6 +53,8 @@ export interface ScoreResult {
   mode?: ExerciseMode;
   /** En mesure : part des notes justes jouées à temps, en %. */
   onTimePercent?: number;
+  /** Part des notes jouées à la force de la nuance écrite, en % (partition avec nuances, jugement actif). */
+  dynamics?: number;
   /** Erreurs par mesure (fausses notes ; en mesure, aussi les notes manquées ou hors temps), pour les points faibles. */
   measures?: { measure: number; errors: number }[];
 }

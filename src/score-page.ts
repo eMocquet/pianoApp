@@ -11,6 +11,7 @@ import { commandKeyboardSvg } from './command-keyboard';
 import { TempoPractice, type TempoReport, type TempoState } from './tempo-practice';
 import { DEFAULT_LADDER, nextTempo } from './tempo-ladder';
 import { loadTake, saveTake, type Take } from './take';
+import type { DynamicJudgement, DynamicsSummary } from './dynamics';
 import { STUDY_STEPS, REQUIRED_STREAK, skipStep, startStudy, stepTempo, studyPass, type StudyState } from './study-path';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
 import { bestAccuracy, getFile, getScore, updateScore, type ExerciseMode, type ScoreResult, type ScoreSettings, weakSpot } from './library';
@@ -90,6 +91,9 @@ app.innerHTML = `
       <label title="Mode attente : après une fausse note, la partition revient au début de la mesure">
         <input id="restart-on-wrong" type="checkbox" /> reprendre la mesure après une faute
       </label>
+      <label title="Compare la force de frappe aux nuances écrites (p, mf, f, crescendo…), si la partition en porte">
+        <input id="dynamics" type="checkbox" checked /> juger les nuances
+      </label>
       <label title="Réécoute d'une prise : les notes de la partition sonnent doucement sous ton jeu, pour entendre les écarts">
         <input id="replay-guide" type="checkbox" /> réécoute avec la partition en sourdine
       </label>
@@ -129,6 +133,7 @@ app.innerHTML = `
     <h2 id="report-title"></h2>
     <p id="report-accuracy" class="report-accuracy"></p>
     <p id="report-details" class="muted"></p>
+    <p id="report-dynamics" class="report-dynamics" hidden></p>
     <p id="report-best" class="report-best"></p>
     <div id="report-measures"></div>
     <div class="report-actions">
@@ -462,6 +467,7 @@ function openReport(options: {
   accuracy: number;
   details: string[];
   measures: { measure: number; label: string }[];
+  dynamics?: DynamicsSummary;
 }): void {
   const { accuracy } = options;
   $('report-title').textContent = accuracy >= 95 ? 'Excellent !' : accuracy >= 80 ? 'Bien joué !' : 'Morceau terminé';
@@ -470,6 +476,9 @@ function openReport(options: {
   details.replaceChildren(
     ...options.details.flatMap((line, index) => (index ? [document.createElement('br'), line] : [line])),
   );
+  const dynamics = $('report-dynamics');
+  dynamics.hidden = !options.dynamics;
+  dynamics.textContent = options.dynamics ? describeDynamics(options.dynamics) : '';
   const measures = $('report-measures');
   measures.innerHTML = '';
   if (options.measures.length === 0) {
@@ -499,6 +508,25 @@ function openReport(options: {
 
 let reportMode: ExerciseMode = 'attente';
 
+const VERDICT_TEXT = { ok: '✓', soft: 'trop doux', loud: 'trop fort' } as const;
+
+/** Bilan des nuances : « Nuances : 78 % à la bonne force · p 58 (visé 50) trop fort · f 86 ✓ … ». */
+function describeDynamics(summary: DynamicsSummary): string {
+  const levels = summary.levels.map(({ label, mean, target, verdict }) =>
+    verdict === 'ok' ? `${label} ${mean} ✓` : `${label} ${mean} (visé ${target}) ${VERDICT_TEXT[verdict]}`,
+  );
+  const flat = summary.flat.map(([soft, loud]) => ` Pas de différence nette entre ${soft} et ${loud} : creuse le contraste.`);
+  return `Nuances : ${summary.okPercent} % des notes à la bonne force · ${levels.join(' · ')}.${flat.join('')}`;
+}
+
+/** Nuance de la dernière note pour la ligne d'état : « · nuance p ✓ », « · nuance f : trop doux (62) ». */
+function describeDynamic(last: DynamicJudgement | undefined): string {
+  if (!last) return '';
+  return last.verdict === 'ok'
+    ? ` · nuance ${last.label} ✓`
+    : ` · nuance ${last.label} : ${VERDICT_TEXT[last.verdict]} (${last.velocity})`;
+}
+
 function showReport(report: PracticeReport): void {
   openReport({
     mode: 'attente',
@@ -507,9 +535,11 @@ function showReport(report: PracticeReport): void {
       `justes du premier coup · ${plural(report.notes, 'note')}, ${plural(report.wrongs, 'fausse note', 'fausses notes')}, en ${formatDuration(report.durationMs)}`,
     ],
     measures: report.measuresToRework.map(({ measure, wrongs }) => ({ measure, label: plural(wrongs, 'fausse note', 'fausses notes') })),
+    dynamics: report.dynamics,
   });
   void recordResult('attente', {
     ...report,
+    dynamics: report.dynamics?.okPercent,
     measures: report.measuresToRework.map(({ measure, wrongs }) => ({ measure, errors: wrongs })),
   });
 }
@@ -531,6 +561,7 @@ function showTempoReport(report: TempoReport): void {
       `${tendency(report.meanOffset)} · régularité ± ${report.spread} ms`,
     ],
     measures: report.measuresToRework.map(({ measure, problems }) => ({ measure, label: plural(problems, 'erreur') })),
+    dynamics: report.dynamics,
   });
   if (report.partial) {
     $('report-best').textContent = 'Commencé en cours de partition : non enregistré.';
@@ -543,6 +574,7 @@ function showTempoReport(report: TempoReport): void {
     durationMs: report.durationMs,
     onTimePercent: report.onTimePercent,
     measures: report.measuresToRework.map(({ measure, problems }) => ({ measure, errors: problems })),
+    dynamics: report.dynamics?.okPercent,
   });
 }
 
@@ -563,6 +595,7 @@ async function recordResult(
       mode,
       onTimePercent: report.onTimePercent,
       measures: report.measures,
+      dynamics: report.dynamics,
     });
   });
   if (!entry) return;
@@ -731,7 +764,7 @@ function showPractice(state: PracticeState): void {
   } else if (state.active) {
     const toPlay = state.remaining.map(frenchNoteName).join(' ');
     const wrong = state.lastWrong === undefined ? '' : ` · fausse note : ${frenchNoteName(state.lastWrong)}`;
-    practiceStatus.textContent = `À jouer : ${toPlay}${wrong} · ${counters}`;
+    practiceStatus.textContent = `À jouer : ${toPlay}${wrong} · ${counters}${describeDynamic(state.lastDynamic)}`;
   } else {
     practiceStatus.textContent = `Arrêté · ${counters}`;
   }
@@ -790,10 +823,17 @@ function showTempo(state: TempoState): void {
           : state.active
             ? 'En mesure · '
             : 'Arrêté · ';
-    practiceStatus.textContent = `${prefix}${counters}${state.active ? describeLast(state.last) : ''}`;
+    practiceStatus.textContent = `${prefix}${counters}${state.active ? describeLast(state.last) + describeDynamic(state.lastDynamic) : ''}`;
   }
   showStatus();
 }
+
+// Nuances : jugées si la partition en porte et si le réglage est coché (commun à toutes les partitions).
+const DYNAMICS_KEY = 'pianoApp.dynamics';
+const dynamicsBox = $<HTMLInputElement>('dynamics');
+dynamicsBox.checked = localStorage.getItem(DYNAMICS_KEY) !== 'off';
+dynamicsBox.addEventListener('change', () => localStorage.setItem(DYNAMICS_KEY, dynamicsBox.checked ? 'on' : 'off'));
+practice.dynamicsOf = tempo.dynamicsOf = (note) => (dynamicsBox.checked ? view.dynamicOf(note) : undefined);
 
 // Prises : la dernière de chaque partition est gardée ; la réécoute la rejoue en phase avec la partition.
 const REPLAY_GUIDE_KEY = 'pianoApp.replayGuide';

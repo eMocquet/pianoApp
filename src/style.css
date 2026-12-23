@@ -488,7 +488,7 @@ body:has(.keyboard-dock) {
 
 /* Fenêtre de fin de morceau. */
 .report {
-  width: min(28rem, 90vw);
+  width: min(32rem, 92vw);
   padding: 1.5rem;
   border: none;
   border-radius: 0.6rem;
@@ -530,12 +530,14 @@ body:has(.keyboard-dock) {
 
 .report-actions {
   display: flex;
+  flex-wrap: wrap; /* quatre boutons : retour à la ligne plutôt que déborder sur un écran étroit */
   justify-content: center;
   gap: 0.5rem;
   margin-top: 1.25rem;
 }
 
 .report-actions button {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -910,6 +912,11 @@ body.dropping .library {
 }
 .report-best:empty {
   display: none;
+}
+.report-dynamics {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  color: #3e4c59;
 }
 /* Partition convertie depuis un MIDI. */
 .badge {
