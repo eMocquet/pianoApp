@@ -169,6 +169,7 @@ function renderDays(log: PracticeLog, today: string): void {
             Object.values(detail.scores ?? {}).reduce((a, b) => a + b, 0) && `partitions ${formatPractice(Object.values(detail.scores).reduce((a, b) => a + b, 0))}`,
             detail.reading && `lecture de notes ${formatPractice(detail.reading)}`,
             detail.chords && `accords ${formatPractice(detail.chords)}`,
+            detail.ear && `oreille ${formatPractice(detail.ear)}`,
           ].filter(Boolean)
         : [];
       showTip(event as PointerEvent, `<strong>${dateFormat.format(toDate(day))}</strong><br>${ms ? formatPractice(ms) : 'pas joué'}${parts.length ? `<br><span class="muted">${parts.join(' · ')}</span>` : ''}`);

@@ -50,6 +50,7 @@ app.innerHTML = `
       <a href="#accords">Entraînement aux accords</a>
       <a href="#lecture">Lecture de notes</a>
       <a href="#gammes">Gammes et arpèges</a>
+      <a href="#oreille">Écoute et répète</a>
       <a href="#pratique">Suivi de pratique</a>
       <a href="#depannage">En cas de souci</a>
     </nav>
@@ -79,6 +80,7 @@ app.innerHTML = `
         [ic('chords', 'Accords'), 'entraînement aux accords'],
         [ic('reading', 'Lecture de notes'), 'entraînement à la lecture de notes (voir <a href="#lecture">Lecture de notes</a>)'],
         [ic('scales', 'Gammes et arpèges'), 'exercice de gamme ou d’arpège dans toutes les tonalités, avec les doigtés (voir <a href="#gammes">Gammes et arpèges</a>)'],
+        [ic('ear', 'Écoute et répète'), 'l’app joue une courte phrase, tu la rejoues d’oreille (voir <a href="#oreille">Écoute et répète</a>)'],
         [ic('stats', 'Suivi de pratique'), 'temps joué par jour, jours d’affilée, progression par partition (voir <a href="#pratique">Suivi de pratique</a>)'],
         [ic('pulse', 'Test MIDI'), 'test de la liaison avec le piano'],
         [ic('help', 'Aide'), 'cette page'],
@@ -305,9 +307,21 @@ app.innerHTML = `
       <p>« Travailler en mesure » ou « Mode attente » range l'exercice dans la bibliothèque (œuvre « Gammes et arpèges », une fiche par réglage, retrouvée avec ses scores quand on y revient) et l'ouvre dans l'écran Partition : boucle, <a href="#montee-tempo">montée de tempo</a>, <a href="#nuances">nuances</a> et <a href="#reecoute">réécoute</a> y servent comme pour un morceau.</p>
     </section>
 
+    <section id="oreille">
+      <h2>Écoute et répète</h2>
+      <p>${ic('ear', 'Écoute et répète')} dans la Bibliothèque. « Commencer » : l'accord de la tonalité sonne (repère, une octave plus bas, décochable), puis une courte phrase. Rejoue-la au piano ou sur le clavier à l'écran, note après note : chaque note retrouvée s'affiche dans sa pastille ; une fausse note fait reprendre la phrase au début. Les touches jouées pendant que l'app joue ne comptent pas.</p>
+      <ul>
+        <li><strong>Phrase trouvée</strong> : elle s'affiche sur une portée, puis la suivante arrive seule après 2,5 secondes.</li>
+        <li><strong>Réécouter</strong> (ou Espace) autant de fois que nécessaire, sans pénalité ; <strong>Montrer</strong> donne la solution (portée et touches en bleu), la phrase ne compte alors pas comme trouvée du premier coup ; <strong>Passer</strong> change de phrase.</li>
+        <li><strong>Niveaux</strong> : 1 = 3 notes conjointes sur les cinq premiers degrés, en partant de la tonique ; 2 = 4 notes avec des sauts de tierce ; 3 = 5 notes sur l'octave, sauts jusqu'à la quinte ; 4 = 6 notes autour de la tonique ; 5 = 8 notes sur plus d'une octave. Le niveau monte seul après 6 phrases trouvées du premier coup sur les 8 dernières.</li>
+        <li><strong>Tonalité</strong> : do, sol, fa, ré, si♭ majeur, la, mi, ré mineur (harmonique) ; <strong>tempo</strong> lent, modéré ou allant ; « n'importe quelle octave » pour débuter.</li>
+      </ul>
+      <p>Statistiques et réglages gardés dans le navigateur ; le temps passé compte dans le <a href="#pratique">suivi de pratique</a> (« oreille »).</p>
+    </section>
+
     <section id="pratique">
       <h2>Suivi de pratique</h2>
-      <p>${ic('stats', 'Suivi de pratique')} dans la Bibliothèque. L'app compte le temps passé à jouer, à partir des notes jouées au piano, sur l'écran Partition, la lecture de notes et les accords : entre deux notes à moins de 10 secondes d'écart, tout le temps compte ; après une pause plus longue, le compte reprend à la note suivante. Ouvrir l'app sans jouer ne compte rien, les touches de commande non plus.</p>
+      <p>${ic('stats', 'Suivi de pratique')} dans la Bibliothèque. L'app compte le temps passé à jouer, à partir des notes jouées au piano, sur l'écran Partition, la lecture de notes, les accords et « Écoute et répète » : entre deux notes à moins de 10 secondes d'écart, tout le temps compte ; après une pause plus longue, le compte reprend à la note suivante. Ouvrir l'app sans jouer ne compte rien, les touches de commande non plus.</p>
       <ul>
         <li><strong>Chiffres clés</strong> : aujourd'hui, 7 derniers jours, jours d'affilée (avec le record), depuis le début. Un jour compte pour la série à partir de 5 minutes de jeu ; la série n'est pas perdue avant la fin de la journée.</li>
         <li><strong>Temps joué par jour</strong> : les 30 derniers jours en barres (plus claires sous 5 minutes), avec le détail au survol (partitions, lecture, accords) et les chiffres dans « Voir les chiffres ».</li>

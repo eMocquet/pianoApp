@@ -71,7 +71,7 @@ app.innerHTML = `
   <div class="topbar">
     <header class="toolbar">
       <img class="app-icon" src="${base}icon.svg" alt="" />
-      <h1>Bibliothèque</h1>
+      <h1 class="library-title">Bibliothèque</h1>
       <label class="button primary icon-button" ${labelled('Importer des partitions', `Importer des partitions (${SCORE_EXTENSIONS.join(', ')}) ; sur PC, on peut aussi les glisser ici`)}>
         ${icon('importFile')}
         <input id="import" type="file" accept="${SCORE_EXTENSIONS.join(',')}" multiple hidden />
@@ -92,6 +92,7 @@ app.innerHTML = `
       <a class="button icon-button" href="${base}entrainement.html" ${labelled('Accords', 'Entraînement aux accords')}>${icon('chords')}</a>
       <a class="button icon-button" href="${base}lecture.html" ${labelled('Lecture de notes', 'Entraînement à la lecture de notes : une note sur la portée, à trouver au piano')}>${icon('reading')}</a>
       <a class="button icon-button" href="${base}gammes.html" ${labelled('Gammes et arpèges', 'Gammes et arpèges : exercice généré dans toutes les tonalités, avec les doigtés')}>${icon('scales')}</a>
+      <a class="button icon-button" href="${base}oreille.html" ${labelled('Écoute et répète', 'Écoute et répète : l’app joue une courte phrase, tu la rejoues d’oreille')}>${icon('ear')}</a>
       <a class="button icon-button" href="${base}pratique.html" ${labelled('Suivi de pratique', 'Suivi de pratique : temps joué par jour, jours d’affilée, progression par partition')}>${icon('stats')}</a>
       <a class="button icon-button" href="${base}midi-test.html" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
       <a class="button icon-button" href="${base}aide.html" ${labelled('Aide', "Aide : écrans, imports, sauvegarde, raccourcis, touches de commande (?)")}>${icon('help')}</a>

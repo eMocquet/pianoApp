@@ -1589,3 +1589,46 @@ body.focus-mode .focus-exit:focus-visible {
   border-color: #1f2933;
   color: #fff;
 }
+
+/* Écoute et répète (oreille.html) : une pastille par note de la phrase, nom montré une fois retrouvée. */
+.ear-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.ear-dots li {
+  display: grid;
+  place-items: center;
+  min-width: 3rem;
+  height: 3rem;
+  padding: 0 0.4rem;
+  border: 2px solid #cbd2d9;
+  border-radius: 1.5rem;
+  color: #7b8794;
+  font-weight: 600;
+}
+.ear-dots li.found {
+  border-color: #1e7a46;
+  background: #e3f4ea;
+  color: #1e7a46;
+}
+.ear-staff {
+  max-width: 36rem;
+  margin: 0 auto;
+}
+
+/* Bibliothèque en portrait : le titre laisse sa place aux icônes (la barre reste sur une ligne), mais reste lu. */
+@media (max-width: 860px) {
+  .toolbar .library-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

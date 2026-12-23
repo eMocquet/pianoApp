@@ -8,7 +8,7 @@ import type { MidiInput } from './midi';
  */
 
 /** Ce qui a été pratiqué : une partition (son identifiant), la lecture de notes ou les accords. */
-export type PracticeWhere = { kind: 'score'; id: string } | { kind: 'reading' } | { kind: 'chords' };
+export type PracticeWhere = { kind: 'score'; id: string } | { kind: 'reading' } | { kind: 'chords' } | { kind: 'ear' };
 
 export interface PracticeDay {
   /** Temps total du jour, en ms. */
@@ -17,6 +17,8 @@ export interface PracticeDay {
   scores: Record<string, number>;
   reading?: number;
   chords?: number;
+  /** Écoute et répète (oreille). */
+  ear?: number;
 }
 
 /** Jour (date locale, « 2026-12-23 ») → pratique du jour. */
@@ -60,7 +62,7 @@ export function mergeLogs(base: PracticeLog, other: PracticeLog): PracticeLog {
     const mine = (merged[day] ??= { ms: 0, scores: {} });
     mine.ms = Math.max(mine.ms, theirs.ms ?? 0);
     for (const [id, ms] of Object.entries(theirs.scores ?? {})) mine.scores[id] = Math.max(mine.scores[id] ?? 0, ms);
-    for (const key of ['reading', 'chords'] as const) {
+    for (const key of ['reading', 'chords', 'ear'] as const) {
       if (theirs[key]) mine[key] = Math.max(mine[key] ?? 0, theirs[key]!);
     }
   }
