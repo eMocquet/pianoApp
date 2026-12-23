@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+
+# Fichiers de suivi du projet perso, gardés privés (README.md reste publié)
+RESUME.md
+TODO.md
+HISTORIQUE.md
+JOURNAL.md
