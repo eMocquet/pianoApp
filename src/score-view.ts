@@ -58,6 +58,23 @@ function noteheadsOf(graphicalNotes: GraphicalNote[]): Map<GraphicalNote, Elemen
   return heads;
 }
 
+/** Noms des notes affichés sous les têtes : aucun, en français (do ré mi) ou en anglais (C D E). */
+export type NoteNames = 'off' | 'fr' | 'en';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const NAMES_BY_SEMITONE: Record<NoteNames, Record<number, string>> = {
+  off: {},
+  fr: { 0: 'do', 2: 'ré', 4: 'mi', 5: 'fa', 7: 'sol', 9: 'la', 11: 'si' },
+  en: { 0: 'C', 2: 'D', 4: 'E', 5: 'F', 7: 'G', 9: 'A', 11: 'B' },
+};
+const ACCIDENTAL_SIGNS: Record<number, string> = { [-2]: '𝄫', [-1]: '♭', 0: '', 1: '♯', 2: '𝄪' };
+
+/** Nom écrit d'une note (orthographe de la partition : mi♭ reste mi♭), sans octave. */
+function writtenName(note: Note, names: NoteNames): string {
+  const pitch = note.Pitch;
+  return `${NAMES_BY_SEMITONE[names][pitch.FundamentalNote]}${ACCIDENTAL_SIGNS[Math.round(pitch.AccidentalHalfTones)] ?? ''}`;
+}
+
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2;
 const ZOOM_STEP = 0.1;
@@ -71,12 +88,15 @@ export class ScoreView {
   private loaded = false;
   /** Couleurs posées, retenues sur les notes de la partition et repeintes après chaque rendu (zoom, redimensionnement). */
   private readonly marks = new Map<Note, NoteMark>();
+  private noteNames: NoteNames = 'off';
+  private readonly container: HTMLElement;
 
   /** `compact` : sans titre, compositeur ni curseur (accord isolé du mode entraînement). */
   constructor(
     container: HTMLElement,
     private readonly options: { compact?: boolean } = {},
   ) {
+    this.container = container;
     const full = !options.compact;
     this.osmd = new OpenSheetMusicDisplay(container, {
       autoResize: true,
@@ -88,7 +108,10 @@ export class ScoreView {
       drawMeasureNumbers: full,
       followCursor: full,
       // Un rendu recrée tous les dessins, y compris ceux qu'OSMD lance seul (autoResize) : on repeint les couleurs.
-      onRender: () => this.repaintMarks(),
+      onRender: () => {
+        this.repaintMarks();
+        this.drawNoteNames();
+      },
     });
   }
 
@@ -147,6 +170,55 @@ export class ScoreView {
   clearMarks(): void {
     for (const note of this.marks.keys()) this.paint(note, undefined);
     this.marks.clear();
+  }
+
+  get noteNamesMode(): NoteNames {
+    return this.noteNames;
+  }
+
+  /** Affiche ou masque les noms des notes sous les têtes (redessinés après chaque rendu). */
+  setNoteNames(names: NoteNames): void {
+    this.noteNames = names;
+    if (this.loaded) this.drawNoteNames();
+  }
+
+  /** Écrit les noms des notes dans le SVG de la partition, taille proportionnelle à la tête de note. */
+  private drawNoteNames(): void {
+    for (const label of this.container.querySelectorAll('.note-name')) label.remove();
+    if (this.noteNames === 'off' || !this.osmd.GraphicSheet) return;
+    for (const measures of this.osmd.GraphicSheet.MeasureList) {
+      for (const measure of measures) {
+        for (const staffEntry of measure?.staffEntries ?? []) {
+          for (const voiceEntry of staffEntry.graphicalVoiceEntries) {
+            const heads = noteheadsOf(voiceEntry.notes);
+            const named = voiceEntry.notes
+              .filter((graphicalNote) => !graphicalNote.sourceNote.isRest() && graphicalNote.sourceNote.PrintObject)
+              .map((graphicalNote) => ({ head: heads.get(graphicalNote), midi: midiOf(graphicalNote), note: graphicalNote.sourceNote }))
+              .filter((entry): entry is { head: SVGGraphicsElement; midi: number; note: Note } => entry.head instanceof SVGGraphicsElement)
+              .sort((a, b) => b.midi - a.midi); // du plus aigu au plus grave, comme on lit l'accord
+            if (named.length === 0) continue;
+            // Sous la tête la plus grave : une ligne par note (un nom posé sous chaque tête chevaucherait la suivante).
+            const lowest = named[named.length - 1].head;
+            named.forEach((entry, line) => this.addLabel(lowest, writtenName(entry.note, this.noteNames), line));
+          }
+        }
+      }
+    }
+  }
+
+  /** Écrit un nom sous une tête de note, à la ligne `line` (0 = juste sous la tête). */
+  private addLabel(head: SVGGraphicsElement, name: string, line: number): void {
+    const svg = head.ownerSVGElement;
+    if (!svg) return;
+    const box = head.getBBox();
+    const size = box.height * 0.95;
+    const label = document.createElementNS(SVG_NS, 'text');
+    label.textContent = name;
+    label.classList.add('note-name');
+    label.setAttribute('x', String(box.x + box.width / 2));
+    label.setAttribute('y', String(box.y + box.height + size * (0.85 + line)));
+    label.setAttribute('font-size', String(size));
+    svg.append(label);
   }
 
   private repaintMarks(): void {

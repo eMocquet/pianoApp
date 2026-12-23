@@ -307,3 +307,16 @@ body:has(.keyboard-dock) {
   fill: #9aa5b1;
   pointer-events: none;
 }
+
+/* Noms des notes écrits sous les têtes, avec un liseré blanc pour rester lisibles sur les lignes de la portée. */
+.note-name {
+  fill: #2f6fd6;
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}

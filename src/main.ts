@@ -2,7 +2,7 @@ import './style.css';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { VirtualKeyboard } from './keyboard';
 import { Practice, type PracticeState } from './practice';
-import { ScoreView, type RenderTimings } from './score-view';
+import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
 
 const SAMPLE_URL = `${import.meta.env.BASE_URL}samples/exercice-do-majeur.musicxml`;
 
@@ -25,12 +25,13 @@ app.innerHTML = `
     <button id="zoom-out" type="button" title="Zoom arrière (-)">−</button>
     <span id="zoom" class="value"></span>
     <button id="zoom-in" type="button" title="Zoom avant (+)">+</button>
+    <button id="names" type="button" title="Noms des notes sous les têtes (N)"></button>
     <span class="separator"></span>
-    <button id="connect" type="button">Connecter le piano</button>
+    <button id="connect" type="button" title="Connecter le piano (MIDI)">Piano</button>
     <button id="practice" type="button" disabled>Mode attente</button>
     <span class="separator"></span>
-    <a class="button" href="${import.meta.env.BASE_URL}entrainement.html">Entraînement</a>
-    <a class="button" href="${import.meta.env.BASE_URL}midi-test.html">Test MIDI</a>
+    <a class="button" href="${import.meta.env.BASE_URL}entrainement.html" title="Entraînement aux accords">Accords</a>
+    <a class="button" href="${import.meta.env.BASE_URL}midi-test.html" title="Test de la liaison MIDI">MIDI</a>
   </header>
   <p id="status" class="status" role="status"></p>
   <p id="practice-status" class="status practice-status" role="status" hidden></p>
@@ -48,6 +49,24 @@ const practiceButton = $<HTMLButtonElement>('practice');
 const practiceStatus = $<HTMLParagraphElement>('practice-status');
 const practice = new Practice(view, midi, showPractice);
 const keyboard = new VirtualKeyboard($<HTMLElement>('keyboard'));
+
+// Noms des notes : non → do ré mi → C D E, choix gardé d'une visite à l'autre.
+const NAMES_KEY = 'pianoApp.noteNames';
+const NAMES_CYCLE: NoteNames[] = ['off', 'fr', 'en'];
+const NAMES_LABELS: Record<NoteNames, string> = { off: 'Noms : non', fr: 'do ré mi', en: 'C D E' };
+const namesButton = $<HTMLButtonElement>('names');
+function applyNoteNames(names: NoteNames): void {
+  view.setNoteNames(names);
+  namesButton.textContent = NAMES_LABELS[names];
+  namesButton.classList.toggle('active', names !== 'off');
+  localStorage.setItem(NAMES_KEY, names);
+}
+function cycleNoteNames(): void {
+  applyNoteNames(NAMES_CYCLE[(NAMES_CYCLE.indexOf(view.noteNamesMode) + 1) % NAMES_CYCLE.length]);
+}
+namesButton.addEventListener('click', cycleNoteNames);
+const savedNames = localStorage.getItem(NAMES_KEY) as NoteNames | null;
+applyNoteNames(savedNames && NAMES_CYCLE.includes(savedNames) ? savedNames : 'off');
 
 /**
  * Touches à jouer : en mode attente, celles qui restent à trouver, une touche enfoncée étant juste si elle fait partie
@@ -176,6 +195,8 @@ const keys: Record<string, () => void> = {
   Home: actions.reset,
   '+': actions['zoom-in'],
   '-': actions['zoom-out'],
+  n: cycleNoteNames,
+  N: cycleNoteNames,
 };
 document.addEventListener('keydown', (event) => {
   const action = keys[event.key];
