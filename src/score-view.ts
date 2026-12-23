@@ -1,4 +1,4 @@
-import { OpenSheetMusicDisplay, type GraphicalNote, type Note } from 'opensheetmusicdisplay';
+import { OpenSheetMusicDisplay, type GraphicalNote, type GraphicalVoiceEntry, type Note } from 'opensheetmusicdisplay';
 
 /** Durées mesurées au dernier chargement, pour juger des performances (notamment sur la Tab A8). */
 export interface RenderTimings {
@@ -6,10 +6,24 @@ export interface RenderTimings {
   renderMs: number;
 }
 
+/** Main qui joue une note : portée du haut (droite) ou du bas (gauche) d'un instrument à deux portées. */
+export type Hand = 'right' | 'left';
+
+/** Main d'une note ; undefined hors d'un instrument à deux portées (partition à une portée, autres instruments). */
+export function handOf(note: Note): Hand | undefined {
+  const staff = note.ParentStaff;
+  const staves = staff?.ParentInstrument?.Staves ?? [];
+  if (staves.length !== 2) return undefined;
+  return staves.indexOf(staff) === 0 ? 'right' : 'left';
+}
+
+const HAND_CLASSES: Record<Hand, string> = { right: 'hand-right', left: 'hand-left' };
+
 /** Une note à jouer sous le curseur. */
 export interface StepNote {
   /** Numéro MIDI (do central = 60). */
   midi: number;
+  hand?: Hand;
   /** La note de la partition, qui survit aux nouveaux rendus (contrairement à son dessin) : c'est elle qu'on colore. */
   note: Note;
 }
@@ -89,6 +103,7 @@ export class ScoreView {
   /** Couleurs posées, retenues sur les notes de la partition et repeintes après chaque rendu (zoom, redimensionnement). */
   private readonly marks = new Map<Note, NoteMark>();
   private noteNames: NoteNames = 'off';
+  private handColors = false;
   private readonly container: HTMLElement;
 
   /** `compact` : sans titre, compositeur ni curseur (accord isolé du mode entraînement). */
@@ -109,6 +124,7 @@ export class ScoreView {
       followCursor: full,
       // Un rendu recrée tous les dessins, y compris ceux qu'OSMD lance seul (autoResize) : on repeint les couleurs.
       onRender: () => {
+        this.paintHands();
         this.repaintMarks();
         this.drawNoteNames();
       },
@@ -157,7 +173,11 @@ export class ScoreView {
     return this.osmd.cursor
       .GNotesUnderCursor()
       .filter((graphicalNote) => isPlayable(graphicalNote.sourceNote))
-      .map((graphicalNote) => ({ midi: midiOf(graphicalNote), note: graphicalNote.sourceNote }));
+      .map((graphicalNote) => ({
+        midi: midiOf(graphicalNote),
+        hand: handOf(graphicalNote.sourceNote),
+        note: graphicalNote.sourceNote,
+      }));
   }
 
   /** Colore une note (remplace sa couleur précédente) ; la couleur est gardée après un nouveau rendu. */
@@ -185,24 +205,48 @@ export class ScoreView {
   /** Écrit les noms des notes dans le SVG de la partition, taille proportionnelle à la tête de note. */
   private drawNoteNames(): void {
     for (const label of this.container.querySelectorAll('.note-name')) label.remove();
-    if (this.noteNames === 'off' || !this.osmd.GraphicSheet) return;
-    for (const measures of this.osmd.GraphicSheet.MeasureList) {
+    if (this.noteNames === 'off') return;
+    for (const voiceEntry of this.drawnVoiceEntries()) {
+      const heads = noteheadsOf(voiceEntry.notes);
+      const named = voiceEntry.notes
+        .filter((graphicalNote) => !graphicalNote.sourceNote.isRest() && graphicalNote.sourceNote.PrintObject)
+        .map((graphicalNote) => ({ head: heads.get(graphicalNote), midi: midiOf(graphicalNote), note: graphicalNote.sourceNote }))
+        .filter((entry): entry is { head: SVGGraphicsElement; midi: number; note: Note } => entry.head instanceof SVGGraphicsElement)
+        .sort((a, b) => b.midi - a.midi); // du plus aigu au plus grave, comme on lit l'accord
+      if (named.length === 0) continue;
+      // Sous la tête la plus grave : une ligne par note (un nom posé sous chaque tête chevaucherait la suivante).
+      const lowest = named[named.length - 1].head;
+      named.forEach((entry, line) => this.addLabel(lowest, writtenName(entry.note, this.noteNames), line));
+    }
+  }
+
+  /** Toutes les entrées de voix dessinées (une note ou un accord, ou un silence, d'une voix à un instant). */
+  private *drawnVoiceEntries(): Generator<GraphicalVoiceEntry> {
+    for (const measures of this.osmd.GraphicSheet?.MeasureList ?? []) {
       for (const measure of measures) {
-        for (const staffEntry of measure?.staffEntries ?? []) {
-          for (const voiceEntry of staffEntry.graphicalVoiceEntries) {
-            const heads = noteheadsOf(voiceEntry.notes);
-            const named = voiceEntry.notes
-              .filter((graphicalNote) => !graphicalNote.sourceNote.isRest() && graphicalNote.sourceNote.PrintObject)
-              .map((graphicalNote) => ({ head: heads.get(graphicalNote), midi: midiOf(graphicalNote), note: graphicalNote.sourceNote }))
-              .filter((entry): entry is { head: SVGGraphicsElement; midi: number; note: Note } => entry.head instanceof SVGGraphicsElement)
-              .sort((a, b) => b.midi - a.midi); // du plus aigu au plus grave, comme on lit l'accord
-            if (named.length === 0) continue;
-            // Sous la tête la plus grave : une ligne par note (un nom posé sous chaque tête chevaucherait la suivante).
-            const lowest = named[named.length - 1].head;
-            named.forEach((entry, line) => this.addLabel(lowest, writtenName(entry.note, this.noteNames), line));
-          }
-        }
+        for (const staffEntry of measure?.staffEntries ?? []) yield* staffEntry.graphicalVoiceEntries;
       }
+    }
+  }
+
+  get handColorsOn(): boolean {
+    return this.handColors;
+  }
+
+  /** Colore les notes selon la main qui les joue (portée du haut ou du bas). */
+  setHandColors(on: boolean): void {
+    this.handColors = on;
+    if (this.loaded) this.paintHands();
+  }
+
+  private paintHands(): void {
+    for (const voiceEntry of this.drawnVoiceEntries()) {
+      const first = voiceEntry.notes[0] as DrawnNote | undefined;
+      const group = first?.getSVGGElement?.();
+      if (!first || !group) continue;
+      group.classList.remove(...Object.values(HAND_CLASSES));
+      const hand = handOf(first.sourceNote);
+      if (this.handColors && hand) group.classList.add(HAND_CLASSES[hand]);
     }
   }
 

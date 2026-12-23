@@ -16,6 +16,8 @@ const isBlack = (midi: number) => BLACK_PITCH_CLASSES.has(midi % 12);
 export interface KeyboardState {
   /** Touches à jouer (bleu). */
   expected?: number[];
+  /** Main qui doit jouer chaque touche à jouer : sa couleur remplace le bleu (couleur par main). */
+  hands?: Map<number, 'right' | 'left'>;
   /** Touches enfoncées en ce moment. */
   pressed?: number[];
   /**
@@ -57,13 +59,17 @@ export class VirtualKeyboard {
     container.append(svg);
   }
 
-  update({ expected = [], pressed = [], isCorrect }: KeyboardState): void {
+  update({ expected = [], hands, pressed = [], isCorrect }: KeyboardState): void {
     const expectedSet = new Set(expected);
     const pressedSet = new Set(pressed);
     const judge = isCorrect ?? (expectedSet.size ? (midi: number) => expectedSet.has(midi) : undefined);
     for (const [midi, key] of this.keys) {
       const down = pressedSet.has(midi);
-      key.classList.toggle('expected', expectedSet.has(midi) && !down);
+      const toPlay = expectedSet.has(midi) && !down;
+      const hand = toPlay ? hands?.get(midi) : undefined;
+      key.classList.toggle('expected', toPlay && !hand);
+      key.classList.toggle('expected-right', hand === 'right');
+      key.classList.toggle('expected-left', hand === 'left');
       key.classList.toggle('pressed', down && !judge);
       key.classList.toggle('correct', down && !!judge?.(midi));
       key.classList.toggle('wrong', down && !!judge && !judge(midi));

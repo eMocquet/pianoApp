@@ -26,6 +26,7 @@ app.innerHTML = `
     <span id="zoom" class="value"></span>
     <button id="zoom-in" type="button" title="Zoom avant (+)">+</button>
     <button id="names" type="button" title="Noms des notes sous les têtes (N)"></button>
+    <button id="hands" type="button" title="Couleur par main : droite en bleu, gauche en violet (M)">Mains</button>
     <span class="separator"></span>
     <button id="connect" type="button" title="Connecter le piano (MIDI)">Piano</button>
     <button id="practice" type="button" disabled>Mode attente</button>
@@ -65,6 +66,20 @@ function cycleNoteNames(): void {
   applyNoteNames(NAMES_CYCLE[(NAMES_CYCLE.indexOf(view.noteNamesMode) + 1) % NAMES_CYCLE.length]);
 }
 namesButton.addEventListener('click', cycleNoteNames);
+
+// Couleur par main, choix gardé d'une visite à l'autre.
+const HANDS_KEY = 'pianoApp.handColors';
+const handsButton = $<HTMLButtonElement>('hands');
+function applyHandColors(on: boolean): void {
+  view.setHandColors(on);
+  handsButton.classList.toggle('active', on);
+  handsButton.setAttribute('aria-pressed', String(on));
+  localStorage.setItem(HANDS_KEY, on ? 'on' : 'off');
+  refreshKeyboard();
+}
+const toggleHandColors = () => applyHandColors(!view.handColorsOn);
+handsButton.addEventListener('click', toggleHandColors);
+applyHandColors(localStorage.getItem(HANDS_KEY) === 'on');
 const savedNames = localStorage.getItem(NAMES_KEY) as NoteNames | null;
 applyNoteNames(savedNames && NAMES_CYCLE.includes(savedNames) ? savedNames : 'off');
 
@@ -74,11 +89,16 @@ applyNoteNames(savedNames && NAMES_CYCLE.includes(savedNames) ? savedNames : 'of
  */
 function refreshKeyboard(): void {
   const state = practice.state;
+  const step = view.currentStep();
+  // Couleur par main : chaque touche à jouer prend la couleur de la main qui la joue.
+  const hands = view.handColorsOn
+    ? new Map(step.flatMap((note) => (note.hand ? [[note.midi, note.hand] as const] : [])))
+    : undefined;
   if (state.active && !state.finished) {
-    const step = new Set(state.stepNotes);
-    keyboard.update({ expected: state.remaining, pressed: midi.pressedNotes, isCorrect: (note) => step.has(note) });
+    const inStep = new Set(state.stepNotes);
+    keyboard.update({ expected: state.remaining, hands, pressed: midi.pressedNotes, isCorrect: (note) => inStep.has(note) });
   } else {
-    keyboard.update({ expected: view.currentStep().map((note) => note.midi), pressed: midi.pressedNotes });
+    keyboard.update({ expected: step.map((note) => note.midi), hands, pressed: midi.pressedNotes });
   }
 }
 midi.onEvent(refreshKeyboard);
@@ -197,6 +217,8 @@ const keys: Record<string, () => void> = {
   '-': actions['zoom-out'],
   n: cycleNoteNames,
   N: cycleNoteNames,
+  m: toggleHandColors,
+  M: toggleHandColors,
 };
 document.addEventListener('keydown', (event) => {
   const action = keys[event.key];
