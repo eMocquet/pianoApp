@@ -59,9 +59,14 @@ export function icon(name: IconName): string {
 
 /** Met l'icône dans le bouton, avec son nom lisible (lecteur d'écran) et, s'il n'y en a pas, l'infobulle. */
 export function setIcon(element: HTMLElement, name: IconName, label: string, title = label): void {
-  element.innerHTML = icon(name);
-  element.setAttribute('aria-label', label);
-  element.title = title;
+  // Appelé très souvent (le bouton Lecture à chaque note jouée) : l'icône n'est redessinée que si elle change. La
+  // remplacer pendant un appui faisait perdre le clic (l'élément touché n'existait plus au relâchement).
+  if (element.dataset.icon !== name) {
+    element.innerHTML = icon(name);
+    element.dataset.icon = name;
+  }
+  if (element.getAttribute('aria-label') !== label) element.setAttribute('aria-label', label);
+  if (element.title !== title) element.title = title;
   element.classList.add('icon-button');
 }
 

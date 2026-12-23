@@ -4,23 +4,31 @@ import type { MidiEvent, MidiInput } from './midi';
 export type PianoCommand = 'previous' | 'restart' | 'next' | 'exercise' | 'play' | 'loop' | 'keyboard' | 'focus' | 'weak';
 
 /** Commandes dans l'ordre des touches blanches qui suivent la touche de commande (1re, 2e…). */
-export const COMMANDS: { command: PianoCommand; label: string }[] = [
-  { command: 'previous', label: 'mesure précédente' },
-  { command: 'restart', label: 'recommencer' },
-  { command: 'next', label: 'mesure suivante' },
-  { command: 'exercise', label: 'exercice (démarrer, arrêter)' },
-  { command: 'play', label: 'lecture ou pause' },
-  { command: 'loop', label: 'boucle sur la mesure (ou la retirer)' },
-  { command: 'keyboard', label: 'clavier à l’écran (afficher, masquer)' },
-  { command: 'focus', label: 'mode concentration (partition seule, ou retour)' },
-  { command: 'weak', label: 'points faibles (boucle sur les mesures les plus ratées)' },
+export const COMMANDS: { command: PianoCommand; label: string; short: string }[] = [
+  { command: 'previous', label: 'mesure précédente', short: '◀ mesure' },
+  { command: 'restart', label: 'recommencer', short: 'recommencer' },
+  { command: 'next', label: 'mesure suivante', short: 'mesure ▶' },
+  { command: 'exercise', label: 'exercice (démarrer, arrêter)', short: 'exercice' },
+  { command: 'play', label: 'lecture ou pause', short: 'lecture' },
+  { command: 'loop', label: 'boucle sur la mesure (ou la retirer)', short: 'boucle' },
+  { command: 'keyboard', label: 'clavier à l’écran (afficher, masquer)', short: 'clavier' },
+  { command: 'focus', label: 'mode concentration (partition seule, ou retour)', short: 'concentration' },
+  { command: 'weak', label: 'points faibles (boucle sur les mesures les plus ratées)', short: 'points faibles' },
 ];
 
 /** Touche de commande par défaut : la0, la plus grave d'un piano de 88 touches. */
 export const DEFAULT_COMMAND_KEY = 21;
 
+/** Clé de localStorage de la touche de commande choisie (réglages de l'écran Partition). */
+export const COMMAND_KEY_STORAGE = 'pianoApp.commandKey';
+
+/** Touche de commande choisie, sinon celle par défaut. */
+export function savedCommandKey(): number {
+  return Number(localStorage.getItem(COMMAND_KEY_STORAGE)) || DEFAULT_COMMAND_KEY;
+}
+
 const WHITE = new Set([0, 2, 4, 5, 7, 9, 11]);
-const isWhite = (note: number) => WHITE.has(note % 12);
+export const isWhite = (note: number) => WHITE.has(note % 12);
 
 /** Commande donnée par `note` jouée pendant que `key` est tenue : la n-ième touche blanche au-dessus de `key`. */
 export function commandFor(key: number, note: number): PianoCommand | undefined {

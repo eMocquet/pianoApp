@@ -1,7 +1,8 @@
 import './style.css';
 import { icon, labelled, type IconName } from './icons';
 import { frenchNoteName } from './midi';
-import { COMMANDS, DEFAULT_COMMAND_KEY, keyFor } from './piano-commands';
+import { COMMANDS, DEFAULT_COMMAND_KEY, keyFor, savedCommandKey } from './piano-commands';
+import { commandKeyboardSvg } from './command-keyboard';
 
 /**
  * Aide de l'app (aide.html) : mode d'emploi de chaque écran, des imports et exports, des raccourcis clavier et des
@@ -12,11 +13,14 @@ const base = import.meta.env.BASE_URL;
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Élément #app introuvable');
 
-const commandKey = frenchNoteName(DEFAULT_COMMAND_KEY);
+// Touche de commande choisie dans les réglages (la0 par défaut) : la miniature et le tableau la suivent.
+const myKey = savedCommandKey();
+const commandKey = frenchNoteName(myKey);
+const defaultKey = frenchNoteName(DEFAULT_COMMAND_KEY);
 const ordinal = (rank: number) => `${rank}<sup>${rank === 1 ? 're' : 'e'}</sup>`;
 const commandRows = COMMANDS.map(
   ({ command, label }, index) =>
-    `<tr><td>${ordinal(index + 1)} blanche au-dessus</td><td><kbd>${commandKey}</kbd> + <kbd>${frenchNoteName(keyFor(DEFAULT_COMMAND_KEY, command))}</kbd></td><td>${label}</td></tr>`,
+    `<tr><td>${ordinal(index + 1)} blanche au-dessus</td><td><kbd>${commandKey}</kbd> + <kbd>${frenchNoteName(keyFor(myKey, command))}</kbd></td><td>${label}</td></tr>`,
 ).join('');
 
 const keys = (rows: [string, string][]) =>
@@ -191,8 +195,9 @@ app.innerHTML = `
 
     <section id="commandes">
       <h2>Touches de commande du piano</h2>
-      <p>Pour ne pas lâcher le piano : <strong>tenir la touche de commande</strong> (${commandKey} par défaut, la plus grave du clavier) puis enfoncer une <strong>touche blanche au-dessus</strong>. Ces touches ne sont ni jouées ni jugées. Activables et réglables dans ${ic('settings', 'Réglages')} (menu ${icon('menu')}) de l'écran Partition.</p>
-      <table class="help-table"><thead><tr><th>Touche blanche</th><th>Avec la touche par défaut</th><th>Commande</th></tr></thead><tbody>${commandRows}</tbody></table>
+      <p>Pour ne pas lâcher le piano : <strong>tenir la touche de commande</strong> (${defaultKey} par défaut, la plus grave du clavier${myKey === DEFAULT_COMMAND_KEY ? '' : ` ; ici ${commandKey}, choisie dans les réglages`}) puis enfoncer une <strong>touche blanche au-dessus</strong>. Ces touches ne sont ni jouées ni jugées. Activables et réglables dans ${ic('settings', 'Réglages')} (menu ${icon('menu')}) de l'écran Partition.</p>
+      <figure class="command-figure">${commandKeyboardSvg(myKey)}<figcaption>Tenir la touche orange, puis enfoncer la touche numérotée de la commande voulue.</figcaption></figure>
+      <table class="help-table"><thead><tr><th>Touche blanche</th><th>Combinaison</th><th>Commande</th></tr></thead><tbody>${commandRows}</tbody></table>
       <p>Les sauts de mesure suivent l'ordre de jeu (reprises, 1re/2e fois, D.S. al Coda).</p>
     </section>
 

@@ -903,8 +903,25 @@ svg .note-selected,
 /* Touches de commande du piano : aide sur toute la largeur de la barre des réglages. */
 .subbar .command-help {
   flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1rem;
   margin: 0;
   font-size: 0.85rem;
+}
+.subbar .command-help .command-keyboard {
+  height: 4.5rem;
+  width: auto;
+}
+.subbar .command-help b {
+  display: inline-block;
+  min-width: 1.15rem;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #fff;
+  text-align: center;
+  font-size: 0.75rem;
 }
 
 .subbar .command-help[hidden] {
@@ -1094,6 +1111,8 @@ body.keyboard-hidden .keyboard-dock {
 .icon {
   display: block;
   flex: none;
+  /* Les appuis vont toujours au bouton, jamais au dessin (qui peut être remplacé quand le bouton change d'état). */
+  pointer-events: none;
 }
 .icon-badge {
   font-size: 0.8rem;
@@ -1239,4 +1258,41 @@ body.focus-mode .focus-exit:focus-visible {
   width: 100%;
   height: auto;
   transform: none !important;
+}
+
+/* Miniature du clavier des touches de commande (aide, réglages de l'écran Partition). */
+.command-keyboard {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  font-family: system-ui, sans-serif;
+}
+.command-keyboard text {
+  text-anchor: middle;
+}
+.command-keyboard .ck-note {
+  font-size: 11px;
+  fill: #52606d;
+}
+.command-keyboard .ck-rank {
+  font-size: 13px;
+  font-weight: 700;
+  fill: #fff;
+}
+.command-keyboard .ck-held {
+  font-size: 11px;
+  font-weight: 700;
+  fill: #1f2933;
+}
+.command-keyboard .ck-label {
+  font-size: 13px;
+  text-anchor: start;
+  fill: currentColor;
+}
+.command-figure {
+  margin: 0.5rem 0 1rem;
+}
+.command-figure figcaption {
+  font-size: 0.9rem;
+  color: #52606d;
 }

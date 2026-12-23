@@ -5,7 +5,8 @@ import { icon, labelled, setIcon } from './icons';
 import { Player, type MyHands, type PlayerState } from './player';
 import { Practice, type PracticeReport, type PracticeState } from './practice';
 import { Metronome, SoundChooser } from './sound';
-import { COMMANDS, DEFAULT_COMMAND_KEY, PianoCommands, keyFor, type PianoCommand } from './piano-commands';
+import { COMMANDS, COMMAND_KEY_STORAGE, PianoCommands, savedCommandKey, type PianoCommand } from './piano-commands';
+import { commandKeyboardSvg } from './command-keyboard';
 import { TempoPractice, type TempoReport, type TempoState } from './tempo-practice';
 import { DEFAULT_LADDER, nextTempo } from './tempo-ladder';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
@@ -809,14 +810,14 @@ const zoom = (change: () => void) => () => {
 
 // Touches de commande du piano : tenir la touche de commande (la0 par défaut), puis une touche blanche au-dessus.
 const COMMANDS_KEY = 'pianoApp.pianoCommands';
-const COMMAND_KEY_KEY = 'pianoApp.commandKey';
+const COMMAND_KEY_KEY = COMMAND_KEY_STORAGE;
 const RESTART_KEY = 'pianoApp.restartOnWrong';
 const commands = new PianoCommands(midi, (command) => void runCommand(command));
 const commandsBox = $<HTMLInputElement>('piano-commands');
 const commandKeyButton = $<HTMLButtonElement>('command-key');
 const restartBox = $<HTMLInputElement>('restart-on-wrong');
 commands.enabled = commandsBox.checked = localStorage.getItem(COMMANDS_KEY) !== 'off';
-commands.commandKey = Number(localStorage.getItem(COMMAND_KEY_KEY)) || DEFAULT_COMMAND_KEY;
+commands.commandKey = savedCommandKey();
 practice.restartOnWrong = restartBox.checked = localStorage.getItem(RESTART_KEY) === 'on';
 
 function showCommands(): void {
@@ -825,9 +826,9 @@ function showCommands(): void {
   commandKeyButton.classList.toggle('active', commands.isLearning);
   const help = $('command-help');
   help.hidden = !commands.enabled;
-  help.textContent =
-    `Tenir ${frenchNoteName(key)} puis : ` +
-    COMMANDS.map(({ command, label }) => `${frenchNoteName(keyFor(key, command))} ${label}`).join(' · ');
+  // Miniature du clavier : la touche à tenir et les touches numérotées, avec leur commande.
+  const legend = COMMANDS.map(({ short }, index) => `<b>${index + 1}</b> ${short}`).join(' · ');
+  help.innerHTML = `${commandKeyboardSvg(key, { labels: false })}<span>Tenir <strong>${frenchNoteName(key)}</strong> (en orange) puis la touche numérotée :<br>${legend}</span>`;
 }
 commandsBox.addEventListener('change', () => {
   commands.enabled = commandsBox.checked;
