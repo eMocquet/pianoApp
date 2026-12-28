@@ -42,6 +42,8 @@ export interface PlayerState {
   playing: boolean;
   /** Notes qui sonnent en ce moment (pour le clavier virtuel). */
   sounding: number[];
+  /** Main de chacune de ces notes, quand la partition a deux portées (couleur par main du clavier). */
+  hands: Map<number, Hand>;
 }
 
 /**
@@ -57,6 +59,7 @@ export class Player {
   private stepDone = false;
   private sound?: SoundOutput;
   private readonly sounding = new Map<number, number>();
+  private readonly soundingHands = new Map<number, Hand>();
   private readonly uiTimers = new Set<number>();
   /** Mains jouées par l'utilisateur pendant la lecture : l'app ne fait sonner que les autres. */
   myHands: MyHands = 'both';
@@ -82,7 +85,11 @@ export class Player {
   ) {}
 
   get state(): PlayerState {
-    return { playing: this.playing, sounding: [...this.sounding.keys()].sort((a, b) => a - b) };
+    return {
+      playing: this.playing,
+      sounding: [...this.sounding.keys()].sort((a, b) => a - b),
+      hands: new Map(this.soundingHands),
+    };
   }
 
   /**
@@ -121,6 +128,7 @@ export class Player {
     this.uiTimers.clear();
     this.sound?.allOff();
     this.sounding.clear();
+    this.soundingHands.clear();
     this.notify();
   }
 
@@ -149,10 +157,11 @@ export class Player {
     const notes =
       this.myHands === 'both' && !this.accompanyOnly ? step : step.filter((note) => !isMine(note.hand, this.myHands));
     if (this.sound) {
-      for (const { midi, start, end } of playNotes(this.sound, notes, at, msPerWhole)) {
-        this.later(() => this.setSounding(midi, end), start);
+      playNotes(this.sound, notes, at, msPerWhole).forEach(({ midi, start, end }, index) => {
+        const hand = notes[index].hand;
+        this.later(() => this.setSounding(midi, end, hand), start);
         this.later(() => this.clearSounding(midi, end), end);
-      }
+      });
       // Partition en sourdine sous une réécoute : pas affichée sur le clavier (il montre la prise).
       if (this.accompanyOnly && this.guideVelocity) {
         const guide = step.filter((note) => isMine(note.hand, this.myHands));
@@ -168,13 +177,18 @@ export class Player {
     this.notify();
   }
 
-  private setSounding(midi: number, end: number): void {
+  private setSounding(midi: number, end: number, hand: Hand | undefined): void {
     this.sounding.set(midi, end);
+    if (hand) this.soundingHands.set(midi, hand);
+    else this.soundingHands.delete(midi);
     this.notify();
   }
 
   private clearSounding(midi: number, end: number): void {
-    if (this.sounding.get(midi) === end) this.sounding.delete(midi);
+    if (this.sounding.get(midi) === end) {
+      this.sounding.delete(midi);
+      this.soundingHands.delete(midi);
+    }
     this.notify();
   }
 

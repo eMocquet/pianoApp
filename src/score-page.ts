@@ -435,7 +435,9 @@ function refreshKeyboard(): void {
     return;
   }
   if (player.state.playing) {
-    keyboard.update({ expected: player.state.sounding, pressed: midi.pressedNotes });
+    // Couleur par main : chaque note qui sonne prend la couleur de la main qui la joue.
+    const { sounding, hands } = player.state;
+    keyboard.update({ expected: sounding, hands: view.handColorsOn ? hands : undefined, pressed: midi.pressedNotes });
     return;
   }
   const state = practice.state;
