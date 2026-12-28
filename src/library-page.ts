@@ -13,6 +13,7 @@ import {
   setMidiOptions,
   exportLibrary,
   importScore,
+  outOfRangeText,
   listScores,
   protectStorage,
   rateOldConversions,
@@ -949,12 +950,14 @@ async function importFiles(files: File[], ignored = 0): Promise<void> {
   const converted: ScoreEntry[] = [];
   const duplicates: string[] = [];
   const errors: string[] = [];
+  const outOfRange: string[] = [];
   for (const [index, file] of files.entries()) {
     showMessage(`Import ${index + 1} / ${files.length} : ${file.name}…`);
     const result = await importScore(file);
     if (result.status === 'added') {
       added.push(result.entry.title);
       if (result.entry.source === 'midi') converted.push(result.entry);
+      if (result.outOfRange) outOfRange.push(`« ${result.entry.title} » : ${outOfRangeText(result.outOfRange)}`);
     }
     else if (result.status === 'duplicate') duplicates.push(`${file.name} (déjà là : « ${result.entry.title} »)`);
     else errors.push(`${file.name} : ${result.message}`);
@@ -962,9 +965,10 @@ async function importFiles(files: File[], ignored = 0): Promise<void> {
   const parts = [];
   if (added.length) parts.push(`${plural(added.length, 'partition')} ${added.length > 1 ? 'ajoutées' : 'ajoutée'} : ${added.map((title) => `« ${title} »`).join(', ')}`);
   if (duplicates.length) parts.push(`déjà dans la bibliothèque : ${duplicates.join(', ')}`);
+  if (outOfRange.length) parts.push(`à vérifier : ${outOfRange.join(' ; ')}`);
   if (errors.length) parts.push(`illisible${errors.length > 1 ? 's' : ''} : ${errors.join(' ; ')}`);
   if (ignored) parts.push(`${plural(ignored, 'fichier')} d'un autre format ignoré${ignored > 1 ? 's' : ''}`);
-  showMessage(`${parts.join(' · ')}.`, errors.length > 0);
+  showMessage(`${parts.join(' · ')}.`, errors.length > 0 || outOfRange.length > 0);
   if (added.length) void protectStorage().then(refresh);
   await refresh();
   if (converted.length) await showMidiReport(converted);

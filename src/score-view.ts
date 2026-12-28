@@ -1,5 +1,6 @@
 import { OpenSheetMusicDisplay, PointF2D, type GraphicalNote, type GraphicalVoiceEntry, type Note } from 'opensheetmusicdisplay';
 import { DynamicsMap, levelFromName, type DynamicMark, type DynamicTarget, type Hairpin } from './dynamics';
+import { isOnPiano } from './keyboard';
 
 /** Durées mesurées au dernier chargement, pour juger des performances (notamment sur la Tab A8). */
 export interface RenderTimings {
@@ -16,21 +17,45 @@ export interface ScoreInfo {
   title: string;
   composer: string;
   measures: number;
+  /** Notes à jouer hors des 88 touches (plus graves que la0 ou plus aiguës que do8), ignorées au jeu. */
+  outOfRange?: OutOfRangeNotes;
+}
+
+/** Notes injouables sur un piano de 88 touches : leur nombre et les numéros imprimés de leurs mesures. */
+export interface OutOfRangeNotes {
+  count: number;
+  measures: number[];
 }
 
 /**
- * Lit une partition sans l'afficher : vérifie qu'OSMD sait la charger et en tire titre, compositeur et nombre de
- * mesures. Sans titre dans le fichier, le nom du fichier (sans extension) en tient lieu.
+ * Lit une partition sans l'afficher : vérifie qu'OSMD sait la charger et en tire titre, compositeur, nombre de
+ * mesures et notes hors des 88 touches. Sans titre dans le fichier, le nom du fichier (sans extension) en tient lieu.
  */
 export async function readScoreInfo(content: Blob, fileName: string): Promise<ScoreInfo> {
   const osmd = new OpenSheetMusicDisplay(document.createElement('div'), { autoResize: false });
   try {
     await osmd.load(content, fileName);
     const sheet = osmd.Sheet;
+    let count = 0;
+    const measures = new Set<number>();
+    for (const measure of sheet.SourceMeasures) {
+      for (const container of measure.VerticalSourceStaffEntryContainers) {
+        for (const staffEntry of container.StaffEntries) {
+          for (const voiceEntry of staffEntry?.VoiceEntries ?? []) {
+            for (const note of voiceEntry.Notes) {
+              if (!isPlayable(note) || isOnPiano(note.halfTone + OSMD_TO_MIDI)) continue;
+              count++;
+              measures.add(measure.getPrintedMeasureNumber());
+            }
+          }
+        }
+      }
+    }
     return {
       title: sheet.TitleString.trim() || fileName.replace(/\.[^.]+$/, ''),
       composer: sheet.ComposerString.trim(),
       measures: sheet.SourceMeasures.length,
+      outOfRange: count ? { count, measures: [...measures].sort((a, b) => a - b) } : undefined,
     };
   } finally {
     osmd.dispose();
@@ -442,12 +467,15 @@ export class ScoreView {
     this.osmd.cursor.reset();
   }
 
-  /** Notes à jouer à la position du curseur (les deux mains). */
+  /**
+   * Notes à jouer à la position du curseur (les deux mains). Les notes hors des 88 touches sont écartées : ni
+   * demandées, ni jugées, ni jouées (un pas qui n'a qu'elles passe comme un silence).
+   */
   currentStep(): StepNote[] {
     if (!this.loaded || this.atEnd) return [];
     return this.osmd.cursor
       .GNotesUnderCursor()
-      .filter((graphicalNote) => isPlayable(graphicalNote.sourceNote))
+      .filter((graphicalNote) => isPlayable(graphicalNote.sourceNote) && isOnPiano(midiOf(graphicalNote)))
       .map((graphicalNote) => ({
         midi: midiOf(graphicalNote),
         hand: handOf(graphicalNote.sourceNote),

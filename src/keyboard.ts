@@ -11,6 +11,9 @@ const MIDDLE_C = 60;
 export const PIANO_LOWEST = 21; // la0
 export const PIANO_HIGHEST = 108; // do8
 
+/** Vrai si la note existe sur un piano de 88 touches (la0 à do8), comme le Yamaha P-45. */
+export const isOnPiano = (midi: number) => midi >= PIANO_LOWEST && midi <= PIANO_HIGHEST;
+
 const isBlack = (midi: number) => BLACK_PITCH_CLASSES.has(midi % 12);
 
 export interface KeyboardState {

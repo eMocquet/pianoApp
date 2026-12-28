@@ -3,6 +3,7 @@ import type { StudyState } from './study-path';
 import type { MyHands } from './player';
 import type { ConversionQuality, TimeSignature } from './midi-to-musicxml';
 import { modelToMusicXml, type ScoreModel } from './score-model';
+import type { OutOfRangeNotes } from './score-view';
 
 /**
  * Bibliothèque de partitions, stockée dans le navigateur (IndexedDB) : fiches des partitions (titre, difficulté,
@@ -422,7 +423,7 @@ export function bestAccuracy(entry: ScoreEntry, mode: ExerciseMode = 'attente'):
 }
 
 export type ImportResult =
-  | { status: 'added'; entry: ScoreEntry }
+  | { status: 'added'; entry: ScoreEntry; outOfRange?: OutOfRangeNotes }
   | { status: 'duplicate'; entry: ScoreEntry }
   | { status: 'error'; message: string };
 
@@ -500,6 +501,9 @@ export async function importScore(file: File, difficulty?: Difficulty): Promise<
     // MIDI : le titre vient d'un nom de piste (« Descendant of the Shinobi »), l'œuvre reste celle du nom du fichier.
     work = fromName.work;
   }
+  // Notes hors des 88 touches : signalées à l'import (et dans les remarques d'une conversion MIDI), ignorées au jeu.
+  const remarks = conversion?.remarks ? [...conversion.remarks] : undefined;
+  if (remarks && info.outOfRange) remarks.push(outOfRangeText(info.outOfRange));
   const entry: ScoreEntry = {
     id: crypto.randomUUID(),
     title,
@@ -508,7 +512,7 @@ export async function importScore(file: File, difficulty?: Difficulty): Promise<
     work,
     fileName: file.name,
     source: conversion ? 'midi' : 'musicxml',
-    conversionNotes: conversion?.remarks,
+    conversionNotes: remarks,
     quality: conversion?.quality,
     midiData,
     size: data.size,
@@ -519,7 +523,13 @@ export async function importScore(file: File, difficulty?: Difficulty): Promise<
     results: [],
   };
   await addScore(entry, data);
-  return { status: 'added', entry };
+  return { status: 'added', entry, outOfRange: info.outOfRange };
+}
+
+/** Phrase qui décrit les notes hors des 88 touches d'une partition : nombre et mesures (les 5 premières). */
+export function outOfRangeText({ count, measures }: OutOfRangeNotes): string {
+  const shown = measures.slice(0, 5).join(', ') + (measures.length > 5 ? '…' : '');
+  return `${count} note${count > 1 ? 's' : ''} hors des 88 touches (plus grave que la0 ou plus aiguë que do8, ${measures.length > 1 ? 'mesures' : 'mesure'} ${shown}), ignorée${count > 1 ? 's' : ''} au jeu`;
 }
 
 /** Demande à Chrome de ne pas effacer la bibliothèque quand la place manque ; renvoie vrai si c'est acquis. */
