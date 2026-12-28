@@ -449,6 +449,36 @@ body:has(.keyboard-dock) {
   display: none;
 }
 
+/* Onglets de la Bibliothèque : morceaux et exercices. */
+.shelf-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.35rem 0.75rem 0;
+  background: #1f2933;
+}
+
+.shelf-tabs button {
+  border: none;
+  border-radius: 0.4rem 0.4rem 0 0;
+  padding: 0.5rem 1.1rem;
+  background: transparent;
+  color: #9aa5b1;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shelf-tabs button.active {
+  /* Même fond que la barre de recherche dessous : l'onglet ouvert s'y prolonge. */
+  background: #323f4b;
+  color: #fff;
+}
+
+.shelf-tabs .shelf-count {
+  font-weight: normal;
+  opacity: 0.75;
+}
+
 .subbar input[type='number'] {
   width: 4.5rem;
   min-height: 2.5rem;

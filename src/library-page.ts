@@ -24,6 +24,8 @@ import {
   updateScore,
   type Difficulty,
   type ScoreEntry,
+  type Shelf,
+  shelfOf,
 } from './library';
 
 import { TIME_SIGNATURES, sixteenthsName, type MeterSuggestion, type TimeSignature } from './midi-to-musicxml';
@@ -46,6 +48,8 @@ const SAMPLES = [
   { file: 'demonstration-notation.musicxml', key: 'pianoApp.sampleAdded.demonstration', difficulty: 3 },
 ] as const;
 const SORT_KEY = 'pianoApp.librarySort';
+const SHELF_KEY = 'pianoApp.libraryShelf';
+const SHELF_LABELS: Record<Shelf, string> = { morceaux: 'Morceaux', exercices: 'Exercices' };
 const GROUP_KEY = 'pianoApp.libraryGroup';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -98,6 +102,10 @@ app.innerHTML = `
       <a class="button icon-button" href="${base}midi-test.html" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
       <a class="button icon-button" href="${base}aide.html" ${labelled('Aide', "Aide : écrans, imports, sauvegarde, raccourcis, touches de commande (?)")}>${icon('help')}</a>
     </header>
+    <nav class="shelf-tabs" role="tablist" aria-label="Bibliothèques">
+      <button id="shelf-morceaux" type="button" role="tab" data-shelf="morceaux" title="Vrais morceaux : partitions importées ou saisies">Morceaux <span class="shelf-count"></span></button>
+      <button id="shelf-exercices" type="button" role="tab" data-shelf="exercices" title="Exercices académiques : gammes et arpèges générés, études, exemples">Exercices <span class="shelf-count"></span></button>
+    </nav>
     <div class="subbar">
       <input id="search" type="search" placeholder="Rechercher un titre, une œuvre, un compositeur, une étiquette" aria-label="Rechercher" />
       <label>Grouper :
@@ -185,6 +193,12 @@ app.innerHTML = `
       <label>Compositeur <input id="edit-composer" list="composers" /></label>
       <label>Arrangeur <input id="edit-arranger" list="arrangers" /></label>
       <label>Étiquettes (séparées par des virgules) <input id="edit-tags" placeholder="medley, à apprendre" /></label>
+      <label>Bibliothèque
+        <select id="edit-shelf">
+          <option value="morceaux">Morceaux</option>
+          <option value="exercices">Exercices</option>
+        </select>
+      </label>
       <label>Difficulté
         <select id="edit-difficulty">
           <option value="">non notée</option>
@@ -229,6 +243,13 @@ app.innerHTML = `
         <select id="group-difficulty">
           <option value="">inchangée</option>
           ${difficultyOptions}
+        </select>
+      </label>
+      <label>Bibliothèque
+        <select id="group-shelf">
+          <option value="">inchangée</option>
+          <option value="morceaux">Morceaux</option>
+          <option value="exercices">Exercices</option>
         </select>
       </label>
       <div class="dialog-actions">
@@ -298,6 +319,26 @@ const genreFilter = $<HTMLSelectElement>('genre');
 const grouping = $<HTMLSelectElement>('group');
 const conformityFilter = $<HTMLSelectElement>('conformity');
 
+// Deux bibliothèques, en onglets : morceaux et exercices. L'onglet ouvert est gardé, et ce qu'on importe ou crée y va.
+let shelf: Shelf = localStorage.getItem(SHELF_KEY) === 'exercices' ? 'exercices' : 'morceaux';
+const shelfTabs = [...document.querySelectorAll<HTMLButtonElement>('.shelf-tabs [role="tab"]')];
+function showShelfTabs(): void {
+  for (const tab of shelfTabs) {
+    const mine = tab.dataset.shelf === shelf;
+    tab.setAttribute('aria-selected', String(mine));
+    tab.classList.toggle('active', mine);
+    const count = entries.filter((entry) => shelfOf(entry) === tab.dataset.shelf).length;
+    tab.querySelector('.shelf-count')!.textContent = `(${count})`;
+  }
+}
+for (const tab of shelfTabs) {
+  tab.addEventListener('click', () => {
+    shelf = tab.dataset.shelf as Shelf;
+    localStorage.setItem(SHELF_KEY, shelf);
+    render();
+  });
+}
+
 let entries: ScoreEntry[] = [];
 
 function stars(difficulty: Difficulty): string {
@@ -351,6 +392,7 @@ function visibleEntries(): ScoreEntry[] {
   const wanted = level.value;
   const genre = genreFilter.value;
   const shown = entries.filter((entry) => {
+    if (shelfOf(entry) !== shelf) return false;
     const text = fold(
       [entry.title, entry.composer, entry.work, entry.genre, entry.arranger, ...(entry.tags ?? [])].filter(Boolean).join(' '),
     );
@@ -450,10 +492,14 @@ function headerRow(): HTMLLIElement {
 
 function render(): void {
   list.innerHTML = '';
+  showShelfTabs();
   const shown = visibleEntries();
   empty.hidden = shown.length > 0;
-  empty.textContent = entries.length
+  const onShelf = entries.some((entry) => shelfOf(entry) === shelf);
+  empty.textContent = onShelf
     ? 'Aucune partition ne correspond à la recherche.'
+    : entries.length
+      ? `Aucune partition dans les ${SHELF_LABELS[shelf].toLowerCase()} : ce qu'on importe ou crée dans cet onglet y est rangé, et « Modifier » déplace une partition d'une bibliothèque à l'autre.`
     : 'La bibliothèque est vide : « Importer… » ou « Dossier… » ajoute des partitions MusicXML (.musicxml, .xml, .mxl) ou MIDI (.mid, converties).';
   if (!shown.length) return;
   list.append(headerRow());
@@ -805,6 +851,7 @@ async function editEntry(entry: ScoreEntry): Promise<void> {
   $<HTMLInputElement>('edit-arranger').value = entry.arranger ?? '';
   $<HTMLInputElement>('edit-tags').value = (entry.tags ?? []).join(', ');
   $<HTMLSelectElement>('edit-review').value = entry.review ?? '';
+  $<HTMLSelectElement>('edit-shelf').value = shelfOf(entry);
   const quality = $('edit-quality');
   quality.hidden = !entry.quality;
   if (entry.quality) {
@@ -842,7 +889,9 @@ editDialog.addEventListener('close', async () => {
   const chosen = $<HTMLSelectElement>('edit-difficulty').value;
   const tags = parseTags($<HTMLInputElement>('edit-tags').value);
   const review = $<HTMLSelectElement>('edit-review').value;
+  const movedTo = $<HTMLSelectElement>('edit-shelf').value as Shelf;
   await updateScore(editing.id, (entry) => {
+    entry.shelf = movedTo;
     entry.title = title;
     entry.composer = composer;
     entry.work = optional('edit-work');
@@ -854,7 +903,11 @@ editDialog.addEventListener('close', async () => {
   });
   // Partition saisie : titre et compositeur sont réécrits dans son fichier.
   if (editing.model) await saveScoreModel(editing.id);
-  showMessage(`« ${title} » modifiée.`);
+  showMessage(
+    movedTo === shelfOf(editing)
+      ? `« ${title} » modifiée.`
+      : `« ${title} » modifiée et rangée dans les ${SHELF_LABELS[movedTo].toLowerCase()}.`,
+  );
   await refresh();
 });
 
@@ -871,6 +924,7 @@ function editGroup(label: string, members: ScoreEntry[]): void {
   for (const id of ['group-work', 'group-genre', 'group-composer', 'group-arranger', 'group-tag']) $<HTMLInputElement>(id).value = '';
   $<HTMLSelectElement>('group-difficulty').value = '';
   $<HTMLSelectElement>('group-review').value = '';
+  $<HTMLSelectElement>('group-shelf').value = '';
   groupDialog.returnValue = '';
   groupDialog.showModal();
 }
@@ -884,7 +938,8 @@ groupDialog.addEventListener('close', async () => {
   const tag = optional('group-tag');
   const chosen = $<HTMLSelectElement>('group-difficulty').value;
   const review = $<HTMLSelectElement>('group-review').value;
-  if (!work && !genre && !composer && !arranger && !tag && !chosen && !review) return;
+  const movedTo = $<HTMLSelectElement>('group-shelf').value as Shelf | '';
+  if (!work && !genre && !composer && !arranger && !tag && !chosen && !review && !movedTo) return;
   const count = await updateScores(
     groupMembers.map((entry) => entry.id),
     (entry) => {
@@ -895,11 +950,13 @@ groupDialog.addEventListener('close', async () => {
       if (tag) entry.tags = parseTags([...(entry.tags ?? []), tag].join(','));
       if (chosen) entry.difficulty = Number(chosen) as Difficulty;
       if (review) entry.review = review === 'auto' ? undefined : (review as ScoreEntry['review']);
+      if (movedTo) entry.shelf = movedTo;
     },
   );
   // Partitions saisies : le compositeur est réécrit dans leur fichier.
   if (composer) for (const entry of groupMembers) if (entry.model) await saveScoreModel(entry.id);
-  showMessage(`${plural(count, 'partition')} ${count > 1 ? 'modifiées' : 'modifiée'}.`);
+  const where = movedTo ? ` et rangée${count > 1 ? 's' : ''} dans les ${SHELF_LABELS[movedTo].toLowerCase()}` : '';
+  showMessage(`${plural(count, 'partition')} ${count > 1 ? 'modifiées' : 'modifiée'}${where}.`);
   await refresh();
 });
 
@@ -917,7 +974,7 @@ newDialog.addEventListener('close', async () => {
   const [beats, beatType] = $<HTMLSelectElement>('new-time').value.split('/').map(Number);
   const tempo = Math.min(240, Math.max(30, Number($<HTMLInputElement>('new-tempo').value) || 80));
   const model = emptyModel({ beats, beatType, fifths: Number($<HTMLSelectElement>('new-key').value), tempo });
-  const entry = await createScore({ title, composer: $<HTMLInputElement>('new-composer').value.trim() }, model);
+  const entry = await createScore({ title, composer: $<HTMLInputElement>('new-composer').value.trim() }, model, shelf);
   void protectStorage();
   location.assign(editorUrl(entry.id));
 });
@@ -954,7 +1011,7 @@ async function importFiles(files: File[], ignored = 0): Promise<void> {
   const outOfRange: string[] = [];
   for (const [index, file] of files.entries()) {
     showMessage(`Import ${index + 1} / ${files.length} : ${file.name}…`);
-    const result = await importScore(file);
+    const result = await importScore(file, undefined, shelf);
     if (result.status === 'added') {
       added.push(result.entry.title);
       if (result.entry.source === 'midi') converted.push(result.entry);
@@ -1197,7 +1254,7 @@ async function addSamplesOnce(): Promise<void> {
     try {
       const response = await fetch(`${base}samples/${sample.file}`);
       if (!response.ok) continue;
-      const result = await importScore(new File([await response.blob()], sample.file), sample.difficulty);
+      const result = await importScore(new File([await response.blob()], sample.file), sample.difficulty, 'exercices');
       if (result.status !== 'error') localStorage.setItem(sample.key, 'yes');
     } catch {
       // Sans réseau : l'exemple sera ajouté à la visite suivante.

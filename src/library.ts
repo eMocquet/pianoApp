@@ -99,8 +99,27 @@ export function weakSpot(results: ScoreResult[], lastRuns = 5): WeakSpot | undef
 /** Genres proposés (la saisie reste libre : un autre genre peut être tapé). */
 export const GENRES = ['Film', 'Jeu vidéo', 'Animation', 'Série', 'Classique', 'Pop / variété', 'Jazz', 'Traditionnel', 'Autre'];
 
+/** Les deux bibliothèques de l'accueil : vrais morceaux, ou exercices académiques (gammes, études, démonstrations). */
+export type Shelf = 'morceaux' | 'exercices';
+
+/** Exemples fournis avec l'app, rangés dans les exercices. */
+const SAMPLE_EXERCISES = new Set(['exercice-do-majeur.musicxml', 'demonstration-notation.musicxml']);
+
+/**
+ * Bibliothèque d'une partition : celle choisie (`shelf`), sinon déduite pour les fiches d'avant ce choix : gammes
+ * générées, partitions étiquetées « exercice » et exemples fournis vont dans les exercices, le reste dans les morceaux.
+ */
+export function shelfOf(entry: ScoreEntry): Shelf {
+  if (entry.shelf) return entry.shelf;
+  const exercise =
+    entry.hash.startsWith('exercice:') || !!entry.tags?.includes('exercice') || SAMPLE_EXERCISES.has(entry.fileName);
+  return exercise ? 'exercices' : 'morceaux';
+}
+
 export interface ScoreEntry {
   id: string;
+  /** Bibliothèque où la ranger (absente : déduite par `shelfOf`). */
+  shelf?: Shelf;
   title: string;
   composer: string;
   difficulty?: Difficulty;
@@ -236,7 +255,11 @@ export async function updateScore(id: string, change: (entry: ScoreEntry) => voi
 }
 
 /** Crée une partition vide à saisir au piano ; renvoie sa fiche. */
-export async function createScore(info: { title: string; composer: string }, model: ScoreModel): Promise<ScoreEntry> {
+export async function createScore(
+  info: { title: string; composer: string },
+  model: ScoreModel,
+  shelf?: Shelf,
+): Promise<ScoreEntry> {
   const id = crypto.randomUUID();
   const { xml, measures } = modelToMusicXml(model, info);
   const data = new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' });
@@ -244,6 +267,7 @@ export async function createScore(info: { title: string; composer: string }, mod
     id,
     title: info.title,
     composer: info.composer,
+    shelf,
     fileName: `${info.title}.musicxml`,
     source: 'saisie',
     model,
@@ -274,6 +298,7 @@ export async function saveExerciseScore(key: string, title: string, xml: string,
         title,
         composer: '',
         difficulty: 1,
+        shelf: 'exercices',
         work: 'Gammes et arpèges',
         tags: ['exercice'],
         fileName: `${title}.musicxml`,
@@ -459,7 +484,7 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
  * (vérifié tout de suite plutôt qu'à l'ouverture). Titre et compositeur lus dans le fichier. Un fichier MIDI est
  * d'abord converti en MusicXML, c'est cette partition qui est gardée (avec les remarques de la conversion).
  */
-export async function importScore(file: File, difficulty?: Difficulty): Promise<ImportResult> {
+export async function importScore(file: File, difficulty?: Difficulty, shelf?: Shelf): Promise<ImportResult> {
   if (!isScoreFile(file.name)) {
     return { status: 'error', message: `format non reconnu (${SCORE_EXTENSIONS.join(', ')} attendu)` };
   }
@@ -509,6 +534,7 @@ export async function importScore(file: File, difficulty?: Difficulty): Promise<
     title,
     composer: info.composer,
     difficulty,
+    shelf,
     work,
     fileName: file.name,
     source: conversion ? 'midi' : 'musicxml',

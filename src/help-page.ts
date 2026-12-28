@@ -67,6 +67,7 @@ app.innerHTML = `
 
     <section id="bibliotheque">
       <h2>Bibliothèque (écran d'accueil)</h2>
+      <p>Deux bibliothèques, en onglets sous la barre : <strong>Morceaux</strong> (les vrais morceaux) et <strong>Exercices</strong> (gammes et arpèges générés, études, exemples fournis). Le nombre de partitions de chacune est entre parenthèses. L'onglet ouvert est gardé, et ce qu'on importe ou crée y est rangé. Pour changer une partition de bibliothèque : « Modifier », champ « Bibliothèque » ; pour tout un groupe : « Modifier le groupe… ».</p>
       <h3>Barre du haut</h3>
       <p>Les boutons sont des icônes : sur PC, laisser la souris dessus affiche leur nom.</p>
       ${keys([
