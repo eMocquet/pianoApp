@@ -169,13 +169,27 @@ const player = new Player(view, showPlayer);
 const metronome = new Metronome();
 const tempo = new TempoPractice(view, midi, player, showTempo);
 
+/**
+ * Le lecteur prévient à chaque pas, chaque début et chaque fin de note : l'affichage (bouton, clavier, barre) est
+ * redessiné au plus une fois par image, sinon la tablette saccadait pendant la lecture.
+ */
+let playerFrame = 0;
 function showPlayer(state: PlayerState): void {
-  // Pendant le mode en mesure, le lecteur tourne pour l'exercice : le bouton Lecture n'est pas « en pause ».
-  const listening = state.playing && !tempo.state.active;
-  setIcon(playButton, listening ? 'pause' : 'play', listening ? 'Pause' : 'Lecture', listening ? 'Pause (P)' : 'Lecture automatique avec le son (P)');
-  playButton.classList.toggle('active', listening);
   if (!state.playing) tempo.playerStopped();
-  showStatus();
+  if (playerFrame) return;
+  playerFrame = requestAnimationFrame(() => {
+    playerFrame = 0;
+    // Pendant le mode en mesure, le lecteur tourne pour l'exercice : le bouton Lecture n'est pas « en pause ».
+    const listening = player.state.playing && !tempo.state.active;
+    setIcon(playButton, listening ? 'pause' : 'play', listening ? 'Pause' : 'Lecture', listening ? 'Pause (P)' : 'Lecture automatique avec le son (P)');
+    playButton.classList.toggle('active', listening);
+    showStatus();
+  });
+}
+
+/** Écrit un texte seulement s'il change : une écriture identique refait quand même la mise en page de la barre. */
+function setText(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
 }
 
 async function togglePlay(): Promise<void> {
@@ -437,14 +451,14 @@ let timingsText = '';
 function showStatus(): void {
   refreshKeyboard();
   const percent = Math.round(player.tempoFactor * 100);
-  $('tempo-value').textContent = `${percent} % (♩ = ${Math.round(view.currentBpm * player.tempoFactor)})`;
-  $('sound-label').textContent = sounds.label;
-  zoomLabel.textContent = `${Math.round(view.zoom * 100)} %`;
+  setText($('tempo-value'), `${percent} % (♩ = ${Math.round(view.currentBpm * player.tempoFactor)})`);
+  setText($('sound-label'), sounds.label);
+  setText(zoomLabel, `${Math.round(view.zoom * 100)} %`);
   if (!view.isLoaded) return;
   scheduleSave();
   // Dans la barre du haut, à droite : temps mesurés (cachés si la barre est étroite) et mesure du curseur.
-  $('status-timings').textContent = timingsText;
-  $('status-position').textContent = view.atEnd ? 'fin de la partition' : `mesure ${view.currentMeasure}`;
+  setText($('status-timings'), timingsText);
+  setText($('status-position'), view.atEnd ? 'fin de la partition' : `mesure ${view.currentMeasure}`);
 }
 
 const reportDialog = $<HTMLDialogElement>('report');

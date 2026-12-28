@@ -359,6 +359,13 @@ body:has(.keyboard-dock) {
   display: block;
   width: 100%;
   height: 7.5rem;
+  /* Calque à part : les touches qui s'allument pendant la lecture ne font redessiner que le clavier. */
+  will-change: transform;
+}
+
+/* Curseur d'OSMD sur son propre calque : le déplacer à chaque pas ne fait pas redessiner la partition dessous. */
+.score-sheet img[id^='cursorImg'] {
+  will-change: transform;
 }
 
 .key {
@@ -564,6 +571,8 @@ body.score-page #app {
 }
 
 body.score-page .score {
+  /* Repère des positions de la partition (curseur), pour la faire défiler sans mesurer la page à chaque pas. */
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;

@@ -192,6 +192,15 @@ export class ScoreView {
   /** Nuances de la partition chargée, lues au premier besoin. */
   private dynamicsMap?: DynamicsMap;
   private readonly container: HTMLElement;
+  /** Cadre qui défile autour de la partition (absent en mode compact). */
+  private readonly frame?: HTMLElement;
+  /**
+   * Défilement et hauteur du cadre, et position de la partition dedans, gardés à jour par des écouteurs : les relire
+   * au DOM à chaque pas forçait une mise en page (lente sur la tablette pendant la lecture).
+   */
+  private frameScroll = 0;
+  private frameHeight = 0;
+  private sheetTop = 0;
 
   /** `compact` : sans titre, compositeur ni curseur (accord isolé du mode entraînement). */
   constructor(
@@ -207,6 +216,9 @@ export class ScoreView {
       sheet.className = 'score-sheet';
       container.append(sheet);
       this.container = sheet;
+      this.frame = container;
+      container.addEventListener('scroll', () => (this.frameScroll = container.scrollTop), { passive: true });
+      new ResizeObserver(() => (this.frameHeight = container.clientHeight)).observe(container);
     } else {
       this.container = container;
     }
@@ -218,7 +230,9 @@ export class ScoreView {
       drawComposer: full,
       drawPartNames: full,
       drawMeasureNumbers: full,
-      followCursor: full,
+      // Suivi du curseur fait par l'app (`revealCursor`) : celui d'OSMD relançait un défilement animé à chaque pas,
+      // et à chaque pas d'un saut de mesure, ce qui saccadait la lecture sur la tablette.
+      followCursor: false,
       // Un rendu recrée tous les dessins, y compris ceux qu'OSMD lance seul (autoResize) : on repeint les couleurs.
       onRender: () => {
         // Rendu lancé par OSMD seul (autoResize) : réajuster l'étirement juste après, hors de ce rappel.
@@ -230,6 +244,7 @@ export class ScoreView {
 
   /** Après chaque rendu : recentrage (mode compact) et dessins de l'app repeints (boucle, mains, couleurs, noms). */
   private afterRender(): void {
+    if (this.frame) this.sheetTop = this.container.offsetTop;
     if (this.options.compact) this.centerContent();
     this.drawLoopZone();
     this.paintHands();
@@ -258,6 +273,7 @@ export class ScoreView {
     if (!this.options.compact) {
       this.osmd.cursor.reset();
       this.osmd.cursor.show();
+      this.revealCursor();
     }
     return { loadMs: t1 - t0, renderMs: t2 - t1 };
   }
@@ -322,6 +338,7 @@ export class ScoreView {
       this.goToMeasure(this.loopRange.from);
       return true;
     }
+    this.revealCursor();
     return false;
   }
 
@@ -355,6 +372,7 @@ export class ScoreView {
     const cursor = this.osmd.cursor;
     cursor.reset();
     while (!cursor.Iterator.EndReached && cursor.Iterator.CurrentMeasureIndex < index) cursor.next();
+    this.revealCursor();
   }
 
   /** Numéros de la première et de la dernière mesure (0 et n avec une levée, 1 et n sinon). */
@@ -454,17 +472,20 @@ export class ScoreView {
     });
     const target = allowed[Math.min(Math.max(position + delta, 0), allowed.length - 1)];
     for (let step = 0; step < target.step; step++) cursor.next();
+    this.revealCursor();
     return target.measure;
   }
 
   previous(): void {
     if (!this.loaded || this.osmd.cursor.Iterator.FrontReached) return;
     this.osmd.cursor.previous();
+    this.revealCursor();
   }
 
   reset(): void {
     if (!this.loaded) return;
     this.osmd.cursor.reset();
+    this.revealCursor();
   }
 
   /**
@@ -599,6 +620,26 @@ export class ScoreView {
     const cursor = this.osmd.cursor;
     cursor.reset();
     while (!cursor.Iterator.EndReached && cursor.Iterator.CurrentSourceTimestamp.RealValue < time - 1e-6) cursor.next();
+    this.revealCursor();
+  }
+
+  /**
+   * Fait défiler le cadre pour que le curseur reste visible, seulement quand il sort de la zone affichée (en
+   * pratique, au changement de ligne) : sa ligne est alors placée près du haut, pour voir la suite. La position du
+   * curseur est lue dans son style (posé par OSMD), sans mesure de mise en page à chaque pas.
+   */
+  private revealCursor(): void {
+    const frame = this.frame;
+    const element = this.osmd.cursor?.cursorElement;
+    if (!frame || !element || element.style.display === 'none') return;
+    const top = this.sheetTop + (parseFloat(element.style.top) || 0);
+    const height = parseFloat(element.style.height) || 0;
+    const viewTop = this.frameScroll;
+    const viewHeight = this.frameHeight;
+    if (viewHeight === 0) return;
+    if (top >= viewTop && top + height <= viewTop + viewHeight) return;
+    const margin = Math.max(0, Math.min(viewHeight * 0.1, (viewHeight - height) / 2));
+    frame.scrollTo({ top: Math.max(0, top - margin), behavior: 'smooth' });
   }
 
   /**

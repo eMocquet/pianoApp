@@ -32,6 +32,8 @@ export interface KeyboardState {
 
 export class VirtualKeyboard {
   private readonly keys = new Map<number, SVGRectElement>();
+  /** État affiché de chaque touche (classe : expected, expected-right, pressed, correct…, ou vide). */
+  private readonly states = new Map<number, string>();
   private readonly svg: SVGSVGElement;
 
   constructor(
@@ -72,12 +74,15 @@ export class VirtualKeyboard {
       const down = pressedSet.has(midi);
       const toPlay = expectedSet.has(midi) && !down;
       const hand = toPlay ? hands?.get(midi) : undefined;
-      key.classList.toggle('expected', toPlay && !hand);
-      key.classList.toggle('expected-right', hand === 'right');
-      key.classList.toggle('expected-left', hand === 'left');
-      key.classList.toggle('pressed', down && !judge);
-      key.classList.toggle('correct', down && !!judge?.(midi));
-      key.classList.toggle('wrong', down && !!judge && !judge(midi));
+      let state = '';
+      if (toPlay) state = hand ? `expected-${hand}` : 'expected';
+      else if (down) state = !judge ? 'pressed' : judge(midi) ? 'correct' : 'wrong';
+      // Seules les touches dont l'état change sont retouchées : appelé à chaque note pendant la lecture.
+      if (this.states.get(midi) === state) continue;
+      const previous = this.states.get(midi);
+      if (previous) key.classList.remove(previous);
+      if (state) key.classList.add(state);
+      this.states.set(midi, state);
     }
   }
 
