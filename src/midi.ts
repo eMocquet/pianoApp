@@ -223,6 +223,11 @@ export class MidiInput {
     // Si le piano renvoie les notes que l'app lui fait jouer, ce ne sont pas des notes jouées : on les ignore.
     if (this.isEcho(event)) return;
     if (this.interceptor?.(event)) return;
+    this.deliver(event);
+  }
+
+  /** Transmet un événement aux abonnés comme une note jouée, sans passer par l'intercepteur (touche rendue après coup). */
+  deliver(event: MidiEvent): void {
     if (event.kind === 'note-on') this.pressed.add(event.note);
     else if (event.kind === 'note-off') this.pressed.delete(event.note);
     else this.sustainDown = event.down;
