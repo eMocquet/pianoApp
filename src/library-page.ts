@@ -1208,6 +1208,13 @@ async function start(): Promise<void> {
   try {
     await addSamplesOnce();
     await refresh();
+    // Stockage protégé demandé à chaque démarrage tant qu'il n'est pas acquis (Chrome l'accorde plus volontiers
+    // à l'app installée) ; la ligne du bas est réécrite s'il vient d'être accordé.
+    void storageUsage()
+      .then(async (usage) => {
+        if (usage && !usage.persisted && (await protectStorage())) await refresh();
+      })
+      .catch(() => undefined);
     await startFolder();
   } catch (error) {
     showMessage(`Bibliothèque inaccessible : ${error instanceof Error ? error.message : String(error)}`, true);
