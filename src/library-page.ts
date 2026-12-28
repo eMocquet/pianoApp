@@ -153,6 +153,7 @@ app.innerHTML = `
     <p id="empty" class="library-empty" hidden></p>
   </main>
   <p class="status storage"><span id="storage"></span> <span id="folder-line"></span></p>
+  <p class="status storage">Version ${__APP_VERSION__}</p>
   <dialog id="folder" class="edit-dialog wide" aria-labelledby="folder-heading">
     <form method="dialog">
       <h2 id="folder-heading">Dossier de la bibliothèque sur l'appareil</h2>

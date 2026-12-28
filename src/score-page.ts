@@ -2,6 +2,7 @@ import './style.css';
 import { trackPractice } from './practice-log';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { VirtualKeyboard } from './keyboard';
+import { ScreenAwake } from './screen-awake';
 import { icon, labelled, setIcon } from './icons';
 import { Player, type MyHands, type PlayerState } from './player';
 import { Practice, type PracticeReport, type PracticeState } from './practice';
@@ -167,6 +168,11 @@ practice.sound = () => sounds.current;
 const playButton = $<HTMLButtonElement>('play');
 const player = new Player(view, showPlayer);
 const metronome = new Metronome();
+// Écran gardé allumé (voir updateAwake) : déclaré tôt, les rappels du lecteur et des exercices s'en servent.
+const AWAKE_IDLE_MS = 5 * 60_000;
+const awake = new ScreenAwake();
+let lastNoteAt = Date.now();
+let wasExercising = false;
 const tempo = new TempoPractice(view, midi, player, showTempo);
 
 /**
@@ -176,6 +182,7 @@ const tempo = new TempoPractice(view, midi, player, showTempo);
 let playerFrame = 0;
 function showPlayer(state: PlayerState): void {
   if (!state.playing) tempo.playerStopped();
+  updateAwake();
   if (playerFrame) return;
   playerFrame = requestAnimationFrame(() => {
     playerFrame = 0;
@@ -445,6 +452,25 @@ function refreshKeyboard(): void {
   }
 }
 midi.onEvent(refreshKeyboard);
+
+/**
+ * Écran gardé allumé pendant la lecture et pendant un exercice (mode attente, en mesure), mais pas pour un exercice
+ * laissé en plan : sans note jouée depuis AWAKE_IDLE_MS, la tablette suit à nouveau son réglage de veille (reliée au
+ * piano, elle ne charge pas).
+ */
+function updateAwake(): void {
+  const active = practice.state.active || tempo.state.active;
+  // Un exercice qui démarre compte comme une activité : les 5 minutes partent de là.
+  if (active && !wasExercising) lastNoteAt = Date.now();
+  wasExercising = active;
+  const exercising = active && Date.now() - lastNoteAt < AWAKE_IDLE_MS;
+  awake.set(player.state.playing || exercising);
+}
+midi.onEvent((event) => {
+  if (event.kind === 'note-on') lastNoteAt = Date.now();
+  updateAwake();
+});
+window.setInterval(updateAwake, 30_000);
 
 let timingsText = '';
 
@@ -759,6 +785,7 @@ $('study-quit').addEventListener('click', () => {
 $('report-weak').addEventListener('click', () => void workWeakSpot());
 
 function showPractice(state: PracticeState): void {
+  updateAwake();
   // La fenêtre de fin s'ouvre une seule fois par morceau terminé.
   if (state.finished && state.report && !reportShown) {
     reportShown = true;
@@ -802,6 +829,7 @@ function describeLast(last: TempoState['last']): string {
 }
 
 function showTempo(state: TempoState): void {
+  updateAwake();
   if (!state.active && restoreAfterReplay) {
     const restore = restoreAfterReplay;
     restoreAfterReplay = undefined;

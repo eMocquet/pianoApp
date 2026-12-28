@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -5,8 +6,33 @@ import { VitePWA } from 'vite-plugin-pwa';
 // GitHub Pages sert l'app sous /<nom-du-dépôt>/ : à ajuster si le dépôt ne s'appelle pas pianoApp.
 const base = '/pianoApp/';
 
+/**
+ * Version affichée dans l'app (bas de la Bibliothèque) : commit publié et date de construction, pour voir sur la
+ * tablette si la dernière publication est bien arrivée. GitHub Actions donne le commit (GITHUB_SHA), sinon git.
+ */
+function appVersion(): string {
+  let commit = process.env.GITHUB_SHA?.slice(0, 7);
+  try {
+    commit ??= execSync('git rev-parse --short=7 HEAD', { encoding: 'utf8' }).trim();
+  } catch {
+    commit ??= 'local';
+  }
+  const date = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date());
+  return `${commit} du ${date.replace(' ', ' à ')}`;
+}
+
 export default defineConfig({
   base,
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion()),
+  },
   build: {
     // OpenSheetMusicDisplay pèse à lui seul ~1,5 Mo : seuil d'alerte relevé en conséquence.
     chunkSizeWarningLimit: 1600,
