@@ -1,5 +1,5 @@
 import './style.css';
-import { icon, labelled, setIcon } from './icons';
+import { homeLink, icon, labelled, setIcon } from './icons';
 import { MidiInput, MidiUnavailableError } from './midi';
 import { VirtualKeyboard } from './keyboard';
 import { Player, type PlayerState } from './player';
@@ -50,7 +50,7 @@ const durationButtons = BASE_VALUES.map(
 app.innerHTML = `
   <div class="topbar">
     <header class="toolbar">
-      <a class="button icon-button" href="${base}" ${labelled('Bibliothèque', 'Retour à la bibliothèque (la saisie est enregistrée au fur et à mesure)')}>${icon('library')}</a>
+      ${homeLink('Accueil : retour à la bibliothèque (la saisie est enregistrée au fur et à mesure)')}
       <span class="separator"></span>
       <button id="undo" type="button" class="icon-button" ${labelled('Annuler', 'Annuler la dernière modification (Ctrl+Z)')}>${icon('undo')}</button>
       <button id="listen" type="button" class="icon-button" ${labelled('Écouter', 'Écouter depuis le début (P)')}>${icon('play')}</button>

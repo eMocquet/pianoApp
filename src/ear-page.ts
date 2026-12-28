@@ -1,6 +1,6 @@
 import './style.css';
 import { trackPractice } from './practice-log';
-import { icon, labelled } from './icons';
+import { homeLink, icon, labelled } from './icons';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { VirtualKeyboard } from './keyboard';
 import { ScoreView } from './score-view';
@@ -25,6 +25,7 @@ if (!app) throw new Error('Élément #app introuvable');
 
 app.innerHTML = `
   <header class="toolbar">
+    ${homeLink()}
     <h1>pianoApp — écoute et répète</h1>
     <button id="connect" type="button">Connecter le piano</button>
     <button id="start" type="button">Commencer</button>
@@ -32,7 +33,6 @@ app.innerHTML = `
     <button id="reveal" type="button" disabled title="Montrer la phrase sur la portée (la phrase ne compte pas comme trouvée du premier coup)">Montrer</button>
     <button id="skip" type="button" disabled title="Autre phrase">Passer</button>
     <span class="separator"></span>
-    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque')}>${icon('library')}</a>
     <a class="button icon-button" href="${base}aide.html#oreille" ${labelled('Aide')}>${icon('help')}</a>
   </header>
   <p id="status" class="status" role="status">L'app joue une courte phrase : rejoue-la au piano, note après note. Une fausse note fait reprendre au début.</p>

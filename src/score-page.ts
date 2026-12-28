@@ -3,7 +3,7 @@ import { trackPractice } from './practice-log';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { VirtualKeyboard } from './keyboard';
 import { ScreenAwake } from './screen-awake';
-import { icon, labelled, setIcon } from './icons';
+import { homeLink, icon, labelled, setIcon } from './icons';
 import { Player, type MyHands, type PlayerState } from './player';
 import { Practice, type PracticeReport, type PracticeState } from './practice';
 import { Metronome, SoundChooser } from './sound';
@@ -29,10 +29,10 @@ document.body.classList.add('score-page');
 app.innerHTML = `
   <div class="topbar">
   <header class="toolbar">
+    ${homeLink()}
     <span class="menu-anchor">
-      <button id="menu-toggle" type="button" class="icon-button" ${labelled('Menu', 'Menu : bibliothèque, piano, noms des notes, couleur par main, réglages, aide')} aria-haspopup="menu" aria-expanded="false" aria-controls="menu">${icon('menu')}<span id="menu-badge" class="icon-badge" hidden></span></button>
+      <button id="menu-toggle" type="button" class="icon-button" ${labelled('Menu', 'Menu : piano, noms des notes, couleur par main, réglages, aide')} aria-haspopup="menu" aria-expanded="false" aria-controls="menu">${icon('menu')}<span id="menu-badge" class="icon-badge" hidden></span></button>
       <span id="menu" class="menu-panel" role="menu" hidden>
-        <a class="menu-item" role="menuitem" href="${base}">${icon('library')}<span class="menu-label">Bibliothèque</span></a>
         <button id="connect" type="button" class="menu-item" role="menuitem">${icon('plug')}<span class="menu-label">Connecter le piano</span></button>
         <span class="menu-separator" role="separator"></span>
         <button id="names" type="button" class="menu-item" role="menuitem" title="Aucun, do ré mi, C D E">${icon('names')}<span class="menu-label">Noms des notes</span><kbd>N</kbd></button>

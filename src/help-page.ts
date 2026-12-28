@@ -1,5 +1,5 @@
 import './style.css';
-import { icon, labelled, type IconName } from './icons';
+import { homeLink, icon, type IconName } from './icons';
 import { frenchNoteName } from './midi';
 import { COMMANDS, DEFAULT_COMMAND_KEY, keyFor, savedCommandKey } from './piano-commands';
 import { commandKeyboardSvg } from './command-keyboard';
@@ -9,7 +9,6 @@ import { commandKeyboardSvg } from './command-keyboard';
  * touches de commande du piano. Le tableau des touches de commande est tiré du code, pour rester juste.
  */
 
-const base = import.meta.env.BASE_URL;
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Élément #app introuvable');
 
@@ -31,7 +30,7 @@ const k = (...names: string[]) => names.map((name) => `<kbd>${name}</kbd>`).join
 
 app.innerHTML = `
   <header class="toolbar">
-    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque')}>${icon('library')}</a>
+    ${homeLink()}
     <h1>Aide</h1>
   </header>
   <main class="help">
@@ -149,6 +148,7 @@ app.innerHTML = `
     <section id="partition">
       <h2>Écran Partition</h2>
       ${keys([
+        [ic('home', 'Accueil'), 'retour à la bibliothèque (la maison est en tête de la barre sur toutes les pages)'],
         [ic('menu', 'Menu'), 'ce qui sert moins souvent (voir ci-dessous) ; une boucle active s’affiche à côté (« 3–5 »)'],
         [`${icon('first')}${icon('previous')}${icon('next')}`, 'curseur au début, pas précédent, pas suivant'],
         [`${icon('zoomOut')} 100 % ${icon('zoomIn')}`, 'zoom de 50 à 200 %'],
@@ -160,7 +160,6 @@ app.innerHTML = `
       ])}
       <h3>${ic('menu', 'Menu')}</h3>
       ${keys([
-        [ic('library', 'Bibliothèque'), 'retour à la liste'],
         [ic('plug', 'Piano'), 'connecter le piano (MIDI) ; une fois connecté, l’entrée affiche son nom en vert'],
         [ic('names', 'Noms des notes'), 'sous les têtes : aucun, do ré mi, C D E (chaque toucher passe au suivant)'],
         [ic('hands', 'Couleur par main'), 'main droite en bleu, gauche en violet (✓ quand c’est actif)'],

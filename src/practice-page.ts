@@ -1,5 +1,5 @@
 import './style.css';
-import { icon, labelled } from './icons';
+import { homeLink, icon, labelled } from './icons';
 import { listScores, type ScoreEntry, type ScoreResult } from './library';
 import {
   STREAK_DAY_MS,
@@ -26,7 +26,7 @@ const DAYS = 30;
 
 app.innerHTML = `
   <header class="toolbar">
-    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque')}>${icon('library')}</a>
+    ${homeLink()}
     <h1>Suivi de pratique</h1>
     <span class="separator"></span>
     <a class="button icon-button" href="${base}aide.html#pratique" ${labelled('Aide')}>${icon('help')}</a>

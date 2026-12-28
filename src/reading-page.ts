@@ -1,6 +1,6 @@
 import './style.css';
 import { trackPractice } from './practice-log';
-import { icon, labelled } from './icons';
+import { homeLink, icon, labelled } from './icons';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { midiOf } from './chords';
 import { VirtualKeyboard } from './keyboard';
@@ -29,12 +29,12 @@ if (!app) throw new Error('Élément #app introuvable');
 
 app.innerHTML = `
   <header class="toolbar">
+    ${homeLink()}
     <h1>pianoApp — lecture</h1>
     <button id="connect" type="button">Connecter le piano</button>
     <button id="start" type="button">Commencer</button>
     <button id="skip" type="button" disabled title="Autre note, sans la compter">Passer</button>
     <span class="separator"></span>
-    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque')}>${icon('library')}</a>
     <a class="button icon-button" href="${base}aide.html#lecture" ${labelled('Aide')}>${icon('help')}</a>
   </header>
   <p id="status" class="status" role="status">Joue la note affichée au piano, ou touche-la sur le clavier à l'écran.</p>

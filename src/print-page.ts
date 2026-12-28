@@ -1,5 +1,5 @@
 import './style.css';
-import { icon, labelled } from './icons';
+import { homeLink } from './icons';
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { getFile, getScore } from './library';
 
@@ -9,7 +9,6 @@ import { getFile, getScore } from './library';
  * sous-titre (œuvre) et compositeur (arrangeur compris) sont ceux de la fiche de la bibliothèque.
  */
 
-const base = import.meta.env.BASE_URL;
 const FORMAT_KEY = 'pianoApp.printFormat';
 const SCALE_KEY = 'pianoApp.printScale';
 
@@ -19,7 +18,7 @@ document.body.classList.add('print-page');
 
 app.innerHTML = `
   <header class="toolbar print-toolbar">
-    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque')}>${icon('library')}</a>
+    ${homeLink()}
     <h1 id="title">Impression</h1>
     <label>Format
       <select id="format">

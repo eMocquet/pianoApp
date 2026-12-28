@@ -1,6 +1,6 @@
 import './style.css';
 import { trackPractice } from './practice-log';
-import { icon, labelled } from './icons';
+import { homeLink, icon, labelled } from './icons';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { QUALITIES, chordNameFr, chordSymbol, midiOf, noteNameFr, type Chord, type ChordQuality } from './chords';
 import { chordToMusicXml } from './chord-musicxml';
@@ -21,12 +21,12 @@ const qualityBoxes = (Object.keys(QUALITIES) as ChordQuality[])
 
 app.innerHTML = `
   <header class="toolbar">
+    ${homeLink()}
     <h1>pianoApp — entraînement</h1>
     <button id="connect" type="button">Connecter le piano</button>
     <button id="start" type="button" disabled>Commencer</button>
     <button id="skip" type="button" disabled title="Autre accord, sans le compter">Passer</button>
     <span class="separator"></span>
-    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque')}>${icon('library')}</a>
     <a class="button icon-button" href="${base}midi-test.html" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
     <a class="button icon-button" href="${base}aide.html#accords" ${labelled('Aide')}>${icon('help')}</a>
   </header>

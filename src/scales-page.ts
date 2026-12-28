@@ -1,5 +1,5 @@
 import './style.css';
-import { icon, labelled } from './icons';
+import { homeLink, icon, labelled } from './icons';
 import { ScoreView } from './score-view';
 import { saveExerciseScore } from './library';
 import {
@@ -24,10 +24,10 @@ const TEMPOS = [40, 50, 60, 70, 80, 90, 100, 110, 120];
 
 app.innerHTML = `
   <header class="toolbar">
+    ${homeLink()}
     <h1>pianoApp — gammes et arpèges</h1>
     <button id="random" type="button" title="Tonalité tirée au hasard, mêmes réglages">Au hasard</button>
     <span class="separator"></span>
-    <a class="button icon-button" href="${base}" ${labelled('Bibliothèque')}>${icon('library')}</a>
     <a class="button icon-button" href="${base}aide.html#gammes" ${labelled('Aide')}>${icon('help')}</a>
   </header>
   <p id="status" class="status" role="status">Choisis l'exercice, puis travaille-le dans l'écran Partition : mode attente, en mesure, boucle, montée de tempo.</p>

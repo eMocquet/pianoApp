@@ -4,6 +4,7 @@
  */
 
 const PATHS = {
+  home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h5v-6h3v6h5V9.5"/>',
   library: '<path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19"/><path d="M8 7h7M8 11h5"/>',
   first: '<path d="M6 5v14"/><path d="M19 5 9 12l10 7z"/>',
   previous: '<path d="M16 5 7 12l9 7z"/>',
@@ -84,4 +85,12 @@ export function setIcon(element: HTMLElement, name: IconName, label: string, tit
 export function labelled(label: string, title = label): string {
   const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   return `aria-label="${escape(label)}" title="${escape(title)}"`;
+}
+
+/**
+ * Lien vers l'accueil (Bibliothèque), toujours en tête de la barre d'outils de chaque page : même icône (maison)
+ * et même place partout, pour retrouver l'accueil de n'importe où.
+ */
+export function homeLink(title = "Accueil : retour à la bibliothèque"): string {
+  return `<a class="button icon-button home-link" href="${import.meta.env.BASE_URL}" ${labelled('Accueil', title)}>${icon('home')}</a>`;
 }
