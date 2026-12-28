@@ -154,7 +154,7 @@ app.innerHTML = `
         [`${icon('zoomOut')} 100 % ${icon('zoomIn')}`, 'zoom de 50 à 200 %'],
         [ic('keyboard', 'Clavier'), 'afficher ou masquer le clavier à l’écran : masqué, on travaille la lecture de la partition sans aide'],
         [ic('focus', 'Concentration'), 'partition seule, sans barre ni clavier ; en sortir par F, Échap, le petit bouton en haut à droite ou la touche de commande du piano'],
-        [`${icon('target')}${icon('metronome')}${icon('stop')}`, 'démarrer l’exercice choisi dans les réglages (cible : mode attente, métronome : en mesure), carré : l’arrêter ; il faut d’abord connecter le piano'],
+        [`${icon('target')}${icon('metronome')}${icon('stop')}`, 'deux boutons d’exercice : cible pour le mode attente, métronome pour le mode en mesure ; celui qui tourne devient un carré pour l’arrêter ; il faut d’abord connecter le piano'],
         [`${icon('play')}${icon('pause')}`, 'lecture ou pause : l’app joue la partition (par le piano s’il est branché, sinon par la tablette)'],
         ['mesure 12', 'à droite de la barre : mesure du curseur (et, si la barre est assez large, temps de chargement et d’affichage)'],
       ])}

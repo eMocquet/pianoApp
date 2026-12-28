@@ -58,6 +58,7 @@ app.innerHTML = `
     <button id="focus-toggle" type="button" class="icon-button" ${labelled('Mode concentration', 'Mode concentration : partition seule, sans barre ni clavier (F)')}>${icon('focus')}</button>
     <span class="separator"></span>
     <button id="practice" type="button" class="icon-button" ${labelled('Mode attente', 'Exercice : connecter le piano d’abord')} disabled>${icon('target')}</button>
+    <button id="practice-measure" type="button" class="icon-button" ${labelled('En mesure', 'Exercice : connecter le piano d’abord')} disabled>${icon('metronome')}</button>
     <button id="play" type="button" class="icon-button" ${labelled('Lecture', 'Lecture automatique avec le son (P)')}>${icon('play')}</button>
     <span class="toolbar-status" role="status"><span id="status-timings" class="status-timings"></span><span id="status-position" class="status-position">Chargement…</span></span>
   </header>
@@ -156,7 +157,9 @@ const midi = new MidiInput();
 // Temps de pratique compté sur cette partition (notes jouées au piano).
 trackPractice(midi, () => (scoreId ? { kind: 'score', id: scoreId } : undefined));
 const connectButton = $<HTMLButtonElement>('connect');
+// Deux boutons d'exercice : mode attente (cible) et en mesure (métronome), chacun devient « Arrêter » pendant le sien.
 const practiceButton = $<HTMLButtonElement>('practice');
+const measureButton = $<HTMLButtonElement>('practice-measure');
 const practiceStatus = $<HTMLParagraphElement>('practice-status');
 // Exercice choisi (mode attente ou en mesure), commun à toutes les partitions : lui seul écrit la ligne d'état.
 const EXERCISE_KEY = 'pianoApp.exercise';
@@ -947,19 +950,24 @@ metronomeBox.addEventListener('change', () => {
 });
 
 function showPracticeButton(): void {
-  const active = practice.state.active || tempo.state.active;
-  const label = active ? "Arrêter l'exercice" : exercise === 'mesure' ? 'En mesure' : 'Mode attente';
+  const waiting = practice.state.active;
+  const measuring = tempo.state.active;
   setIcon(
     practiceButton,
-    active ? 'stop' : exercise === 'mesure' ? 'metronome' : 'target',
-    label,
-    active
-      ? "Arrêter l'exercice"
-      : exercise === 'mesure'
-        ? 'En mesure : la partition défile au tempo après une mesure de décompte ; chaque note est jugée juste et à temps'
-        : 'Mode attente : la partition attend que chaque note soit jouée',
+    waiting ? 'stop' : 'target',
+    waiting ? "Arrêter l'exercice" : 'Mode attente',
+    waiting ? "Arrêter l'exercice" : 'Mode attente : la partition attend que chaque note soit jouée',
   );
-  practiceButton.classList.toggle('active', active);
+  practiceButton.classList.toggle('active', waiting);
+  setIcon(
+    measureButton,
+    measuring ? 'stop' : 'metronome',
+    measuring ? "Arrêter l'exercice" : 'En mesure',
+    measuring
+      ? "Arrêter l'exercice"
+      : 'En mesure : la partition défile au tempo après une mesure de décompte ; chaque note est jugée juste et à temps',
+  );
+  measureButton.classList.toggle('active', measuring);
 }
 
 /** Démarre un exercice (mode attente ou en mesure), en arrêtant ce qui tourne. */
@@ -1067,6 +1075,7 @@ async function connectPiano(): Promise<void> {
     await midi.connect();
     showPiano(midi.devices.filter((device) => device.connected));
     practiceButton.disabled = false;
+    measureButton.disabled = false;
   } catch (error) {
     showError(error instanceof MidiUnavailableError ? error.message : String(error));
     connectButton.disabled = false;
@@ -1083,14 +1092,17 @@ function showPiano(connected: { name: string }[]): void {
   showStatus(); // la source du son peut changer (piano branché ou débranché)
 }
 
-practiceButton.addEventListener('click', () => {
+/** Lance l'exercice `mode`, ou arrête celui qui tourne (quel qu'il soit). */
+function toggleExercise(mode: ExerciseMode): void {
   if (practice.state.active || tempo.state.active) {
     practice.stop();
     tempo.stop();
     return;
   }
-  void startExercise(exercise);
-});
+  void startExercise(mode);
+}
+practiceButton.addEventListener('click', () => toggleExercise('attente'));
+measureButton.addEventListener('click', () => toggleExercise('mesure'));
 
 /** Déplacements du curseur : le mode attente reprend à la nouvelle position. */
 const moveCursor = (move: () => void) => () => {
@@ -1188,7 +1200,7 @@ async function runCommand(command: PianoCommand): Promise<void> {
       return;
     case 'exercise': {
       const running = practice.state.active || tempo.state.active;
-      practiceButton.click();
+      if (!practiceButton.disabled) toggleExercise(exercise); // le dernier exercice choisi
       showToast(running ? 'Exercice arrêté' : exercise === 'mesure' ? 'En mesure : décompte…' : 'Mode attente');
       return;
     }
