@@ -167,6 +167,8 @@ Application Android d'assistance au piano, installée sur une tablette Samsung G
   - **Écoute** : accord de tonique une octave plus bas (option), puis la phrase en noires au tempo choisi (60, 80, 100), par le piano ou le synthétiseur ; les touches jouées pendant ce temps sont ignorées.
   - **Réponse** (`EarRound`) : chaque note jouée doit être la suivante ; une fausse note compte une erreur et ramène au début. Trouvée du premier coup : sans erreur ni « Montrer » (réécouter est libre). Montée de niveau à 6 sur les 8 dernières ; réglages et statistiques dans `pianoApp.ear`. Phrase montrée ensuite en MusicXML (`phraseMusicXml`) dans `ScoreView` compact. Temps compté dans le suivi de pratique (`ear`).
 
+- **Accueil d'un nouvel élève** (`src/welcome-panel.ts`, 2026-12-29) : en haut de la Bibliothèque, à la place de la routine du jour, trois étapes : connecter le piano (sans clic s'il est déjà autorisé, message clair s'il n'est pas détecté), essayer une touche (nom de la note reçue et position du do du milieu), jouer le prochain exercice du parcours, ouvert en **mode attente**. Aucune étape n'est bloquante.
+  - **Affiché** tant que l'élève n'a ni score ni temps de pratique, et n'a pas touché « Passer l'accueil » (clé `pianoApp.welcome`, propre à chacun). Lien « Revoir l'accueil » dans l'aide (`?accueil`).
 - **Élèves** (`src/pupils.ts`, `src/pupil-dialog.ts`, 2026-12-29) : une session par personne, sans mot de passe. Bouton en tête de la Bibliothèque (buste) : choisir, ajouter, renommer, supprimer. Dès qu'il y a plusieurs élèves, la fenêtre « Qui joue ? » s'ouvre une fois par visite, et le nom de l'élève s'affiche dans la barre de chaque page qui a le bouton maison.
   - **Propre à chacun** : scores, réglages et dernière ouverture de chaque partition, suivi de pratique, parcours, routine, prises, statistiques de lecture de notes, réglages des gammes et de l'oreille, préférences de l'écran Partition (couleurs, noms des notes, métronome, exercice…).
   - **Commun** : les partitions et leurs fiches (titre, difficulté, étiquettes…) ; les modifier ou en supprimer une vaut pour tous. Aussi : touches de commande du piano, impression, tri et onglet de la Bibliothèque, dossier de l'appareil.
@@ -297,6 +299,7 @@ Essai du 2026-12-23 sur One Summer's Day (PDF de 4 pages gravé par MuseScore, 5
 - `src/keyboard.ts` : clavier virtuel (classe `VirtualKeyboard`).
 - `src/score-view.ts` : affichage de la partition, curseur, notes du pas en cours et couleurs (classe `ScoreView`, autour d'OpenSheetMusicDisplay ; option `compact` sans titre ni curseur, pour l'entraînement).
 - `public/samples/demonstration-notation.musicxml` : partition de démonstration écrite pour l'app (libre de droits), avec toutes les indications de la phase 4 ; ordre de jeu attendu noté en commentaire en tête du fichier.
+- `src/welcome-panel.ts` : accueil en trois étapes d'un nouvel élève.
 - `src/pupils.ts` : liste des élèves, élève de la page, mémoire propre à chacun ; `src/pupil-dialog.ts` : bouton et fenêtre « Qui joue ? ».
 - `src/routine.ts` : étapes de la routine du jour et règle « faite » (sans affichage) ; `src/routine-session.ts` : réglages, ouverture d'une étape, bandeau ; `src/routine-panel.ts` : son panneau dans la Bibliothèque.
 - `public/samples/burgmuller-op100-*.musicxml` : trois études de Burgmüller du parcours par niveaux (domaine public).

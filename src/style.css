@@ -1841,6 +1841,55 @@ body.focus-mode .focus-exit:focus-visible {
   }
 }
 
+/* Accueil d'un nouvel élève (Bibliothèque). */
+.welcome {
+  border-left: 0.3rem solid #1e7a46;
+}
+.welcome-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.welcome h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.welcome-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.75rem;
+  margin: 0.6rem 0 0.3rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: etape;
+}
+.welcome-steps li {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 0.4rem;
+  counter-increment: etape;
+}
+.welcome-steps li.current {
+  border-color: #1e7a46;
+  background: #e8f5ee;
+}
+.welcome-steps strong::before {
+  content: counter(etape) '. ';
+}
+.welcome-steps li.done strong::before {
+  content: '✓ ';
+}
+.welcome-steps li.done strong {
+  color: #1e7a46;
+}
+.welcome-steps p {
+  margin: 0.3rem 0 0.6rem;
+}
+.welcome-keyboard .keyboard {
+  height: 4.5rem;
+}
+
 /* Routine du jour (Bibliothèque), et son bandeau sur la page de l'étape. */
 .routine-head {
   display: flex;

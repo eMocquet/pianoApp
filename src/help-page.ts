@@ -57,6 +57,7 @@ app.innerHTML = `
 
     <section id="demarrer">
       <h2>Démarrer</h2>
+      <p>À sa première visite, chaque élève trouve en haut de la Bibliothèque un accueil en trois étapes : connecter le piano, essayer une touche, jouer le premier exercice. Il disparaît dès que l'élève a joué, ou avec « Passer l'accueil ». <a href="${import.meta.env.BASE_URL}?accueil">Revoir l'accueil</a></p>
       <ol>
         <li><strong>Brancher le piano</strong> : câble USB entre la prise <em>USB TO HOST</em> du piano et la tablette (USB‑C, câble ou adaptateur OTG) ou le PC. Allumer le piano.</li>
         <li><strong>Ouvrir l'app dans Chrome</strong> puis, sur la tablette, menu ⋮ › « Ajouter à l'écran d'accueil » : elle s'ouvre alors en plein écran et marche hors connexion.</li>
