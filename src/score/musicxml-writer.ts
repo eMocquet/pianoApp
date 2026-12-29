@@ -3,6 +3,8 @@
  * MIDI et à la saisie au piano. Le temps est compté en unités entières (`unitsPerQuarter` par noire).
  */
 
+import { clefChanges, type Clef, type ClefChange } from './clefs';
+
 /** Un accord (ou un silence si `pitches` est vide) d'une main, de `start` à `end` (en unités). */
 export interface VoiceEvent {
   start: number;
@@ -54,6 +56,8 @@ export interface PianoScore {
    * unités. Les notes de ces temps commencent et finissent sur ce découpage ; `unitsPerQuarter` vaut alors 12.
    */
   tuplets?: { right: Map<number, number>; left: Map<number, number> };
+  /** Clés choisies d'après les notes (changements en cours de morceau) ; sinon sol à droite et fa à gauche partout. */
+  autoClefs?: boolean;
 }
 
 /** Valeurs de notes écrites, en noires, de la plus longue à la plus courte (pointées comprises). */
@@ -88,7 +92,8 @@ export function spell(midi: number, fifths: number, flipped = false): { step: st
   };
 }
 
-export function writePianoScore(score: PianoScore): { xml: string; measures: number } {
+/** `clefChanges` : clés écrites autres que sol à droite et fa à gauche au début (0 sans `autoClefs`). */
+export function writePianoScore(score: PianoScore): { xml: string; measures: number; clefChanges: number } {
   const { unitsPerQuarter: upq, beats, beatType } = score;
   const measureUnits = measureUnitsOf(beats, beatType, upq);
   // Temps : la noire, ou la noire pointée en mesure composée (6/8, 9/8, 12/8).
@@ -111,6 +116,14 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
   const left = complete(score.left, total);
   const right2 = complete(score.right2 ?? [], total);
   const left2 = complete(score.left2 ?? [], total);
+  // Clés : la première de chaque portée est écrite avec l'armure, les autres là où elles changent.
+  const barlines = new Set(bounds.map(({ from }) => from));
+  const clefsOf = (first: VoiceEvent[], second: VoiceEvent[], home: Clef): { start: Clef; changes: ClefChange[] } => {
+    const changes = score.autoClefs ? clefChanges(first, second, home, (time) => barlines.has(time)) : [];
+    return changes[0]?.at === 0 ? { start: changes[0].clef, changes: changes.slice(1) } : { start: home, changes };
+  };
+  const rightClefs = clefsOf(right, right2, 'G');
+  const leftClefs = clefsOf(left, left2, 'F');
   const sounding = (events: VoiceEvent[], from: number, to: number) =>
     events.some((event) => event.pitches.length > 0 && event.end > from && event.start < to);
 
@@ -138,7 +151,7 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
     events: VoiceEvent[],
     from: number,
     to: number,
-    where: { voice: number; staff: number; stem?: 'up' | 'down'; tuplets?: Map<number, number> },
+    where: { voice: number; staff: number; stem?: 'up' | 'down'; tuplets?: Map<number, number>; clefs?: ClefChange[] },
     /** Position dans la mesure du début de la portion (la levée occupe la fin d'une mesure). */
     phase: number,
   ) => {
@@ -161,6 +174,8 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
       .sort((a, b) => a.from - b.from);
     let xml = '';
     for (const event of inMeasure) {
+      const clef = event.start > from && where.clefs?.find((change) => change.at === event.start);
+      if (clef) xml += `<attributes>${clefMark(where.staff, clef.clef)}</attributes>`;
       const start = Math.max(event.start, from);
       const end = Math.min(event.end, to);
       const pieces: Piece[] = [];
@@ -206,26 +221,29 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
         `<attributes><divisions>${upq}</divisions>` +
         `<key><fifths>${score.fifths}</fifths><mode>${score.minor ? 'minor' : 'major'}</mode></key>` +
         `<time><beats>${beats}</beats><beat-type>${beatType}</beat-type></time>` +
-        '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef>' +
-        '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>';
+        `<staves>2</staves>${clefMark(1, rightClefs.start)}${clefMark(2, leftClefs.start)}</attributes>`;
       body += tempoMark({ at: from, bpm: score.bpm, show: score.showTempo }, 0);
     }
+    const atBarline = [rightClefs, leftClefs].flatMap(({ changes }, hand) =>
+      changes.filter((change) => change.at === from).map((change) => clefMark(hand + 1, change.clef)),
+    );
+    if (atBarline.length) body += `<attributes>${atBarline.join('')}</attributes>`;
     for (const change of score.tempoChanges ?? []) {
       if (change.at >= from && change.at < to) body += tempoMark(change, change.at - from);
     }
     // Chaque main : sa première voix, puis la deuxième si elle a des notes dans la mesure (hampes opposées).
-    const hand = (first: VoiceEvent[], second: VoiceEvent[], staff: number, voiceNumber: number, tuplets?: Map<number, number>) => {
+    const hand = (first: VoiceEvent[], second: VoiceEvent[], staff: number, voiceNumber: number, clefs: ClefChange[], tuplets?: Map<number, number>) => {
       const two = sounding(second, from, to);
-      let xml = voice(first, from, to, { voice: voiceNumber, staff, stem: two ? 'up' : undefined, tuplets }, phase);
+      let xml = voice(first, from, to, { voice: voiceNumber, staff, stem: two ? 'up' : undefined, tuplets, clefs }, phase);
       if (two) {
         xml += `<backup><duration>${to - from}</duration></backup>`;
         xml += voice(second, from, to, { voice: voiceNumber + 1, staff, stem: 'down', tuplets }, phase);
       }
       return xml;
     };
-    body += hand(right, right2, 1, 1, score.tuplets?.right);
+    body += hand(right, right2, 1, 1, rightClefs.changes, score.tuplets?.right);
     body += `<backup><duration>${to - from}</duration></backup>`;
-    body += hand(left, left2, 2, 5, score.tuplets?.left);
+    body += hand(left, left2, 2, 5, leftClefs.changes, score.tuplets?.left);
     const number = pickup ? index : index + 1;
     parts.push(`<measure number="${number}"${pickup && index === 0 ? ' implicit="yes"' : ''}>${body}</measure>`);
   });
@@ -239,8 +257,12 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
     `<identification>${composer}<encoding><software>${escapeXml(score.software)}</software></encoding></identification>` +
     '<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>' +
     `<part id="P1">${parts.join('\n')}</part></score-partwise>\n`;
-  return { xml, measures };
+  const clefCount = rightClefs.changes.length + leftClefs.changes.length + (rightClefs.start === 'G' ? 0 : 1) + (leftClefs.start === 'F' ? 0 : 1);
+  return { xml, measures, clefChanges: clefCount };
 }
+
+const clefMark = (staff: number, clef: Clef) =>
+  `<clef number="${staff}"><sign>${clef}</sign><line>${clef === 'G' ? 2 : 4}</line></clef>`;
 
 /** Tempo à `offset` unités du début de la mesure : indication de métronome, ou simple consigne de lecture. */
 function tempoMark({ bpm, show }: TempoChange, offset: number): string {

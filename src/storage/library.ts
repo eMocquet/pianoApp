@@ -350,11 +350,11 @@ export async function rateOldConversions(entries: ScoreEntry[]): Promise<number>
 const MIDDLE_C_HANDS = 'séparées au do central';
 
 /** Version de la conversion MIDI : à augmenter quand elle change, pour reprendre les partitions déjà converties. */
-const CONVERTER_VERSION = 4; // 2 : triolets, tempo en vigueur à la première note ; 3 : changements de tempo ; 4 : mains
+const CONVERTER_VERSION = 5; // 2 : triolets, tempo en vigueur à la première note ; 3 : changements de tempo ; 4 : mains ; 5 : clés
 
 /**
  * Reprend une fois les partitions faites par une conversion plus ancienne (MIDI d'origine gardé) : récrites si le
- * tempo, ses changements, les triolets ou les mains diffèrent. Scores, réglages et curseur sont gardés. Renvoie ce qui a été corrigé.
+ * tempo, ses changements, les triolets, les mains ou les clés diffèrent. Scores, réglages et curseur sont gardés. Renvoie ce qui a été corrigé.
  */
 export async function correctOldConversions(entries: ScoreEntry[]): Promise<string[]> {
   const corrected: string[] = [];
@@ -369,6 +369,7 @@ export async function correctOldConversions(entries: ScoreEntry[]): Promise<stri
       tempo && old.some((note) => note.startsWith('Tempo ')) && !old.includes(tempo) ? 'tempo' : '',
       (entry.converter ?? 1) < 3 && result.tempoChanges ? 'changements de tempo' : '',
       old.some((note) => note.includes(MIDDLE_C_HANDS)) ? 'mains' : '',
+      result.clefChanges ? 'clés' : '',
     ].filter(Boolean);
     if (changes.length) {
       await setMidiOptions(entry.id, {}, true);

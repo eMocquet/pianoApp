@@ -17,6 +17,8 @@ export interface MidiConversion {
   triplets: number;
   /** Changements de tempo écrits en cours de morceau. */
   tempoChanges: number;
+  /** Changements de clé écrits pour éviter trop de lignes supplémentaires. */
+  clefChanges: number;
   /** Ce qui a été lu, deviné ou perdu, à montrer à l'utilisateur. */
   remarks: string[];
   /** Durée d'une mesure, en doubles croches (pour proposer les levées possibles : de 1 à measureUnits - 1). */
@@ -357,7 +359,7 @@ export function midiToMusicXml(
   remarks.push('Ni nuances, ni doigtés, ni liaisons, ni pédale : le MIDI ne les donne pas sous forme de notation.');
 
   const title = titleOf(file.tracks, fileName);
-  const { xml } = writePianoScore({
+  const { xml, clefChanges } = writePianoScore({
     title,
     software: 'pianoApp (conversion MIDI)',
     beats,
@@ -376,7 +378,11 @@ export function midiToMusicXml(
     // Mesures entières jusqu'à la dernière note (la dernière mesure est complétée de silences).
     minLength: length,
     pickup: pickup * perSixteenth,
+    autoClefs: true,
   });
+  if (clefChanges) {
+    remarks.push(`Clés : ${clefChanges} changement${clefChanges > 1 ? 's' : ''} de clé, là où une main sort trop de sa portée.`);
+  }
   const quality = rateConversion({
     offGridPercent: total ? Math.round((offGrid / total) * 100) : 0,
     shortenedPercent: total ? Math.round((shortened / total) * 100) : 0,
@@ -392,6 +398,7 @@ export function midiToMusicXml(
     measures,
     triplets,
     tempoChanges: tempoChanges.length,
+    clefChanges,
     remarks,
     measureUnits,
     preview: previewOf(
