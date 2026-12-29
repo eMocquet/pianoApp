@@ -567,14 +567,22 @@ export class ScoreView {
   }
 
   private paintHands(): void {
+    // Barres de croches et hampes qu'elles relient : dessinées hors du groupe de la note, mais nommées d'après lui
+    // (« vf-auto12-stem », « vf-auto12-beam0 »).
+    const joined = new Map<string, Element[]>();
+    for (const shape of this.container.querySelectorAll('.vf-measure > .vf-stem, .vf-measure > .vf-beam')) {
+      const owner = shape.id.replace(/-(stem|beam\d*)$/, '');
+      joined.set(owner, [...(joined.get(owner) ?? []), shape]);
+    }
     for (const voiceEntry of this.drawnVoiceEntries()) {
       const first = voiceEntry.notes[0] as DrawnNote | undefined;
       const group = first?.getSVGGElement?.();
       if (!first || !group) continue;
-      group.classList.remove(...Object.values(HAND_CLASSES));
+      const shapes = [group, ...(joined.get(group.id) ?? [])];
+      for (const shape of shapes) shape.classList.remove(...Object.values(HAND_CLASSES));
       this.markClefChange(first, group);
       const hand = handOf(first.sourceNote);
-      if (this.handColors && hand) group.classList.add(HAND_CLASSES[hand]);
+      if (this.handColors && hand) for (const shape of shapes) shape.classList.add(HAND_CLASSES[hand]);
     }
   }
 

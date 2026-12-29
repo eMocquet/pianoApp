@@ -58,6 +58,8 @@ export interface PianoScore {
   tuplets?: { right: Map<number, number>; left: Map<number, number> };
   /** Clés choisies d'après les notes (changements en cours de morceau) ; sinon sol à droite et fa à gauche partout. */
   autoClefs?: boolean;
+  /** Altérations étrangères à l'armure choisies d'après la tonalité (do♯ en ré mineur), voir `sharpsInFlatKey`. */
+  autoSpelling?: boolean;
 }
 
 /** Valeurs de notes écrites, en noires, de la plus longue à la plus courte (pointées comprises). */
@@ -92,8 +94,33 @@ export function spell(midi: number, fifths: number, flipped = false): { step: st
   };
 }
 
-/** `clefChanges` : clés écrites autres que sol à droite et fa à gauche au début (0 sans `autoClefs`). */
-export function writePianoScore(score: PianoScore): { xml: string; measures: number; clefChanges: number } {
+/** Rang de chaque touche noire, écrite avec un dièse, dans l'ordre des quintes (do = 0). */
+const SHARP_FIFTHS = [[6, 6], [1, 7], [8, 8], [3, 9], [10, 10]];
+
+/**
+ * Touches noires (0 à 11) écrites avec un dièse malgré une armure en bémols : celles qui restent proches de la
+ * tonalité dans l'ordre des quintes, dont la sensible du ton mineur (do♯ et non ré♭ en ré mineur). Les autres armures
+ * gardent leurs dièses : sans armure, un fichier est souvent dans un autre ton, qu'on ne connaît pas.
+ */
+export function sharpsInFlatKey(fifths: number, minor: boolean): Set<number> {
+  if (fifths >= 0) return new Set();
+  const highest = fifths + (minor ? 9 : 8);
+  return new Set(SHARP_FIFTHS.filter(([, rank]) => rank <= highest).map(([key]) => key));
+}
+
+/**
+ * `clefChanges` : clés écrites autres que sol à droite et fa à gauche au début (0 sans `autoClefs`) ; `respelled` :
+ * notes écrites avec l'autre orthographe que celle de l'armure (`autoSpelling`) ; `compoundValues` : valeurs de
+ * notes écrites d'après le temps ternaire (6/8, 9/8, 12/8) ; `beams` : groupes de notes reliées par une barre.
+ */
+export function writePianoScore(score: PianoScore): {
+  xml: string;
+  measures: number;
+  clefChanges: number;
+  respelled: number;
+  compoundValues: number;
+  beams: number;
+} {
   const { unitsPerQuarter: upq, beats, beatType } = score;
   const measureUnits = measureUnitsOf(beats, beatType, upq);
   // Temps : la noire, ou la noire pointée en mesure composée (6/8, 9/8, 12/8).
@@ -127,18 +154,38 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
   const sounding = (events: VoiceEvent[], from: number, to: number) =>
     events.some((event) => event.pitches.length > 0 && event.end > from && event.start < to);
 
+  const keyFlips = score.autoSpelling ? sharpsInFlatKey(score.fifths, score.minor) : new Set<number>();
+  let respelled = 0;
   const pitch = (midi: number, event: VoiceEvent) => {
-    const { step, alter, octave } = spell(midi, score.fifths, event.flip?.includes(midi));
+    const flipped = keyFlips.has(midi % 12);
+    if (flipped) respelled++;
+    const { step, alter, octave } = spell(midi, score.fifths, flipped !== !!event.flip?.includes(midi));
     return `<pitch><step>${step}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${octave}</octave></pitch>`;
   };
 
-  /** Découpe une durée en valeurs liées, chacune sur une subdivision du temps (une blanche ne part pas d'une croche faible). */
-  const written = (position: number, units: number) => {
+  /**
+   * Découpe une durée en valeurs liées, chacune sur une subdivision du temps (une blanche ne part pas d'une croche
+   * faible). En mesure composée, une valeur peut aussi partir de n'importe quelle croche du temps si elle y tient
+   * (croche puis noire) ; un silence, seulement du début du temps (deux demi-soupirs, pas un soupir, après une croche).
+   */
+  let compoundValues = 0;
+  let beams = 0;
+  const written = (position: number, units: number, rest: boolean) => {
     const pieces: typeof values = [];
     while (units > 0) {
+      const inBeat = position % beatUnits;
+      const regular = (candidate: number) => position % Math.min(candidate, beatUnits) === 0;
       const value =
-        values.find((candidate) => candidate.units <= units && position % Math.min(candidate.units, beatUnits) === 0) ??
-        values[values.length - 1];
+        values.find(
+          (candidate) =>
+            candidate.units <= units &&
+            (regular(candidate.units) ||
+              (compound &&
+                inBeat % (upq / 2) === 0 &&
+                inBeat + candidate.units <= beatUnits &&
+                (!rest || inBeat === 0))),
+        ) ?? values[values.length - 1];
+      if (compound && !regular(value.units)) compoundValues++;
       pieces.push(value);
       position += value.units;
       units -= value.units;
@@ -172,28 +219,34 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
         return [{ from: beat, to: beat + upq, step: places.every((place) => place % (upq / 3) === 0) ? upq / 3 : step }];
       })
       .sort((a, b) => a.from - b.from);
-    let xml = '';
+    // Le texte est monté en morceaux : la place des barres de croches (`beam`) est remplie une fois la mesure lue.
+    const chunks: string[] = [];
+    const flagged: FlaggedNote[] = [];
     for (const event of inMeasure) {
       const clef = event.start > from && where.clefs?.find((change) => change.at === event.start);
-      if (clef) xml += `<attributes>${clefMark(where.staff, clef.clef)}</attributes>`;
+      if (clef) chunks.push(`<attributes>${clefMark(where.staff, clef.clef)}</attributes>`);
       const start = Math.max(event.start, from);
       const end = Math.min(event.end, to);
+      const rest = event.pitches.length === 0;
       const pieces: Piece[] = [];
       let time = start;
       for (const beat of tuplets) {
         if (beat.to <= time || beat.from >= end) continue;
-        if (beat.from > time) pieces.push(...written(time - from + phase, beat.from - time));
+        if (beat.from > time) pieces.push(...written(time - from + phase, beat.from - time, rest));
         const inner = Math.max(time, beat.from);
         time = Math.min(end, beat.to);
         pieces.push(...tupletPieces(inner - beat.from, time - inner, beat.step, upq));
       }
-      if (time < end) pieces.push(...written(time - from + phase, end - time));
+      if (time < end) pieces.push(...written(time - from + phase, end - time, rest));
+      let position = start - from + phase;
       pieces.forEach((value, index) => {
+        const at = position;
+        position += value.units;
         const type = `<type>${value.type}</type>${value.dot ? '<dot/>' : ''}${value.ratio ?? ''}`;
         const bracket = value.bracket ? `<tuplet type="${value.bracket}"/>` : '';
         if (event.pitches.length === 0) {
           const notations = bracket ? `<notations>${bracket}</notations>` : '';
-          xml += `<note><rest/><duration>${value.units}</duration>${tail}${type}<staff>${where.staff}</staff>${notations}</note>`;
+          chunks.push(`<note><rest/><duration>${value.units}</duration>${tail}${type}<staff>${where.staff}</staff>${notations}</note>`);
           return;
         }
         const fromBefore = index > 0 || event.start < from;
@@ -203,13 +256,19 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
         event.pitches.forEach((midi, rank) => {
           const marks = tied + (rank === 0 ? bracket : '');
           const notations = marks ? `<notations>${marks}</notations>` : '';
-          xml +=
+          chunks.push(
             `<note>${rank > 0 ? '<chord/>' : ''}${pitch(midi, event)}<duration>${value.units}</duration>${ties}` +
-            `${tail}${type}${staff}${notations}</note>`;
+              `${tail}${type}${staff}`,
+          );
+          const level = BEAM_LEVELS[value.type];
+          // Barre écrite sur la première note de l'accord seulement.
+          if (rank === 0 && level) flagged.push({ at, end: at + value.units, level, chunk: chunks.push('') - 1 });
+          chunks.push(`${notations}</note>`);
         });
       });
     }
-    return xml;
+    beams += writeBeams(flagged, chunks, beats, beatType, upq);
+    return chunks.join('');
   };
 
   const parts: string[] = [];
@@ -258,7 +317,7 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
     '<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>' +
     `<part id="P1">${parts.join('\n')}</part></score-partwise>\n`;
   const clefCount = rightClefs.changes.length + leftClefs.changes.length + (rightClefs.start === 'G' ? 0 : 1) + (leftClefs.start === 'F' ? 0 : 1);
-  return { xml, measures, clefChanges: clefCount };
+  return { xml, measures, clefChanges: clefCount, respelled, compoundValues, beams };
 }
 
 const clefMark = (staff: number, clef: Clef) =>
@@ -273,6 +332,56 @@ function tempoMark({ bpm, show }: TempoChange, offset: number): string {
     '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>' +
     `<per-minute>${bpm}</per-minute></metronome></direction-type>${place}<staff>1</staff>${sound}</direction>`
   );
+}
+
+/** Nombre de barres (ou de crochets) de chaque valeur de note. */
+const BEAM_LEVELS: Record<string, number> = { eighth: 1, '16th': 2, '32nd': 3 };
+
+/** Note à crochet d'une voix : place dans la mesure, nombre de barres, morceau de texte où les écrire. */
+interface FlaggedNote {
+  at: number;
+  end: number;
+  level: number;
+  chunk: number;
+}
+
+/**
+ * Relie par des barres les croches et valeurs plus courtes d'une voix dans une mesure : par temps (noire, ou noire
+ * pointée en mesure composée ; la mesure entière en 3/8), et par moitié de mesure en 2/4 et 4/4 quand elle n'a que
+ * quatre croches. Un silence ou une valeur plus longue coupe la barre. Renvoie le nombre de groupes.
+ */
+function writeBeams(notes: FlaggedNote[], chunks: string[], beats: number, beatType: number, upq: number): number {
+  const span = beatType === 8 && beats % 3 === 0 ? (3 * upq) / 2 : upq;
+  const groups: FlaggedNote[][] = [];
+  for (const note of notes) {
+    const group = groups[groups.length - 1];
+    const last = group?.[group.length - 1];
+    if (last && last.end === note.at && Math.floor(last.at / span) === Math.floor(note.at / span)) group.push(note);
+    else groups.push([note]);
+  }
+  if (beatType === 4 && beats % 2 === 0) {
+    const plain = (group: FlaggedNote[]) => group.length === 2 && group.every(({ at, end }) => end - at === upq / 2);
+    for (let i = 0; i + 1 < groups.length; i++) {
+      const [first, second] = [groups[i], groups[i + 1]];
+      if (first[0].at % (2 * upq) === 0 && second[0].at === first[0].at + upq && plain(first) && plain(second)) {
+        groups.splice(i, 2, [...first, ...second]);
+      }
+    }
+  }
+  const beamed = groups.filter((group) => group.length > 1);
+  for (const group of beamed) {
+    group.forEach((note, index) => {
+      for (let level = 1; level <= note.level; level++) {
+        const before = index > 0 && group[index - 1].level >= level;
+        const after = index < group.length - 1 && group[index + 1].level >= level;
+        // Barre isolée d'une note plus courte que ses voisines : tournée vers la note du même demi-temps.
+        const hook = index === 0 || (index < group.length - 1 && note.at % (upq / 2) === 0) ? 'forward hook' : 'backward hook';
+        const state = before ? (after ? 'continue' : 'end') : after ? 'begin' : hook;
+        chunks[note.chunk] += `<beam number="${level}">${state}</beam>`;
+      }
+    });
+  }
+  return beamed.length;
 }
 
 /** Une valeur écrite ; dans un triolet, son rapport de durée et le début ou la fin du crochet. */

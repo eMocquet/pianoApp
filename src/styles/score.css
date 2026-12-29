@@ -10,12 +10,14 @@
   border-radius: 0.4rem;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
 }
-/* Couleur par main, sur toute la note (tête, hampe, crochet). Placée avant les couleurs de résultat :
+/* Couleur par main, sur toute la note (tête, hampe, crochet, barre). Placée avant les couleurs de résultat :
    à spécificité égale, la règle écrite plus bas l'emporte, donc vert/orange/rouge restent visibles sur les têtes. */
+path.hand-right,
 .hand-right path {
   fill: var(--right-hand);
   stroke: var(--right-hand);
 }
+path.hand-left,
 .hand-left path {
   fill: var(--left-hand);
   stroke: var(--left-hand);

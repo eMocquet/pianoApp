@@ -19,6 +19,12 @@ export interface MidiConversion {
   tempoChanges: number;
   /** Changements de clé écrits pour éviter trop de lignes supplémentaires. */
   clefChanges: number;
+  /** Notes écrites avec l'autre orthographe que celle de l'armure (do♯ en ré mineur). */
+  respelled: number;
+  /** Valeurs de notes écrites d'après le temps ternaire (6/8, 9/8, 12/8). */
+  compoundValues: number;
+  /** Groupes de croches (ou plus courtes) reliées par une barre. */
+  beams: number;
   /** Ce qui a été lu, deviné ou perdu, à montrer à l'utilisateur. */
   remarks: string[];
   /** Durée d'une mesure, en doubles croches (pour proposer les levées possibles : de 1 à measureUnits - 1). */
@@ -359,7 +365,7 @@ export function midiToMusicXml(
   remarks.push('Ni nuances, ni doigtés, ni liaisons, ni pédale : le MIDI ne les donne pas sous forme de notation.');
 
   const title = titleOf(file.tracks, fileName);
-  const { xml, clefChanges } = writePianoScore({
+  const { xml, clefChanges, respelled, compoundValues, beams } = writePianoScore({
     title,
     software: 'pianoApp (conversion MIDI)',
     beats,
@@ -379,6 +385,7 @@ export function midiToMusicXml(
     minLength: length,
     pickup: pickup * perSixteenth,
     autoClefs: true,
+    autoSpelling: true,
   });
   if (clefChanges) {
     remarks.push(`Clés : ${clefChanges} changement${clefChanges > 1 ? 's' : ''} de clé, là où une main sort trop de sa portée.`);
@@ -399,6 +406,9 @@ export function midiToMusicXml(
     triplets,
     tempoChanges: tempoChanges.length,
     clefChanges,
+    respelled,
+    compoundValues,
+    beams,
     remarks,
     measureUnits,
     preview: previewOf(
