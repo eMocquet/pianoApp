@@ -287,11 +287,18 @@ export async function createScore(
   return entry;
 }
 
+/** Fiche d'un exercice généré, à sa création (ensuite, « Modifier » fait foi). Par défaut : gamme ou arpège très facile. */
+export interface ExerciseInfo {
+  difficulty?: Difficulty;
+  work?: string;
+  composer?: string;
+}
+
 /**
  * Enregistre un exercice généré (gamme, arpège) : une fiche par configuration (`key`), réécrite si elle existe déjà,
  * avec ses réglages et ses scores ; rangée dans l'œuvre « Gammes et arpèges ».
  */
-export async function saveExerciseScore(key: string, title: string, xml: string, measures: number, difficulty: Difficulty = 1): Promise<ScoreEntry> {
+export async function saveExerciseScore(key: string, title: string, xml: string, measures: number, info: ExerciseInfo = {}): Promise<ScoreEntry> {
   const hash = `exercice:${key}`;
   const data = new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' });
   const existing = await findByHash(hash);
@@ -300,10 +307,10 @@ export async function saveExerciseScore(key: string, title: string, xml: string,
     : {
         id: crypto.randomUUID(),
         title,
-        composer: '',
-        difficulty,
+        composer: info.composer ?? '',
+        difficulty: info.difficulty ?? 1,
         shelf: 'exercices',
-        work: 'Gammes et arpèges',
+        work: info.work ?? 'Gammes et arpèges',
         tags: ['exercice'],
         fileName: `${title}.musicxml`,
         source: 'musicxml',

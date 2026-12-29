@@ -1,5 +1,6 @@
 import type { Difficulty, ExerciseMode, ScoreEntry, ScoreResult } from './library';
-import { scaleKey, scaleTitle, type ScaleHands, type ScaleKind, type ScaleOptions, type ScaleRhythm } from './scales';
+import { hanonKey, hanonMusicXml, hanonTitle } from './hanon';
+import { scaleKey, scaleMusicXml, scaleTitle, type ScaleHands, type ScaleKind, type ScaleOptions, type ScaleRhythm } from './scales';
 import { DEFAULT_LADDER } from './tempo-ladder';
 
 /**
@@ -19,7 +20,22 @@ export interface CourseStep {
   /** Mains écrites : à deux mains, les deux doivent être jouées pour acquérir l'exercice. */
   hands: ScaleHands;
   /** Exercice généré par l'app, ou partition fournie avec elle. */
-  source: { kind: 'scale'; options: ScaleOptions } | { kind: 'sample'; file: string };
+  source:
+    | {
+        kind: 'generated';
+        /** Clé de la fiche (`saveExerciseScore`). */
+        key: string;
+        build: () => { xml: string; title: string; measures: number };
+        work?: string;
+        composer?: string;
+      }
+    | {
+        kind: 'sample';
+        file: string;
+        work?: string;
+        /** Tempo écrit s'il est plus vif que le tempo visé : la pièce s'ouvre alors ralentie, au tempo visé. */
+        writtenBpm?: number;
+      };
 }
 
 export interface CourseLevel {
@@ -31,13 +47,51 @@ export interface CourseLevel {
 const HANDS_TEXT: Record<ScaleHands, string> = { right: 'main droite', left: 'main gauche', both: 'deux mains' };
 
 function scale(kind: ScaleKind, tonic: string, hands: ScaleHands, octaves: 1 | 2, rhythm: ScaleRhythm, bpm: number): CourseStep {
+  const options: ScaleOptions = { kind, tonic, hands, octaves, rhythm, bpm, fingering: true };
   return {
     title: scaleTitle(kind, tonic),
     detail: `${HANDS_TEXT[hands]}, ${octaves} octave${octaves > 1 ? 's' : ''}, ${rhythm === 'eighth' ? 'croches' : 'noires'}`,
     bpm,
     hands,
-    source: { kind: 'scale', options: { kind, tonic, hands, octaves, rhythm, bpm, fingering: true } },
+    source: { kind: 'generated', key: scaleKey(options), build: () => scaleMusicXml(options) },
   };
+}
+
+function hanon(number: number, bpm: number): CourseStep {
+  return {
+    title: hanonTitle(number),
+    detail: 'deux mains, 2 octaves, doubles croches',
+    bpm,
+    hands: 'both',
+    source: {
+      kind: 'generated',
+      key: hanonKey(number),
+      build: () => hanonMusicXml(number, bpm),
+      work: 'Le Pianiste virtuose',
+      composer: 'Charles-Louis Hanon',
+    },
+  };
+}
+
+/** Pièce de l'op. 100 de Burgmüller, fournie avec l'app (fichiers du domaine public, voir le README). */
+function burgmuller(number: number, title: string, slug: string, bpm: number, writtenBpm: number): CourseStep {
+  return {
+    title: `${title} (Burgmüller)`,
+    detail: `deux mains, op. 100 n° ${number}`,
+    bpm,
+    hands: 'both',
+    source: {
+      kind: 'sample',
+      file: `burgmuller-op100-${String(number).padStart(2, '0')}-${slug}.musicxml`,
+      work: '25 Études faciles, op. 100',
+      writtenBpm,
+    },
+  };
+}
+
+/** Réglage de tempo (en %, par pas de 5 comme le curseur) auquel ouvrir une pièce écrite plus vite que le tempo visé. */
+export function openingTempo(goal: number, written: number): number {
+  return Math.min(100, Math.ceil((goal / written) * 20) * 5);
 }
 
 export const COURSE: CourseLevel[] = [
@@ -77,7 +131,7 @@ export const COURSE: CourseLevel[] = [
   },
   {
     difficulty: 3,
-    goal: 'deux octaves en croches, mineures harmoniques',
+    goal: 'deux octaves en croches, mineures harmoniques, premiers Hanon, premières pièces',
     steps: [
       scale('major', 'C', 'both', 2, 'eighth', 60),
       scale('major', 'G', 'both', 2, 'eighth', 60),
@@ -87,6 +141,10 @@ export const COURSE: CourseLevel[] = [
       scale('harmonic', 'D', 'both', 2, 'eighth', 60),
       scale('arp-major', 'G', 'both', 2, 'quarter', 80),
       scale('arp-minor', 'D', 'both', 2, 'quarter', 80),
+      hanon(1, 40),
+      hanon(2, 40),
+      burgmuller(3, 'La Pastorale', 'pastorale', 70, 100),
+      burgmuller(2, 'L’Arabesque', 'arabesque', 80, 126),
     ],
   },
   {
@@ -102,6 +160,9 @@ export const COURSE: CourseLevel[] = [
       scale('harmonic', 'C', 'both', 2, 'eighth', 80),
       scale('arp-major', 'F', 'both', 2, 'eighth', 80),
       scale('arp-minor', 'E', 'both', 2, 'eighth', 80),
+      hanon(3, 50),
+      hanon(4, 50),
+      burgmuller(6, 'Progrès', 'progres', 80, 132),
     ],
   },
   {
@@ -117,14 +178,15 @@ export const COURSE: CourseLevel[] = [
       scale('harmonic', 'C#', 'both', 2, 'eighth', 100),
       scale('arp-major', 'C', 'both', 2, 'eighth', 100),
       scale('arp-minor', 'A', 'both', 2, 'eighth', 100),
+      hanon(5, 60),
     ],
   },
 ];
 
 /** La fiche de la bibliothèque est-elle celle de cet exercice ? */
 export function isStepEntry(step: CourseStep, entry: ScoreEntry): boolean {
-  return step.source.kind === 'scale'
-    ? entry.hash === `exercice:${scaleKey(step.source.options)}`
+  return step.source.kind === 'generated'
+    ? entry.hash === `exercice:${step.source.key}`
     : entry.fileName === step.source.file;
 }
 
