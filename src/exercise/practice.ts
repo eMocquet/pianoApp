@@ -18,7 +18,7 @@ export interface PracticeReport {
   measuresToRework: { measure: number; wrongs: number }[];
   /** Nuances jouées contre nuances écrites, si la partition en porte (et le jugement est actif). */
   dynamics?: DynamicsSummary;
-  /** Commencé en cours de partition : pas un passage complet. */
+  /** Commencé en cours de partition, notes sautées au curseur ou mains changées en route : pas un passage complet. */
   partial: boolean;
 }
 
@@ -62,6 +62,11 @@ export class Practice {
   private startedAt = 0;
   private finishedAt = 0;
   private partial = false;
+  /** Pas attendu, et pas le plus avancé atteint en jouant (instants joués) : au-delà, des notes ont été sautées. */
+  private stepTime = 0;
+  private reached = 0;
+  /** Mains jouées depuis le début de l'exercice. */
+  private startHands: MyHands = 'both';
   /** Où et quand l'exercice a été arrêté avant la fin, pour le continuer avec ses compteurs. */
   private paused?: { time: number; at: number; hands: MyHands };
   /** Fausses notes par mesure (numérotée à partir de 1), cumulées sur tout l'exercice. */
@@ -148,6 +153,8 @@ export class Practice {
     if (options.fromCursor) this.view.moveMeasure(0);
     else this.view.restart();
     this.partial = !!options.fromCursor && this.view.playedTime > 1e-6;
+    this.stepTime = this.reached = this.view.playedTime;
+    this.startHands = this.myHands;
     this.loopPass = 1;
     this.matcher.resetStats();
     this.wrongsByMeasure.clear();
@@ -173,9 +180,24 @@ export class Practice {
     this.notify();
   }
 
-  /** Reprend à la position actuelle du curseur, après un déplacement à la main. */
+  /**
+   * Reprend à la position actuelle du curseur, après un déplacement à la main ou un changement de main. Revenir au
+   * début recommence l'exercice ; revenir en arrière garde le passage complet, sauter des notes non.
+   */
   syncToCursor(): void {
     if (!this.active) return;
+    const time = this.view.playedTime;
+    const moved = Math.abs(time - this.stepTime) > 1e-6;
+    if (moved && time < 1e-6) {
+      this.start();
+      return;
+    }
+    if (this.finished && !moved) return; // déjà terminé, bilan donné
+    if (this.finished || time > this.reached + 1e-6) this.partial = true;
+    if (this.myHands !== this.startHands) {
+      if (this.reached > 1e-6) this.partial = true;
+      this.startHands = this.myHands;
+    }
     this.cancelReplay();
     this.finished = false;
     this.prepareStep();
@@ -236,11 +258,13 @@ export class Practice {
           this.prepareStep();
         }, wait);
         this.matcher.start([]);
+        this.markStep();
         this.notify();
         return;
       }
       this.advance();
     }
+    this.markStep();
     const wasFinished = this.finished;
     this.finished = this.notes.length === 0;
     if (this.finished && !wasFinished) this.finishedAt = performance.now();
@@ -254,6 +278,11 @@ export class Practice {
       { counting: !replaying, hadError: errorStep },
     );
     this.notify();
+  }
+
+  private markStep(): void {
+    this.stepTime = this.view.playedTime;
+    this.reached = Math.max(this.reached, this.stepTime);
   }
 
   /** Avance d'une position ; à la fin d'un passage de boucle, efface les couleurs pour repartir sur un passage propre. */

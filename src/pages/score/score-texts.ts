@@ -11,7 +11,7 @@ export const formatDuration = (ms: number) => {
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')} s`;
 };
 
-export const PARTIAL_TEXT = 'Commencé en cours de partition : non enregistré.';
+export const PARTIAL_TEXT = 'Passage incomplet (commencé en cours de partition, notes sautées ou main changée) : non enregistré.';
 
 const VERDICT_TEXT = { ok: '✓', soft: 'trop doux', loud: 'trop fort' } as const;
 

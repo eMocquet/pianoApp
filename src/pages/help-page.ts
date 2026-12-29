@@ -90,7 +90,7 @@ app.innerHTML = `
       <p>Une ligne par partition : <strong>titre</strong> (badges <em>MIDI</em> pour une conversion, <em>Saisie</em> pour une partition jouée dans l'app, nombre de mesures, dernière ouverture, meilleurs scores, étiquettes), <strong>œuvre</strong> (film, jeu, série…), <strong>genre</strong>, <strong>compositeur</strong> (et arrangeur), <strong>conformité</strong>, <strong>difficulté</strong>. Toucher la ligne ouvre la partition. En portrait, la colonne Genre disparaît et la conformité n'est plus qu'une pastille.</p>
       ${keys([
         ['Rechercher', 'dans le titre, l’œuvre, le genre, le compositeur, l’arrangeur et les étiquettes, sans tenir compte des accents'],
-        ['Grouper', 'ranger par œuvre, genre, compositeur, arrangeur, difficulté, conformité ou étiquette ; toucher le nom d’un groupe le replie'],
+        ['Grouper', 'ranger par œuvre, genre, compositeur, arrangeur, difficulté, conformité ou étiquette ; les groupes sont repliés : toucher un nom l’ouvre ou le referme (retenu d’une visite à l’autre), « Tout déplier » les ouvre tous'],
         ['Tri', 'dernières ouvertes, titre, œuvre, genre, compositeur, conformité ou difficulté ; aussi en touchant l’en-tête d’une colonne'],
         ['Genre, Conformité, Difficulté', 'ne montrer qu’une partie de la liste'],
         ['PDF', 'mettre la partition en pages A4 (voir <a href="#pdf">PDF</a>)'],

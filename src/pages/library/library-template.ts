@@ -71,6 +71,7 @@ export const libraryTemplate = () => `
           <option value="tag">par étiquette</option>
         </select>
       </label>
+      <button id="fold-all" type="button" hidden>Tout déplier</button>
       <label>Tri :
         <select id="sort">
           <option value="recent">dernières ouvertes</option>

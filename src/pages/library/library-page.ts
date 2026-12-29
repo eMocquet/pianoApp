@@ -206,8 +206,25 @@ function groupLabel(key: GroupKey, name: string): string {
   return name;
 }
 
-/** Groupes repliés, d'un affichage à l'autre de la page (clé « regroupement:nom »). */
-const collapsed = new Set<string>();
+/** Groupes ouverts, gardés d'une visite à l'autre (clé « regroupement:nom ») ; les autres sont repliés. */
+const OPEN_GROUPS_KEY = 'pianoApp.libraryOpenGroups';
+const openGroups = new Set<string>(JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY) ?? '[]') as string[]);
+/** Pendant une recherche ou un filtre, tout est ouvert pour montrer les résultats, sauf les groupes repliés ici. */
+const closedInSearch = new Set<string>();
+const filtering = () => !!(search.value.trim() || level.value || genreFilter.value || conformityFilter.value);
+const isOpen = (id: string) => (filtering() ? !closedInSearch.has(id) : openGroups.has(id));
+function setOpen(ids: string[], open: boolean): void {
+  for (const id of ids) {
+    if (filtering() ? !open : open) (filtering() ? closedInSearch : openGroups).add(id);
+    else (filtering() ? closedInSearch : openGroups).delete(id);
+  }
+  localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify([...openGroups]));
+  render();
+}
+/** Groupes affichés, pour « Tout déplier » et « Tout replier ». */
+let shownGroups: string[] = [];
+const foldAll = $<HTMLButtonElement>('fold-all');
+foldAll.addEventListener('click', () => setOpen(shownGroups, !shownGroups.some(isOpen)));
 
 /** En-tête des colonnes : un clic trie la liste sur la colonne. */
 function headerRow(): HTMLLIElement {
@@ -242,6 +259,8 @@ function render(): void {
   list.innerHTML = '';
   showShelfTabs();
   const shown = visibleEntries();
+  shownGroups = [];
+  foldAll.hidden = true;
   empty.hidden = shown.length > 0;
   const onShelf = entries.some((entry) => shelfOf(entry) === shelf);
   empty.textContent = onShelf
@@ -270,10 +289,13 @@ function render(): void {
         ? CONFORMITY[(a || 'aucune') as ConformityKey].order - CONFORMITY[(b || 'aucune') as ConformityKey].order
         : byText(a, b),
   );
+  shownGroups = names.map((name) => `${key}:${name}`);
+  foldAll.hidden = false;
+  foldAll.textContent = shownGroups.some(isOpen) ? 'Tout replier' : 'Tout déplier';
   for (const name of names) {
     const members = groups.get(name)!;
     const id = `${key}:${name}`;
-    const folded = collapsed.has(id);
+    const folded = !isOpen(id);
     const head = document.createElement('li');
     head.className = 'group-head';
     const toggle = document.createElement('button');
@@ -286,10 +308,10 @@ function render(): void {
     count.textContent = plural(members.length, 'partition');
     toggle.append(' ', count);
     toggle.addEventListener('click', () => {
-      if (folded) collapsed.delete(id);
-      else collapsed.add(id);
-      render();
+      setOpen([id], folded);
+      list.querySelector<HTMLButtonElement>(`[data-group="${CSS.escape(id)}"]`)?.focus(); // liste redessinée
     });
+    toggle.dataset.group = id;
     const change = document.createElement('button');
     change.type = 'button';
     change.textContent = 'Modifier le groupe…';
@@ -985,10 +1007,14 @@ document.addEventListener('keydown', (event) => {
 });
 
 // Recherche, tri (gardé d'une visite à l'autre) et filtre par difficulté.
-search.addEventListener('input', render);
-level.addEventListener('change', render);
-genreFilter.addEventListener('change', render);
-conformityFilter.addEventListener('change', render);
+const showResults = () => {
+  closedInSearch.clear();
+  render();
+};
+search.addEventListener('input', showResults);
+level.addEventListener('change', showResults);
+genreFilter.addEventListener('change', showResults);
+conformityFilter.addEventListener('change', showResults);
 grouping.value = localStorage.getItem(GROUP_KEY) ?? '';
 if (!grouping.value) grouping.value = '';
 grouping.addEventListener('change', () => {
