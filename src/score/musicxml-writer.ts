@@ -41,6 +41,11 @@ export interface PianoScore {
    * les barres suivantes sont décalées d'autant. 0 ou absent : pas de levée.
    */
   pickup?: number;
+  /**
+   * Temps en triolet de chaque main : début du temps → plus petite valeur (un tiers ou un sixième de noire), en
+   * unités. Les notes de ces temps commencent et finissent sur ce découpage ; `unitsPerQuarter` vaut alors 12.
+   */
+  tuplets?: { right: Map<number, number>; left: Map<number, number> };
 }
 
 /** Valeurs de notes écrites, en noires, de la plus longue à la plus courte (pointées comprises). */
@@ -125,7 +130,7 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
     events: VoiceEvent[],
     from: number,
     to: number,
-    where: { voice: number; staff: number; stem?: 'up' | 'down' },
+    where: { voice: number; staff: number; stem?: 'up' | 'down'; tuplets?: Map<number, number> },
     /** Position dans la mesure du début de la portion (la levée occupe la fin d'une mesure). */
     phase: number,
   ) => {
@@ -135,23 +140,46 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
     if (inMeasure.every((event) => event.pitches.length === 0)) {
       return `<note><rest measure="yes"/><duration>${to - from}</duration>${tail}${staff}</note>`;
     }
+    // Temps où cette voix a vraiment un triolet : l'autre voix de la main peut jouer des croches ordinaires contre lui.
+    const tuplets = [...(where.tuplets ?? [])]
+      .filter(([beat]) => beat < to && beat + upq > from)
+      .flatMap(([beat, step]) => {
+        const places = inMeasure
+          .flatMap((event) => [event.start - beat, event.end - beat])
+          .filter((place) => place > 0 && place < upq);
+        if (places.every((place) => place % (upq / 4) === 0)) return [];
+        return [{ from: beat, to: beat + upq, step: places.every((place) => place % (upq / 3) === 0) ? upq / 3 : step }];
+      })
+      .sort((a, b) => a.from - b.from);
     let xml = '';
     for (const event of inMeasure) {
       const start = Math.max(event.start, from);
       const end = Math.min(event.end, to);
-      const pieces = written(start - from + phase, end - start);
+      const pieces: Piece[] = [];
+      let time = start;
+      for (const beat of tuplets) {
+        if (beat.to <= time || beat.from >= end) continue;
+        if (beat.from > time) pieces.push(...written(time - from + phase, beat.from - time));
+        const inner = Math.max(time, beat.from);
+        time = Math.min(end, beat.to);
+        pieces.push(...tupletPieces(inner - beat.from, time - inner, beat.step, upq));
+      }
+      if (time < end) pieces.push(...written(time - from + phase, end - time));
       pieces.forEach((value, index) => {
-        const type = `<type>${value.type}</type>${value.dot ? '<dot/>' : ''}`;
+        const type = `<type>${value.type}</type>${value.dot ? '<dot/>' : ''}${value.ratio ?? ''}`;
+        const bracket = value.bracket ? `<tuplet type="${value.bracket}"/>` : '';
         if (event.pitches.length === 0) {
-          xml += `<note><rest/><duration>${value.units}</duration>${tail}${type}<staff>${where.staff}</staff></note>`;
+          const notations = bracket ? `<notations>${bracket}</notations>` : '';
+          xml += `<note><rest/><duration>${value.units}</duration>${tail}${type}<staff>${where.staff}</staff>${notations}</note>`;
           return;
         }
         const fromBefore = index > 0 || event.start < from;
         const toAfter = index < pieces.length - 1 || event.end > to;
         const ties = (fromBefore ? '<tie type="stop"/>' : '') + (toAfter ? '<tie type="start"/>' : '');
         const tied = (fromBefore ? '<tied type="stop"/>' : '') + (toAfter ? '<tied type="start"/>' : '');
-        const notations = tied ? `<notations>${tied}</notations>` : '';
         event.pitches.forEach((midi, rank) => {
+          const marks = tied + (rank === 0 ? bracket : '');
+          const notations = marks ? `<notations>${marks}</notations>` : '';
           xml +=
             `<note>${rank > 0 ? '<chord/>' : ''}${pitch(midi, event)}<duration>${value.units}</duration>${ties}` +
             `${tail}${type}${staff}${notations}</note>`;
@@ -178,18 +206,18 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
         : `<sound tempo="${score.bpm}"/>`;
     }
     // Chaque main : sa première voix, puis la deuxième si elle a des notes dans la mesure (hampes opposées).
-    const hand = (first: VoiceEvent[], second: VoiceEvent[], staff: number, voiceNumber: number) => {
+    const hand = (first: VoiceEvent[], second: VoiceEvent[], staff: number, voiceNumber: number, tuplets?: Map<number, number>) => {
       const two = sounding(second, from, to);
-      let xml = voice(first, from, to, { voice: voiceNumber, staff, stem: two ? 'up' : undefined }, phase);
+      let xml = voice(first, from, to, { voice: voiceNumber, staff, stem: two ? 'up' : undefined, tuplets }, phase);
       if (two) {
         xml += `<backup><duration>${to - from}</duration></backup>`;
-        xml += voice(second, from, to, { voice: voiceNumber + 1, staff, stem: 'down' }, phase);
+        xml += voice(second, from, to, { voice: voiceNumber + 1, staff, stem: 'down', tuplets }, phase);
       }
       return xml;
     };
-    body += hand(right, right2, 1, 1);
+    body += hand(right, right2, 1, 1, score.tuplets?.right);
     body += `<backup><duration>${to - from}</duration></backup>`;
-    body += hand(left, left2, 2, 5);
+    body += hand(left, left2, 2, 5, score.tuplets?.left);
     const number = pickup ? index : index + 1;
     parts.push(`<measure number="${number}"${pickup && index === 0 ? ' implicit="yes"' : ''}>${body}</measure>`);
   });
@@ -204,6 +232,38 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
     '<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>' +
     `<part id="P1">${parts.join('\n')}</part></score-partwise>\n`;
   return { xml, measures };
+}
+
+/** Une valeur écrite ; dans un triolet, son rapport de durée et le début ou la fin du crochet. */
+interface Piece {
+  type: string;
+  dot: boolean;
+  units: number;
+  ratio?: string;
+  bracket?: 'start' | 'stop';
+}
+
+/** Valeurs écrites dans un temps en triolet, de `position` (depuis le début du temps) pour `units`. */
+function tupletPieces(position: number, units: number, step: number, beatUnits: number): Piece[] {
+  const third = beatUnits / 3;
+  const ratio = step < third ? [6, 4] : [3, 2];
+  const pieces: Piece[] = [];
+  while (units > 0) {
+    // Noire, croche ou double croche de triolet, la plus longue qui tient ; une croche ne part pas d'un sixième.
+    const [size, type] = (
+      [[2 * third, 'quarter'], [third, 'eighth'], [third / 2, '16th']] as [number, string][]
+    ).find(([candidate]) => candidate <= units && position % Math.min(candidate, third) === 0)!;
+    pieces.push({
+      type,
+      dot: false,
+      units: size,
+      ratio: `<time-modification><actual-notes>${ratio[0]}</actual-notes><normal-notes>${ratio[1]}</normal-notes></time-modification>`,
+      bracket: position === 0 ? 'start' : position + size === beatUnits ? 'stop' : undefined,
+    });
+    position += size;
+    units -= size;
+  }
+  return pieces;
 }
 
 /** Comble de silences les trous d'une main, jusqu'à `total`. */

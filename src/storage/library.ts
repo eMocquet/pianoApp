@@ -247,9 +247,9 @@ export async function convertMidiEntry(entry: ScoreEntry, options: MidiOptions =
  * Change la levée ou la mesure d'une partition convertie depuis le MIDI : reconversion depuis le MIDI d'origine,
  * fichier remplacé, remarques, fiabilité et nombre de mesures mis à jour ; mesure du curseur et boucle oubliées (les
  * numéros changent). Le titre choisi par l'utilisateur est gardé. Une levée trop longue pour la nouvelle mesure est
- * remise à zéro.
+ * remise à zéro. `keepPlace` : les barres ne bougent pas, curseur et boucle sont gardés.
  */
-export async function setMidiOptions(id: string, options: MidiOptions): Promise<ScoreEntry | undefined> {
+export async function setMidiOptions(id: string, options: MidiOptions, keepPlace = false): Promise<ScoreEntry | undefined> {
   const entry = await getScore(id);
   let result = entry && (await convertMidiEntry(entry, options));
   let pickup = options.pickup ?? entry?.pickup ?? 0;
@@ -270,7 +270,7 @@ export async function setMidiOptions(id: string, options: MidiOptions): Promise<
     current.measures = result.measures;
     current.size = data.size;
     current.fileStamp = newStamp();
-    for (const settings of allSettings(current)) {
+    for (const settings of keepPlace ? [] : allSettings(current)) {
       settings.loop = undefined;
       settings.measure = undefined;
     }
@@ -326,6 +326,9 @@ export async function hashOf(data: Blob): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/** Début de la remarque des conversions d'avant la lecture des triolets. */
+const NO_TRIPLETS = 'Rythme arrondi à la double croche : triolets';
+
 /**
  * Calcule la fiabilité des partitions converties avant son arrivée (MIDI d'origine gardé) ; renvoie le nombre de
  * fiches complétées.
@@ -340,6 +343,29 @@ export async function rateOldConversions(entries: ScoreEntry[]): Promise<number>
     count++;
   }
   return count;
+}
+
+/**
+ * Reprend les partitions converties avant la lecture des triolets (MIDI d'origine gardé) : récrites si elles en ont,
+ * sinon seule la remarque change. Scores, réglages et curseur sont gardés. Renvoie les titres corrigés.
+ */
+export async function correctOldTriplets(entries: ScoreEntry[]): Promise<string[]> {
+  const old = entries.filter((entry) => entry.midiData && entry.conversionNotes?.some((note) => note.startsWith(NO_TRIPLETS)));
+  const corrected: string[] = [];
+  for (const entry of old) {
+    const result = await convertMidiEntry(entry);
+    if (!result) continue;
+    if (result.triplets) {
+      await setMidiOptions(entry.id, {}, true);
+      corrected.push(entry.title);
+    } else {
+      const remark = result.remarks.find((note) => note.startsWith('Rythme'))!;
+      await updateScore(entry.id, (saved) => {
+        saved.conversionNotes = saved.conversionNotes?.map((note) => (note.startsWith(NO_TRIPLETS) ? remark : note));
+      });
+    }
+  }
+  return corrected;
 }
 
 export type ImportResult =
