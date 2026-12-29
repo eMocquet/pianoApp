@@ -1,7 +1,7 @@
 import type { Note } from 'opensheetmusicdisplay';
 import type { MidiEvent, MidiInput } from './midi';
 import { isMine, type MyHands, type Player } from './player';
-import type { ScoreView, StepNote } from './score-view';
+import { handOf, type Hand, type ScoreView, type StepNote } from './score-view';
 import type { Metronome, SoundOutput } from './sound';
 import { PEDAL, TakeRecorder, factorAt, type Take } from './take';
 import { DynamicsTally, type DynamicJudgement, type DynamicTarget, type DynamicsSummary } from './dynamics';
@@ -141,9 +141,15 @@ export class TempoPractice {
     return performance.now() - (this.hits.get(midi) ?? -Infinity) < 1000;
   }
 
-  /** Notes attendues en ce moment (dans leur fenêtre de jeu), pour le clavier. */
-  expectedNow(): number[] {
-    return [...this.judge.expectedAt(performance.now())];
+  /** Notes attendues en ce moment (dans leur fenêtre de jeu) et la main qui joue chacune, si connue, pour le clavier. */
+  expectedNow(): { notes: number[]; hands: Map<number, Hand> } {
+    const expected = this.judge.expectedAt(performance.now());
+    const hands = new Map<number, Hand>();
+    for (const [midi, note] of expected) {
+      const hand = handOf(note);
+      if (hand) hands.set(midi, hand);
+    }
+    return { notes: [...expected.keys()], hands };
   }
 
   /** Touches enfoncées en ce moment dans la prise réécoutée. */

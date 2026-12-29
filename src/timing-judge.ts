@@ -109,11 +109,17 @@ export class TimingJudge<T> {
     this.expire(Number.POSITIVE_INFINITY);
   }
 
-  /** Notes attendues en ce moment (pas dont la fenêtre contient `now`), pour le clavier. */
-  expectedAt(now: number): Set<number> {
-    const notes = new Set<number>();
-    for (const step of this.steps) {
-      if (Math.abs(now - step.time) <= step.window) for (const midi of step.remaining.keys()) notes.add(midi);
+  /**
+   * Notes attendues en ce moment (pas dont la fenêtre contient `now`), avec ce que l'appelant y a attaché, pour le
+   * clavier. Attendue par deux pas à la fois, une note est celle du plus proche, comme pour le jugement.
+   */
+  expectedAt(now: number): Map<number, T> {
+    const notes = new Map<number, T>();
+    const near = this.steps
+      .filter((step) => Math.abs(now - step.time) <= step.window)
+      .sort((a, b) => Math.abs(now - a.time) - Math.abs(now - b.time));
+    for (const step of near) {
+      for (const [midi, note] of step.remaining) if (!notes.has(midi)) notes.set(midi, note);
     }
     return notes;
   }

@@ -434,7 +434,13 @@ function refreshKeyboard(): void {
   if (tempoState.active) {
     // En mesure : touches attendues dans leur fenêtre de jeu ; touche enfoncée verte si elle vient d'être jugée juste.
     const pressed = tempoState.replaying ? tempo.replayPressed : midi.pressedNotes;
-    keyboard.update({ expected: tempo.expectedNow(), pressed, isCorrect: (note) => tempo.wasHit(note) });
+    const { notes, hands } = tempo.expectedNow();
+    keyboard.update({
+      expected: notes,
+      hands: view.handColorsOn ? hands : undefined,
+      pressed,
+      isCorrect: (note) => tempo.wasHit(note),
+    });
     return;
   }
   if (player.state.playing) {
