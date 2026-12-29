@@ -130,7 +130,7 @@ export class MidiInput {
 
   /**
    * Sortie MIDI vers le piano : celle qui porte le nom d'une entrée branchée, sinon la première branchée ; jamais un
-   * port virtuel (sans piano, le son passe alors par le synthétiseur).
+   * port virtuel (sans piano, le son passe alors par le piano enregistré).
    */
   private get output(): MIDIOutput | undefined {
     if (!this.access) return undefined;

@@ -1,0 +1,6 @@
+Sons de piano : Salamander Grand Piano V3 (Yamaha C5), par Alexander Holm.
+Source : https://archive.org/details/SalamanderGrandPianoV3 (paquet npm @audio-samples/piano-velocity10 1.0.5).
+Licence : Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/
+Modifications : une seule force de frappe (couche 10 sur 16), blanc avant l'attaque coupé, notes raccourcies avec un
+fondu, niveaux égalisés, note 108 réaccordée, compression en Opus,
+fichiers nommés par numéro MIDI (60 = do central).

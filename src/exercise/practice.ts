@@ -88,7 +88,7 @@ export class Practice {
   myHands: MyHands = 'both';
   /** Facteur de tempo, pour la durée des pas que l'app joue seule. */
   tempoFactor = 1;
-  /** Son de l'accompagnement (le piano ou le synthétiseur). */
+  /** Son de l'accompagnement (le piano, ou celui de l'app). */
   sound?: () => SoundOutput;
 
   constructor(

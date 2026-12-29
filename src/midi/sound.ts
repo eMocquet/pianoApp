@@ -1,12 +1,13 @@
 import type { MidiInput } from './midi';
+import { SampledPiano, loadSamples } from './sampled-piano';
 
 /** Une façon de faire sonner des notes. Les instants sont sur l'horloge performance.now(), en millisecondes. */
 export interface SoundOutput {
-  /** Nom affiché : « piano (Digital Piano) » ou « synthétiseur ». */
+  /** Nom affiché : « piano (Digital Piano) », « piano enregistré » ou « synthétiseur ». */
   readonly label: string;
   noteOn(midi: number, velocity: number, at: number): void;
   noteOff(midi: number, at: number): void;
-  /** Pédale forte (réécoute d'une prise) ; sans effet sur le synthétiseur. */
+  /** Pédale forte (réécoute d'une prise) ; sans effet sur le synthétiseur de secours. */
   sustain?(down: boolean, at: number): void;
   /** Coupe tout ce qui sonne (pause, arrêt). */
   allOff(): void;
@@ -51,7 +52,7 @@ interface Voice {
 }
 
 /**
- * Synthétiseur de secours (Web Audio), quand le piano n'est pas branché : son simple, attaque franche
+ * Synthétiseur de dernier secours (Web Audio), si le piano enregistré ne se charge pas : son simple, attaque franche
  * puis décroissance, pour rappeler une corde frappée.
  */
 export class SynthSound implements SoundOutput {
@@ -160,29 +161,47 @@ export class Metronome {
   }
 }
 
-/** Choisit le son : le piano s'il est branché avec une sortie MIDI, sinon le synthétiseur (créé au premier besoin). */
+/** Attente avant de charger d'avance le piano enregistré : le temps qu'un vrai piano déjà autorisé se connecte. */
+const PRELOAD_MS = 1500;
+
+/**
+ * Choisit le son : le piano s'il est branché avec une sortie MIDI, sinon le piano enregistré, sinon (enregistrements
+ * impossibles à charger) le synthétiseur.
+ */
 export class SoundChooser {
   private piano: PianoSound;
+  private recorded?: SampledPiano;
   private synth?: SynthSound;
 
   constructor(private readonly midi: MidiInput) {
     this.piano = new PianoSound(midi);
+    window.setTimeout(() => {
+      if (!this.midi.outputName) void loadSamples().catch(() => undefined);
+    }, PRELOAD_MS);
   }
 
-  /** À appeler depuis un geste de l'utilisateur, avant de jouer : prépare le synthétiseur si c'est lui qui servira. */
+  /** À appeler depuis un geste de l'utilisateur, avant de jouer : prépare le son de l'app si c'est lui qui servira. */
   async prepare(): Promise<SoundOutput> {
+    if (this.midi.outputName) return this.piano;
+    try {
+      this.recorded ??= new SampledPiano(await loadSamples());
+    } catch {
+      // pas d'enregistrements : synthétiseur
+    }
     const sound = this.current;
-    if (sound instanceof SynthSound) await sound.resume();
+    if (sound instanceof SynthSound || sound instanceof SampledPiano) await sound.resume();
     return sound;
   }
 
-  /** Nom du son qui servira, sans créer le synthétiseur (qui demande un geste de l'utilisateur). */
+  /** Nom du son qui servira, sans le créer (il demande un geste de l'utilisateur). */
   get label(): string {
-    return this.midi.outputName ? this.piano.label : 'synthétiseur (piano non branché)';
+    if (this.midi.outputName) return this.piano.label;
+    return `${this.synth && !this.recorded ? this.synth.label : 'piano enregistré'} (piano non branché)`;
   }
 
   get current(): SoundOutput {
     if (this.midi.outputName) return this.piano;
+    if (this.recorded) return this.recorded;
     this.synth ??= new SynthSound();
     return this.synth;
   }

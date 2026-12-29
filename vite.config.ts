@@ -40,8 +40,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
-        // Partitions d'exemple comprises, pour qu'elles s'ouvrent hors connexion.
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,musicxml}'],
+        // Partitions d'exemple et sons du piano enregistré compris, pour servir hors connexion.
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,musicxml,ogg}'],
         // Toutes les vues sont la même page, index.html : servie hors connexion quels que soient ces paramètres.
         ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^vue$/, /^id$/, /^accueil$/],
       },

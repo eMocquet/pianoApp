@@ -142,7 +142,7 @@ Application Android d'assistance au piano, installée sur une tablette Samsung G
   - **Boucle** : la lecture tourne dans la boucle active. Sans boucle, elle s'arrête à la fin de la partition ; relancée à la fin, elle repart du début.
   - **Programmation** : les notes sont programmées 80 ms à l'avance (horodatage Web MIDI, ou horloge Web Audio), pour un rythme régulier même si l'écran rame.
   - **Arrêts** : pause, mode attente ou ouverture d'une partition coupent toutes les notes (avec un « All Notes Off », contrôleur 123, vers le piano).
-- **Son** (`src/midi/sound.ts`) : sur le piano quand il est connecté (sortie MIDI : vrai son de piano, latence minime), sinon un petit synthétiseur Web Audio (onde triangle et sinus à l'octave, enveloppe de piano simplifiée), créé au premier clic (Chrome l'exige). La source est affichée dans la barre des réglages (« Son : piano (…) » ou « synthétiseur (piano non branché) »).
+- **Son** (`src/midi/sound.ts`) : sur le piano quand il est connecté (sortie MIDI : vrai son de piano, latence minime), sinon un **piano enregistré** (2026-12-29, `src/midi/sampled-piano.ts`, 30 notes dans `public/piano/`) : Salamander Grand Piano d'Alexander Holm, un Yamaha C5, licence CC BY 3.0 (auteur à citer : aide et `public/piano/LICENCE.txt`). Une note sur trois est enregistrée, à une seule force ; la vélocité règle le volume et la brillance, la pédale agit à la réécoute. Chargé d'avance s'il n'y a pas de piano, disponible hors connexion. S'il ne se charge pas : petit synthétiseur Web Audio. La source est affichée dans la barre des réglages (« Son : … »).
 - **Accompagnement main par main** : réglage « Je joue » de la barre des réglages (les deux mains, main droite, main gauche ; gardé par partition). L'app joue l'autre main.
   - **En lecture** : seules les notes de l'autre main sonnent ; le curseur avance seul, au tempo.
   - **En mode attente** : seules les notes de ma main sont attendues. Les notes de l'autre main d'un pas sonnent à la première note juste de ce pas ; un pas où seule l'autre main joue est joué puis passé tout seul, à sa durée au tempo réglé. « Les deux mains » : rien n'est joué, comportement d'origine.
@@ -164,7 +164,7 @@ Application Android d'assistance au piano, installée sur une tablette Samsung G
 
 - **Écoute et répète** (`?vue=oreille`, `src/pages/ear-page.ts`, `src/learning/ear.ts`, 2026-12-23) : Bibliothèque, icône oreille.
   - **Phrase** : tirée en degrés de la tonalité (`generatePhrase`), petits intervalles plus fréquents (poids 1/taille^1,5), jamais deux fois la même note, retour sur l'avant-dernière note gardé une fois sur trois ; jamais deux fois la même phrase d'affilée. 5 niveaux (longueur 3 à 8, degrés permis, plus grand saut, départ sur la tonique ou une note de l'accord). Tonique à l'octave 4 (3 pour sol à si) ; mineur harmonique.
-  - **Écoute** : accord de tonique une octave plus bas (option), puis la phrase en noires au tempo choisi (60, 80, 100), par le piano ou le synthétiseur ; les touches jouées pendant ce temps sont ignorées.
+  - **Écoute** : accord de tonique une octave plus bas (option), puis la phrase en noires au tempo choisi (60, 80, 100), par le piano ou, sans lui, le piano enregistré ; les touches jouées pendant ce temps sont ignorées.
   - **Réponse** (`EarRound`) : chaque note jouée doit être la suivante ; une fausse note compte une erreur et ramène au début. Trouvée du premier coup : sans erreur ni « Montrer » (réécouter est libre). Montée de niveau à 6 sur les 8 dernières ; réglages et statistiques dans `pianoApp.ear`. Phrase montrée ensuite en MusicXML (`phraseMusicXml`) dans `ScoreView` compact. Temps compté dans le suivi de pratique (`ear`).
 
 - **Accueil d'un nouvel élève** (`src/pages/library/welcome-panel.ts`, 2026-12-29) : en haut de la Bibliothèque, à la place de la routine du jour, trois étapes : connecter le piano (sans clic s'il est déjà autorisé, message clair s'il n'est pas détecté), essayer une touche (nom de la note reçue et position du do du milieu), jouer le prochain exercice du parcours, ouvert en **mode attente**. Aucune étape n'est bloquante.
@@ -273,7 +273,7 @@ Le code est rangé par rôle dans `src/` (2026-12-29) :
 |---|---|
 | `src/pages/` | un fichier par page de l'app ; `score/` (écran Partition) et `library/` (Bibliothèque) ont plusieurs fichiers : page, gabarit HTML (`*-template.ts`), textes, panneaux |
 | `src/ui/` | éléments d'écran communs : `dom.ts` (gabarit, `$`, éléments, boutons), icônes, clavier, `piano-button.ts` (« Connecter le piano » des pages d'entraînement) |
-| `src/midi/` | piano et son : MIDI, touches de commande, fichiers MIDI, synthétiseur |
+| `src/midi/` | piano et son : MIDI, touches de commande, fichiers MIDI, piano enregistré et synthétiseur de secours |
 | `src/score/` | partition : affichage, lecteur, nuances, modèle, écriture MusicXML |
 | `src/exercise/` | jouer un morceau : mode attente, en mesure, jugement, prises, montée de tempo, parcours d'étude |
 | `src/learning/` | contenus d'apprentissage : parcours par niveaux, routine, gammes, Hanon, accords, lecture, oreille |
@@ -302,7 +302,8 @@ Le code est rangé par rôle dans `src/` (2026-12-29) :
 - `src/exercise/tempo-practice.ts` : mode en mesure, qui relie le lecteur, le piano et le jugement, et colore les notes.
 - `src/midi/piano-commands.ts` : touches de commande du piano (combinaisons, filtre des touches, choix de la touche).
 - `src/ui/command-keyboard.ts` : miniature SVG du clavier des touches de commande (touche à tenir, touches numérotées et nom court de chaque commande), tirée de `COMMANDS` et de la touche choisie ; dans l'aide (avec les noms en biais sous les touches) et sous la barre des réglages (version compacte, légende en texte).
-- `src/midi/sound.ts` : sources du son (piano par la sortie MIDI, synthétiseur Web Audio) et choix entre elles ; métronome.
+- `src/midi/sampled-piano.ts`, `public/piano/` : piano enregistré, quand aucun piano n'est branché.
+- `src/midi/sound.ts` : sources du son (piano par la sortie MIDI, piano enregistré, synthétiseur de secours) et choix entre elles ; métronome.
 - `?vue=entrainement`, `src/pages/training-page.ts` : page d'entraînement aux accords.
 - `src/learning/chords.ts` : accords sans affichage (types, orthographe, tirage, vérification des touches) ; `src/learning/chord-musicxml.ts` : accord en MusicXML d'une mesure ; `src/learning/training.ts` : déroulement de l'entraînement et compteurs.
 - `?vue=lecture`, `src/pages/reading-page.ts` : page de lecture de notes ; `src/learning/reading.ts` : niveaux, tirage pondéré, statistiques et note en MusicXML (sans affichage).

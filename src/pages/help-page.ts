@@ -353,8 +353,9 @@ app.innerHTML = `
     <section id="depannage">
       <h2>En cas de souci</h2>
       <ul>
+        <li><strong>Travailler sans piano</strong> : la lecture, l'accompagnement et la saisie sonnent avec un piano enregistré, même hors connexion, de quoi écouter et vérifier une partition. Sons : Salamander Grand Piano, par Alexander Holm (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>).</li>
         <li><strong>Piano non détecté</strong> : page « MIDI » pour tester ; vérifier le câble (câble de données, pas de charge seule), allumer le piano avant de connecter, accepter la demande de Chrome. Chrome exige une adresse sécurisée (https) pour le MIDI.</li>
-        <li><strong>Pas de son à la lecture</strong> : le son passe par le piano quand il est branché ; vérifier son volume. Sinon, la tablette joue un son de synthèse.</li>
+        <li><strong>Pas de son à la lecture</strong> : le son passe par le piano quand il est branché ; vérifier son volume. Sinon, l'app joue avec un piano enregistré : vérifier le volume de la tablette ou du PC.</li>
         <li><strong>Une partition MIDI sonne juste mais se lit mal</strong> : régler la mesure et la levée dans « Modifier » ; pour une partition propre, ouvrir le MIDI dans MuseScore sur PC, corriger, exporter en MusicXML et l'importer.</li>
         <li><strong>Bibliothèque vide après une mise à jour de Chrome</strong> : ${ic('storage', 'Stockage')} › relier le dossier, ou ${ic('restore', 'Restaurer')} avec la dernière sauvegarde.</li>
       </ul>
