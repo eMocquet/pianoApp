@@ -1,7 +1,7 @@
 import { MidiFileError, parseMidiFile, type MidiFileNote } from './midi-file';
 import { frenchNoteName } from './midi';
 import { FINE_UNITS, quantizeHand } from './rhythm';
-import { measureUnitsOf, writePianoScore, type VoiceEvent } from '../score/musicxml-writer';
+import { measureUnitsOf, writePianoScore, type TempoChange, type VoiceEvent } from '../score/musicxml-writer';
 
 /**
  * Conversion d'un fichier MIDI en partition MusicXML pour piano (deux portées). Le MIDI ne dit que quelles touches
@@ -14,6 +14,8 @@ export interface MidiConversion {
   measures: number;
   /** Temps écrits en triolet, les deux mains additionnées. */
   triplets: number;
+  /** Changements de tempo écrits en cours de morceau. */
+  tempoChanges: number;
   /** Ce qui a été lu, deviné ou perdu, à montrer à l'utilisateur. */
   remarks: string[];
   /** Durée d'une mesure, en doubles croches (pour proposer les levées possibles : de 1 à measureUnits - 1). */
@@ -175,6 +177,36 @@ export interface GridNote {
 
 type Hand = 'right' | 'left';
 
+/**
+ * Changements de tempo à écrire (`at` en doubles croches). Un tempo tenu au moins deux mesures et nettement différent
+ * du dernier affiché (5 %) est écrit sur la partition ; ralentis et accélérations ne servent qu'à la lecture.
+ */
+function tempoChangesOf(
+  tempos: { sixteenth: number; bpm: number }[],
+  startBpm: number,
+  end: number,
+  measureUnits: number,
+): TempoChange[] {
+  // Au même endroit, le dernier compte.
+  const byPlace = new Map(tempos.filter(({ sixteenth }) => sixteenth < end).map(({ sixteenth, bpm }) => [sixteenth, bpm]));
+  const changes: TempoChange[] = [];
+  let current = startBpm;
+  for (const [at, exact] of [...byPlace].sort((a, b) => a[0] - b[0])) {
+    const bpm = Math.min(400, Math.max(10, Math.round(exact)));
+    if (bpm === current) continue;
+    changes.push({ at, bpm, show: false });
+    current = bpm;
+  }
+  let shown = startBpm;
+  changes.forEach((change, index) => {
+    const held = (changes[index + 1]?.at ?? end) - change.at;
+    if (held < 2 * measureUnits || Math.abs(change.bpm - shown) < shown * 0.05) return;
+    change.show = true;
+    shown = change.bpm;
+  });
+  return changes;
+}
+
 export function midiToMusicXml(
   data: ArrayBuffer | Uint8Array,
   fileName: string,
@@ -222,15 +254,12 @@ export function midiToMusicXml(
   const keyName = `${(minor ? KEY_NAMES_MINOR : KEY_NAMES_MAJOR)[fifths + 7]} ${minor ? 'mineur' : 'majeur'}`;
   remarks.push(key ? `Armure de ${keyName} lue dans le fichier.` : 'Armure absente du fichier : do majeur par défaut (altérations écrites note par note).');
 
-  // Tempo : celui en vigueur à la première note (un fichier peut en poser deux au même instant : le dernier compte) ;
-  // les changements ne sont pas suivis.
+  // Tempo : celui en vigueur à la première note (un fichier peut en poser deux au même instant : le dernier compte).
+  // Les changements suivants sont écrits plus bas, une fois la grille connue.
   const firstNote = Math.min(...tracks.flatMap((track) => track.notes.map((note) => note.start)));
   const firstTempo = file.tempos.filter((tempo) => tempo.tick <= firstNote).pop() ?? file.tempos[0];
   const bpm = Math.round(firstTempo?.bpm ?? 120);
   remarks.push(firstTempo ? `Tempo ♩ = ${bpm} lu dans le fichier.` : 'Tempo absent du fichier : ♩ = 120 par défaut.');
-  if (new Set(file.tempos.map((tempo) => Math.round(tempo.bpm))).size > 1) {
-    remarks.push(`Changements de tempo ignorés : tout est à ♩ = ${bpm}.`);
-  }
 
   // Mains : deux pistes = une par main ; sinon séparation au do central.
   const played: Record<Hand, MidiFileNote[]> = { right: [], left: [] };
@@ -281,6 +310,18 @@ export function midiToMusicXml(
     );
   }
 
+  // Changements de tempo, à la double croche près ; une section stable à une autre vitesse porte son indication.
+  const tempoChanges = tempoChangesOf(
+    file.tempos.filter((tempo) => tempo.tick > firstNote).map(({ tick, bpm }) => ({ sixteenth: Math.round((tick / file.ticksPerQuarter) * UNITS_PER_QUARTER), bpm })),
+    bpm,
+    Math.max(...[...hands.right, ...hands.left].map((note) => note.end)) / perSixteenth,
+    measureUnits,
+  ).map((change) => ({ ...change, at: change.at * perSixteenth }));
+  if (tempoChanges.length) {
+    const values = [bpm, ...tempoChanges.map((change) => change.bpm)];
+    remarks.push(`Changements de tempo suivis : ${tempoChanges.length}, de ♩ = ${Math.min(...values)} à ${Math.max(...values)}.`);
+  }
+
   const lastEnd = Math.max(...[...hands.right, ...hands.left].map((note) => note.end));
   const fullMeasures = Math.max(1, Math.ceil((lastEnd / perSixteenth - pickup) / measureUnits));
   const measures = fullMeasures + (pickup ? 1 : 0);
@@ -323,6 +364,7 @@ export function midiToMusicXml(
     minor,
     bpm,
     showTempo: !!firstTempo,
+    tempoChanges,
     unitsPerQuarter: upq,
     right: voices.right,
     left: voices.left,
@@ -347,6 +389,7 @@ export function midiToMusicXml(
     title,
     measures,
     triplets,
+    tempoChanges: tempoChanges.length,
     remarks,
     measureUnits,
     preview: previewOf(

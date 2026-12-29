@@ -12,6 +12,12 @@ export interface VoiceEvent {
   flip?: number[];
 }
 
+export interface TempoChange {
+  at: number;
+  bpm: number;
+  show: boolean;
+}
+
 export interface PianoScore {
   title: string;
   composer?: string;
@@ -25,6 +31,8 @@ export interface PianoScore {
   bpm: number;
   /** Indication de métronome écrite (sinon le tempo ne sert qu'à la lecture). */
   showTempo: boolean;
+  /** Changements de tempo en cours de morceau, dans l'ordre (`at` en unités) ; `show` : indication écrite. */
+  tempoChanges?: TempoChange[];
   unitsPerQuarter: number;
   right: VoiceEvent[];
   left: VoiceEvent[];
@@ -200,10 +208,10 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
         `<time><beats>${beats}</beats><beat-type>${beatType}</beat-type></time>` +
         '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef>' +
         '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>';
-      body += score.showTempo
-        ? '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>' +
-          `<per-minute>${score.bpm}</per-minute></metronome></direction-type><staff>1</staff><sound tempo="${score.bpm}"/></direction>`
-        : `<sound tempo="${score.bpm}"/>`;
+      body += tempoMark({ at: from, bpm: score.bpm, show: score.showTempo }, 0);
+    }
+    for (const change of score.tempoChanges ?? []) {
+      if (change.at >= from && change.at < to) body += tempoMark(change, change.at - from);
     }
     // Chaque main : sa première voix, puis la deuxième si elle a des notes dans la mesure (hampes opposées).
     const hand = (first: VoiceEvent[], second: VoiceEvent[], staff: number, voiceNumber: number, tuplets?: Map<number, number>) => {
@@ -232,6 +240,17 @@ export function writePianoScore(score: PianoScore): { xml: string; measures: num
     '<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>' +
     `<part id="P1">${parts.join('\n')}</part></score-partwise>\n`;
   return { xml, measures };
+}
+
+/** Tempo à `offset` unités du début de la mesure : indication de métronome, ou simple consigne de lecture. */
+function tempoMark({ bpm, show }: TempoChange, offset: number): string {
+  const place = offset ? `<offset>${offset}</offset>` : '';
+  const sound = place ? `<sound tempo="${bpm}">${place}</sound>` : `<sound tempo="${bpm}"/>`;
+  if (!show) return sound;
+  return (
+    '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>' +
+    `<per-minute>${bpm}</per-minute></metronome></direction-type>${place}<staff>1</staff>${sound}</direction>`
+  );
 }
 
 /** Une valeur écrite ; dans un triolet, son rapport de durée et le début ou la fin du crochet. */
