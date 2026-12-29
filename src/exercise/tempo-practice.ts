@@ -174,12 +174,12 @@ export class TempoPractice {
     const startTime = options.fromCursor ? this.view.sourceTime : undefined;
     const loop = this.view.loop ? { ...this.view.loop } : undefined;
     this.begin(sound, metronome, !!options.fromCursor, this.metronomeOn);
-    this.recorder = new TakeRecorder(this.startedAt, { startTime, loop, myHands: this.myHands, metronome: this.metronomeOn });
+    this.recorder = new TakeRecorder(this.startedAt, { startTime, loop, myHands: this.myHands, metronome: this.metronomeOn, steadyTempo: this.view.steadyTempo || undefined });
   }
 
   /**
    * Réécoute une prise : même départ, mêmes mains, même tempo à chaque pas, mêmes notes aux mêmes instants (envoyées
-   * au son et jugées comme en direct, d'où les mêmes couleurs). La boucle de la prise doit déjà être en place.
+   * au son et jugées comme en direct, d'où les mêmes couleurs). La boucle de la prise et son choix de tempo constant doivent déjà être en place.
    * Avec `guide`, les notes de la partition des mains de l'utilisateur sonnent doucement en dessous.
    */
   replay(take: Take, sound: SoundOutput, metronome: Metronome, guide: boolean): void {

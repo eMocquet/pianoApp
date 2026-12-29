@@ -24,6 +24,8 @@ export interface ScoreSettings {
   loop?: { from: number; to: number };
   /** Tempo en pourcentage du tempo de la partition. */
   tempo?: number;
+  /** Tempo constant : les changements de tempo de la partition ne sont pas suivis. */
+  steadyTempo?: boolean;
   myHands?: MyHands;
   /** Parcours d'étude en cours sur un passage (repris à la réouverture). */
   study?: StudyState;

@@ -179,7 +179,7 @@ app.innerHTML = `
         <li><strong>Je joue</strong> : les deux mains, ou une seule (l'app joue l'autre en accompagnement).</li>
         <li><strong>Exercice</strong> : mode attente ou en mesure ; métronome ; reprendre la mesure après une faute (mode attente) ; juger les nuances (voir <a href="#nuances">Nuances</a>) ; réécoute avec la partition en sourdine (voir <a href="#reecoute">Réécouter sa prise</a>).</li>
         <li><strong>Touches de commande</strong> : commander l'app depuis le piano (voir <a href="#commandes">ci-dessous</a>) ; le bouton « Touche : … » change la touche de commande (enfoncer la touche voulue).</li>
-        <li><strong>Tempo</strong> : de 50 à 120 % du tempo de la partition ; « monter jusqu'à » active la <a href="#montee-tempo">montée de tempo</a> et choisit le tempo visé.</li>
+        <li><strong>Tempo</strong> : de 50 à 120 % du tempo de la partition ; « tempo constant » (si la partition change de tempo) garde celui du début partout, sans ralentis ni accélérations ; « monter jusqu'à » active la <a href="#montee-tempo">montée de tempo</a> et choisit le tempo visé.</li>
       </ul>
       <p>Chaque partition garde sa mesure, son zoom, sa boucle, son tempo, la main jouée et ses scores. Noms des notes, couleur par main et clavier affiché sont communs à toutes.</p>
     </section>

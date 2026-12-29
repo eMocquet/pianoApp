@@ -133,6 +133,17 @@ function applyTempo(percent: number): void {
 myHandsSelect.addEventListener('change', () => applyMyHands(myHandsSelect.value as MyHands));
 tempoInput.addEventListener('input', () => applyTempo(Number(tempoInput.value)));
 
+// Tempo constant, propre à chaque partition ; proposé seulement si elle change de tempo.
+const steadyBox = $<HTMLInputElement>('steady-tempo');
+function applySteadyTempo(on: boolean): void {
+  view.steadyTempo = steadyBox.checked = on;
+  showStatus();
+}
+steadyBox.addEventListener('change', () => {
+  tempo.stop(); // un exercice en mesure (et sa prise) garde le même tempo d'un bout à l'autre
+  applySteadyTempo(steadyBox.checked);
+});
+
 // Montée de tempo en boucle (mode en mesure) : réglage commun à toutes les partitions.
 const LADDER_KEY = 'pianoApp.tempoLadder';
 const ladderBox = $<HTMLInputElement>('ladder');
@@ -796,7 +807,7 @@ async function replayTake(): Promise<void> {
     showToast('Aucune prise : joue d’abord un exercice en mesure', 2500);
     return;
   }
-  const before = { loop: view.loop, hands: player.myHands, tempo: Math.round(player.tempoFactor * 100) };
+  const before = { loop: view.loop, hands: player.myHands, tempo: Math.round(player.tempoFactor * 100), steady: view.steadyTempo };
   const sound = await sounds.prepare(); // dans le geste de l'utilisateur : son autorisé
   await metronome.resume();
   view.setLoop(take.loop);
@@ -806,12 +817,14 @@ async function replayTake(): Promise<void> {
     showLoop();
     applyMyHands(before.hands);
     applyTempo(before.tempo);
+    applySteadyTempo(before.steady);
   };
   if (exercise !== 'mesure') {
     exercise = 'mesure'; // la ligne d'état suit le mode en mesure le temps de la réécoute
     exerciseSelect.value = 'mesure';
     pupilStorage.setItem(EXERCISE_KEY, 'mesure');
   }
+  applySteadyTempo(!!take.steadyTempo);
   tempo.replay(take, sound, metronome, replayGuideBox.checked);
   showToast(replayGuideBox.checked ? 'Réécoute, partition en sourdine…' : 'Réécoute de ta prise…');
 }
@@ -949,12 +962,14 @@ async function openFromLibrary(): Promise<void> {
   if (settings.zoom) view.setZoom(settings.zoom); // avant le chargement : un seul rendu
   applyMyHands(settings.myHands ?? 'both');
   applyTempo(settings.tempo ?? 100);
+  applySteadyTempo(!!settings.steadyTempo);
   try {
     timingsText = formatTimings(await view.load(file, entry.fileName));
   } catch (error) {
     showError(`Impossible d'ouvrir la partition : ${errorText(error)}`);
     return;
   }
+  $('steady-tempo-label').hidden = !view.hasTempoChanges;
   const { last } = view.measureRange;
   if (settings.loop && settings.loop.to <= last) view.setLoop(settings.loop);
   // Un exercice du parcours se joue en entier : il s'ouvre à son début, sauf boucle en cours.
@@ -1010,6 +1025,7 @@ function currentSettings(): ScoreSettings {
     zoom: view.zoom,
     loop: view.loop ? { from: view.loop.from, to: view.loop.to } : undefined,
     tempo: Math.round(player.tempoFactor * 100),
+    steadyTempo: view.steadyTempo || undefined,
     myHands: player.myHands,
     study,
   };

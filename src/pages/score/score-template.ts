@@ -85,6 +85,9 @@ export const scoreTemplate = () => `
     <span class="group">
       <label>Tempo : <input id="tempo" type="range" min="50" max="120" step="5" value="100" /></label>
       <span id="tempo-value" class="value"></span>
+      <label id="steady-tempo-label" title="Garder le tempo du début partout, sans les ralentis ni les accélérations de la partition" hidden>
+        <input id="steady-tempo" type="checkbox" /> tempo constant
+      </label>
       <label title="En mesure, avec une boucle : le tempo monte d'un palier (5 %) après chaque passage réussi (90 % ou plus), redescend sous 70 %">
         <input id="ladder" type="checkbox" /> monter jusqu'à
       </label>

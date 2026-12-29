@@ -694,9 +694,22 @@ export class ScoreView {
     }
   }
 
-  /** Tempo à la position du curseur, en noires par minute (changements de tempo de la partition compris). */
+  /** Tempo constant : celui du début partout, sans les changements écrits. */
+  steadyTempo = false;
+
+  /** La partition change-t-elle de tempo en route ? */
+  get hasTempoChanges(): boolean {
+    if (!this.loaded) return false;
+    const start = this.osmd.Sheet.DefaultStartTempoInBpm;
+    return this.osmd.Sheet.TimestampSortedTempoExpressionsList.some(
+      (tempo) => !!tempo.ContinuousTempo || (!!tempo.PlaybackTempoInBpm && Math.abs(tempo.PlaybackTempoInBpm - start) >= 1),
+    );
+  }
+
+  /** Tempo à la position du curseur, en noires par minute (changements de la partition compris, sauf tempo constant). */
   get currentBpm(): number {
     if (!this.loaded) return DEFAULT_BPM;
+    if (this.steadyTempo) return this.osmd.Sheet.DefaultStartTempoInBpm || DEFAULT_BPM;
     const bpm = this.osmd.cursor.Iterator.CurrentBpm || this.osmd.Sheet.DefaultStartTempoInBpm;
     return bpm > 0 ? bpm : DEFAULT_BPM;
   }

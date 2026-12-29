@@ -12,6 +12,8 @@ export interface Take {
   loop?: { from: number; to: number };
   myHands: MyHands;
   metronome: boolean;
+  /** Jouée à tempo constant (changements de tempo de la partition non suivis). */
+  steadyTempo?: boolean;
   /** Tempo aux pas où il change (montée de tempo) : [rang du pas, facteur] ; le premier est au pas 0. */
   tempo: [number, number][];
   /**
@@ -57,7 +59,7 @@ export class TakeRecorder {
 
   constructor(
     private readonly startedAt: number,
-    private readonly settings: Pick<Take, 'startTime' | 'loop' | 'myHands' | 'metronome'>,
+    private readonly settings: Pick<Take, 'startTime' | 'loop' | 'myHands' | 'metronome' | 'steadyTempo'>,
   ) {}
 
   /** Pas de rang `step` joué au facteur `factor`. */
