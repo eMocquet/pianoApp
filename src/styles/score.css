@@ -20,6 +20,12 @@
   fill: var(--left-hand);
   stroke: var(--left-hand);
 }
+/* Clé changée en cours de mesure, dessinée par OSMD avec la note qui la suit : noire comme les autres clés. */
+.hand-right path.clef-change,
+.hand-left path.clef-change {
+  fill: #000;
+  stroke: #000;
+}
 /* Résultat des notes jouées, posé sur les dessins de la partition (les règles CSS l'emportent sur les attributs SVG). */
 svg .note-ok,
 .note-ok path {

@@ -81,6 +81,7 @@ export const libraryTemplate = () => `
           <option value="composer">compositeur</option>
           <option value="conformity">conformité (à relire d'abord)</option>
           <option value="difficulty">difficulté</option>
+          <option value="liked">j'aime d'abord</option>
         </select>
       </label>
       <label>Genre :
@@ -103,6 +104,14 @@ export const libraryTemplate = () => `
           <option value="">toutes</option>
           ${difficultyOptions}
           <option value="none">non notées</option>
+        </select>
+      </label>
+      <label>J'aime :
+        <select id="liked">
+          <option value="">toutes</option>
+          <option value="yes">♥ aimées</option>
+          <option value="none">♡ sans avis</option>
+          <option value="no">écartées (cœur barré)</option>
         </select>
       </label>
     </div>

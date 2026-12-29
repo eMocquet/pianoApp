@@ -87,12 +87,12 @@ app.innerHTML = `
         [ic('help', 'Aide'), 'cette page'],
       ])}
       <h3>Liste des partitions</h3>
-      <p>Une ligne par partition : <strong>titre</strong> (badges <em>MIDI</em> pour une conversion, <em>Saisie</em> pour une partition jouée dans l'app, nombre de mesures, dernière ouverture, meilleurs scores, étiquettes), <strong>œuvre</strong> (film, jeu, série…), <strong>genre</strong>, <strong>compositeur</strong> (et arrangeur), <strong>conformité</strong>, <strong>difficulté</strong>. Toucher la ligne ouvre la partition. En portrait, la colonne Genre disparaît et la conformité n'est plus qu'une pastille.</p>
+      <p>Une ligne par partition : <strong>titre</strong> (badges <em>MIDI</em> pour une conversion, <em>Saisie</em> pour une partition jouée dans l'app, nombre de mesures, dernière ouverture, meilleurs scores, étiquettes), <strong>œuvre</strong> (film, jeu, série…), <strong>genre</strong>, <strong>compositeur</strong> (et arrangeur), <strong>conformité</strong>, <strong>difficulté</strong>, <strong>j’aime</strong> (toucher le cœur : plein pour une partition aimée, barré pour une partition écartée, puis de nouveau vide). Toucher la ligne ouvre la partition. En portrait, la colonne Genre disparaît et la conformité n'est plus qu'une pastille.</p>
       ${keys([
         ['Rechercher', 'dans le titre, l’œuvre, le genre, le compositeur, l’arrangeur et les étiquettes, sans tenir compte des accents'],
         ['Grouper', 'ranger par œuvre, genre, compositeur, arrangeur, difficulté, conformité ou étiquette ; les groupes sont repliés : toucher un nom l’ouvre ou le referme (retenu d’une visite à l’autre), « Tout déplier » les ouvre tous'],
-        ['Tri', 'dernières ouvertes, titre, œuvre, genre, compositeur, conformité ou difficulté ; aussi en touchant l’en-tête d’une colonne'],
-        ['Genre, Conformité, Difficulté', 'ne montrer qu’une partie de la liste'],
+        ['Tri', 'dernières ouvertes, titre, œuvre, genre, compositeur, conformité, difficulté ou j’aime d’abord ; aussi en touchant l’en-tête d’une colonne'],
+        ['Genre, Conformité, Difficulté, J’aime', 'ne montrer qu’une partie de la liste'],
         ['PDF', 'mettre la partition en pages A4 (voir <a href="#pdf">PDF</a>)'],
         ['Modifier', 'titre, œuvre, genre, compositeur, arrangeur, étiquettes, conformité, difficulté ; mesure et levée d’un MIDI ; « Supprimer… »'],
         ['Modifier le groupe…', 'donner d’un coup la même œuvre, le même genre, compositeur, arrangeur, difficulté ou conformité à tout un groupe, ou lui ajouter une étiquette ; un champ vide n’est pas touché'],

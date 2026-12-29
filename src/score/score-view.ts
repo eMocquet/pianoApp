@@ -124,6 +124,8 @@ function isPlayable(note: Note): boolean {
 
 /** Méthodes SVG des notes dessinées par VexFlow (absentes du type GraphicalNote générique). */
 type DrawnNote = GraphicalNote & {
+  /** Note VexFlow et son rang dans l'accord ; ses modificateurs : altérations, points, clé dessinée devant elle. */
+  vfnote?: [{ modifiers?: { getCategory?(): string }[] }, number];
   getSVGGElement?: () => SVGGElement | undefined;
   getNoteheadSVGs?: () => HTMLElement[];
 };
@@ -570,9 +572,22 @@ export class ScoreView {
       const group = first?.getSVGGElement?.();
       if (!first || !group) continue;
       group.classList.remove(...Object.values(HAND_CLASSES));
+      this.markClefChange(first, group);
       const hand = handOf(first.sourceNote);
       if (this.handColors && hand) group.classList.add(HAND_CLASSES[hand]);
     }
+  }
+
+  /**
+   * Clé qui change en cours de mesure : OSMD la dessine avec les altérations de la note suivante ; repérée ici (le
+   * dessin le plus large du groupe), elle reste noire comme les autres clés quand les mains sont colorées.
+   */
+  private markClefChange(note: DrawnNote, group: Element): void {
+    if (!note.vfnote?.[0].modifiers?.some((modifier) => modifier.getCategory?.() === 'notesubgroup')) return;
+    const shapes = [...group.querySelectorAll<SVGPathElement>('.vf-modifiers > path')];
+    if (!shapes.length) return;
+    const width = (shape: SVGPathElement) => shape.getBBox().width;
+    shapes.reduce((widest, shape) => (width(shape) > width(widest) ? shape : widest)).classList.add('clef-change');
   }
 
   /** Écrit un nom sous une tête de note, à la ligne `line` (0 = juste sous la tête). */

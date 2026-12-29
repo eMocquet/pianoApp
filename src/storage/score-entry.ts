@@ -119,6 +119,8 @@ export interface ScoreEntry {
   title: string;
   composer: string;
   difficulty?: Difficulty;
+  /** Avis, pour trier les partitions à garder : aimée (cœur plein), `false` écartée (cœur barré), absent sans avis ; commun à tous les élèves. */
+  liked?: boolean;
   /** Genre : film, jeu vidéo, animation… (texte libre, `GENRES` proposés). */
   genre?: string;
   /** Œuvre d'où vient le morceau : titre du film, du jeu, de la série… */

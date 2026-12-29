@@ -34,6 +34,7 @@ import {
   type FolderStatus,
 } from '../../storage/device-folder';
 import { $, appRoot, base } from '../../ui/dom';
+import { icon } from '../../ui/icons';
 import { CONFORMITY, conformityOf, type ConformityKey } from './conformity';
 import {
   DIFFICULTY_LABELS,
@@ -76,6 +77,7 @@ const level = $<HTMLSelectElement>('level');
 const genreFilter = $<HTMLSelectElement>('genre');
 const grouping = $<HTMLSelectElement>('group');
 const conformityFilter = $<HTMLSelectElement>('conformity');
+const likedFilter = $<HTMLSelectElement>('liked');
 
 // Deux bibliothèques, en onglets : morceaux et exercices. L'onglet ouvert est gardé, et ce qu'on importe ou crée y va.
 let shelf: Shelf = localStorage.getItem(SHELF_KEY) === 'exercices' ? 'exercices' : 'morceaux';
@@ -135,6 +137,15 @@ const byText = (a = '', b = '') => {
 
 
 
+/** Avis sur une partition ; toucher le cœur passe au suivant (`next`) : vide, plein, barré, vide… */
+type Opinion = 'yes' | 'none' | 'no';
+const OPINIONS: Record<Opinion, { order: number; liked: boolean | undefined; next: Opinion; label: string; title: string }> = {
+  yes: { order: 0, liked: true, next: 'no', label: 'aimée', title: 'Partition aimée : toucher pour l’écarter (cœur barré)' },
+  none: { order: 1, liked: undefined, next: 'yes', label: 'sans avis', title: 'Sans avis : toucher si tu aimes cette partition' },
+  no: { order: 2, liked: false, next: 'none', label: 'écartée', title: 'Partition écartée : toucher pour retirer l’avis' },
+};
+const opinionOf = ({ liked }: ScoreEntry): Opinion => (liked === undefined ? 'none' : liked ? 'yes' : 'no');
+
 function visibleEntries(): ScoreEntry[] {
   const words = fold(search.value).split(/\s+/).filter(Boolean);
   const wanted = level.value;
@@ -147,6 +158,7 @@ function visibleEntries(): ScoreEntry[] {
     if (!words.every((word) => text.includes(word))) return false;
     if (genre === 'none' ? entry.genre : genre && entry.genre !== genre) return false;
     if (conformityFilter.value && conformityOf(entry).key !== conformityFilter.value) return false;
+    if (likedFilter.value && opinionOf(entry) !== likedFilter.value) return false;
     if (wanted === 'none') return !entry.difficulty;
     return !wanted || entry.difficulty === Number(wanted);
   });
@@ -165,6 +177,8 @@ function visibleEntries(): ScoreEntry[] {
       byTitle(a, b),
     // Du plus facile au plus difficile, les non notées à la fin.
     difficulty: (a, b) => (a.difficulty ?? 6) - (b.difficulty ?? 6) || byTitle(a, b),
+    // Aimées, puis sans avis, puis écartées.
+    liked: (a, b) => OPINIONS[opinionOf(a)].order - OPINIONS[opinionOf(b)].order || byTitle(a, b),
   };
   return shown.sort(comparators[sort.value] ?? comparators.recent);
 }
@@ -211,7 +225,7 @@ const OPEN_GROUPS_KEY = 'pianoApp.libraryOpenGroups';
 const openGroups = new Set<string>(JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY) ?? '[]') as string[]);
 /** Pendant une recherche ou un filtre, tout est ouvert pour montrer les résultats, sauf les groupes repliés ici. */
 const closedInSearch = new Set<string>();
-const filtering = () => !!(search.value.trim() || level.value || genreFilter.value || conformityFilter.value);
+const filtering = () => !!(search.value.trim() || level.value || genreFilter.value || conformityFilter.value || likedFilter.value);
 const isOpen = (id: string) => (filtering() ? !closedInSearch.has(id) : openGroups.has(id));
 function setOpen(ids: string[], open: boolean): void {
   for (const id of ids) {
@@ -237,13 +251,14 @@ function headerRow(): HTMLLIElement {
     ['Compositeur', 'composer', 'col-composer'],
     ['Conformité', 'conformity', 'col-conformity'],
     ['Difficulté', 'difficulty', 'col-difficulty'],
+    ['J’aime', 'liked', 'col-liked'],
   ];
   for (const [label, key, className] of columns) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `column-sort ${className}${sort.value === key ? ' active' : ''}`;
     button.textContent = label;
-    button.title = `Trier par ${label.toLowerCase()}`;
+    button.title = key === 'liked' ? 'Mettre les partitions aimées en premier' : `Trier par ${label.toLowerCase()}`;
     button.addEventListener('click', () => {
       sort.value = key;
       localStorage.setItem(SORT_KEY, key);
@@ -330,6 +345,38 @@ function cell(className: string, text: string | undefined, placeholder = ''): HT
   if (!text) span.classList.add('muted');
   if (text) span.title = text;
   return span;
+}
+
+/** Cœur d'une partition (vide, plein ou barré) ; le toucher l'enregistre sans déplacer la ligne sous le doigt. */
+function likeButton(entry: ScoreEntry): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'like col-liked';
+  button.dataset.like = entry.id;
+  showLike(button, entry);
+  button.addEventListener('click', async () => {
+    const { liked } = OPINIONS[OPINIONS[opinionOf(entry)].next];
+    try {
+      await updateScore(entry.id, (saved) => {
+        saved.liked = liked;
+      });
+    } catch (error) {
+      showMessage(`Cœur non enregistré : ${error instanceof Error ? error.message : String(error)}`, true);
+      return;
+    }
+    entry.liked = liked;
+    // La même partition peut être affichée dans plusieurs groupes (étiquettes).
+    for (const other of list.querySelectorAll<HTMLButtonElement>('.like')) if (other.dataset.like === entry.id) showLike(other, entry);
+  });
+  return button;
+}
+
+function showLike(button: HTMLButtonElement, entry: ScoreEntry): void {
+  const opinion = opinionOf(entry);
+  button.dataset.opinion = opinion;
+  button.innerHTML = icon(opinion === 'no' ? 'heartOff' : 'heart');
+  button.setAttribute('aria-label', `Avis sur « ${entry.title} » : ${OPINIONS[opinion].label}`);
+  button.title = OPINIONS[opinion].title;
 }
 
 function renderEntry(entry: ScoreEntry): HTMLLIElement {
@@ -432,7 +479,7 @@ function renderEntry(entry: ScoreEntry): HTMLLIElement {
   edit.title = 'Titre, œuvre, genre, compositeur, difficulté… ou supprimer';
   edit.addEventListener('click', () => void editEntry(entry));
   actions.append(pdf, edit);
-  item.append(link, difficulty, actions);
+  item.append(link, difficulty, likeButton(entry), actions);
   return item;
 }
 
@@ -1015,6 +1062,7 @@ search.addEventListener('input', showResults);
 level.addEventListener('change', showResults);
 genreFilter.addEventListener('change', showResults);
 conformityFilter.addEventListener('change', showResults);
+likedFilter.addEventListener('change', showResults);
 grouping.value = localStorage.getItem(GROUP_KEY) ?? '';
 if (!grouping.value) grouping.value = '';
 grouping.addEventListener('change', () => {

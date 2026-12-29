@@ -37,9 +37,9 @@
   list-style: none;
 }
 .score-item {
-  /* Colonnes : titre, œuvre, genre, compositeur, difficulté, actions. */
+  /* Colonnes : titre, œuvre, genre, compositeur, conformité, difficulté, j'aime, actions. */
   display: grid;
-  grid-template-columns: minmax(12rem, 2.2fr) minmax(7rem, 1.3fr) minmax(5.5rem, 0.8fr) minmax(7rem, 1.1fr) 6.5rem 6.5rem 9.5rem;
+  grid-template-columns: minmax(12rem, 2.2fr) minmax(7rem, 1.3fr) minmax(5.5rem, 0.8fr) minmax(7rem, 1.1fr) 6.5rem 6.5rem 3rem 9.5rem;
   align-items: center;
   gap: 0.6rem;
   padding: 0.4rem 0.75rem;
@@ -101,7 +101,8 @@
   color: var(--ink);
   text-decoration: underline;
 }
-.score-header .col-difficulty {
+.score-header .col-difficulty,
+.score-header .col-liked {
   text-align: center;
 }
 .tags {
@@ -189,7 +190,7 @@
    la conformité se réduit à sa pastille. */
 @media (max-width: 1000px) {
   .score-item {
-    grid-template-columns: minmax(10rem, 2fr) minmax(6rem, 1.2fr) minmax(6rem, 1fr) 1.2rem 6rem 9.5rem;
+    grid-template-columns: minmax(10rem, 2fr) minmax(6rem, 1.2fr) minmax(6rem, 1fr) 1.2rem 6rem 3rem 9.5rem;
   }
   .col-genre,
   .conformity .label {
@@ -224,6 +225,27 @@
   letter-spacing: normal;
   font-size: 0.85rem;
   color: var(--faint-on-dark);
+}
+/* Cœur : contour gris sans avis, plein si la partition est aimée, barré et foncé si elle est écartée. */
+.score-item .like {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+}
+.score-item .like[data-opinion='yes'] {
+  color: #d6336c;
+}
+.score-item .like[data-opinion='yes'] .icon {
+  fill: currentColor;
+}
+.score-item .like[data-opinion='no'] {
+  color: var(--muted);
 }
 .library-empty {
   padding: 2rem 1rem;
