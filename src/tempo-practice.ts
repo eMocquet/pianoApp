@@ -32,6 +32,10 @@ export interface TempoReport {
   partial: boolean;
   /** Bilan d'une réécoute (prise rejouée), jamais enregistré. */
   replay?: boolean;
+  /** Tempo du passage, en noires par minute : tempo écrit au départ, au réglage le plus lent du passage. */
+  bpm: number;
+  /** Mains jouées : une seule dès que l'autre a été laissée à l'app pendant le passage. */
+  hands: MyHands;
   /** Nuances jouées contre nuances écrites, si la partition en porte (et le jugement est actif). */
   dynamics?: DynamicsSummary;
 }
@@ -106,6 +110,10 @@ export class TempoPractice {
   private replaying?: Replay;
   /** Rang du prochain pas annoncé par le lecteur depuis le départ. */
   private stepIndex = 0;
+  /** Tempo écrit au premier pas (noires par minute), réglage de tempo le plus lent et mains jouées depuis le départ. */
+  private startBpm = 0;
+  private slowestFactor = Infinity;
+  private playedHands: MyHands = 'both';
   /** Nuance demandée pour une note (rien : pas de jugement des nuances). */
   dynamicsOf?: (note: Note) => DynamicTarget | undefined;
   private readonly dynamics = new DynamicsTally();
@@ -199,6 +207,8 @@ export class TempoPractice {
     this.partial = fromCursor && !this.view.loop;
     if (!fromCursor) this.view.restart();
     this.stepIndex = 0;
+    this.slowestFactor = Infinity;
+    this.playedHands = this.myHands;
     this.active = true;
     this.player.accompanyOnly = true;
     this.player.myHands = this.myHands;
@@ -294,6 +304,8 @@ export class TempoPractice {
         .sort((a, b) => b.problems - a.problems || a.measure - b.measure),
       partial: this.partial,
       replay: !!this.replaying,
+      bpm: Math.round(this.startBpm * this.slowestFactor),
+      hands: this.playedHands,
       dynamics: this.dynamics.summary(),
     };
     const take = this.recorder?.finish(this.finishedAt, { finished: true, accuracy: summary.accuracy });
@@ -308,6 +320,10 @@ export class TempoPractice {
   }
 
   private addStep(step: StepNote[], at: number, msPerWhole: number, measure: number): void {
+    // Avant la réécoute, qui règle déjà le tempo du pas suivant.
+    if (this.stepIndex === 0) this.startBpm = 240_000 / msPerWhole / this.player.tempoFactor;
+    this.slowestFactor = Math.min(this.slowestFactor, this.player.tempoFactor);
+    if (this.myHands !== 'both') this.playedHands = this.myHands;
     // Tempo de chaque pas : noté pendant une prise, remis à l'identique pendant sa réécoute.
     this.recorder?.step(this.stepIndex, this.player.tempoFactor);
     if (this.replaying) this.player.tempoFactor = factorAt(this.replaying.take, this.stepIndex + 1);

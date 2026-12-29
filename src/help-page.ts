@@ -205,6 +205,9 @@ app.innerHTML = `
         <li>les deux mains, en accélérant par paliers de 5 % jusqu'au tempo visé (réglage « monter jusqu'à »).</li>
       </ol>
       <p>Une étape est validée par 2 passages de suite à 90 % de notes justes ou plus ; l'étape suivante se règle et démarre seule. La dernière se termine sur un passage réussi au tempo visé : « Passage maîtrisé ! ». Un bandeau sous la barre montre les étapes (✓ faites, en bleu celle en cours) et la progression ; « Reprendre » relance l'exercice arrêté, « Passer » saute une étape, « Quitter » abandonne. La progression est gardée avec la partition : à la réouverture, le parcours reprend à son étape. À la fin, la main jouée d'avant revient. Changer la boucle à la main arrête le parcours.</p>
+      <h3 id="niveaux">Parcours par niveaux</h3>
+      <p>En haut de l'onglet <strong>Exercices</strong> de la Bibliothèque : des exercices rangés en 5 niveaux, du plus facile au plus difficile. « Travailler » ouvre le prochain exercice conseillé, « Ouvrir » n'importe quel autre : rien n'est verrouillé.</p>
+      <p>Un exercice est <strong>acquis</strong> après un passage <strong>en mesure</strong>, du début à la fin, à 90 % de notes justes ou plus, au tempo indiqué (ou plus vite), avec les deux mains s'il est écrit à deux mains. La fenêtre de fin dit ce qu'il manque. Pour apprendre, ralentis le tempo, puis remonte-le.</p>
       <h3 id="points-faibles">Points faibles</h3>
       <p>Chaque morceau joué en entier enregistre ses erreurs par mesure. ${ic('weak', 'Points faibles')} (menu ${icon('menu')}, fenêtre de fin de morceau, touche ${k('W')} ou touche de commande du piano) additionne les erreurs des 5 derniers passages, prend la mesure la plus ratée avec ses voisines ratées elles aussi (3 mesures au plus), la met en boucle et lance l'exercice. Avec la montée de tempo en mesure, le passage repart à 70 %.</p>
       <h3 id="nuances">Nuances</h3>

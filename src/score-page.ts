@@ -14,6 +14,7 @@ import { DEFAULT_LADDER, nextTempo } from './tempo-ladder';
 import { loadTake, saveTake, type Take } from './take';
 import type { DynamicJudgement, DynamicsSummary } from './dynamics';
 import { STUDY_STEPS, REQUIRED_STREAK, skipStep, startStudy, stepTempo, studyPass, type StudyState } from './study-path';
+import { courseStepOf, meetsGoal, missingForGoal } from './course';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
 import { bestAccuracy, getFile, getScore, updateScore, type ExerciseMode, type ScoreResult, type ScoreSettings, weakSpot } from './library';
 
@@ -624,6 +625,8 @@ function showTempoReport(report: TempoReport): void {
     wrongs: stats.wrongs,
     durationMs: report.durationMs,
     onTimePercent: report.onTimePercent,
+    bpm: report.bpm,
+    hands: report.hands,
     measures: report.measuresToRework.map(({ measure, problems }) => ({ measure, errors: problems })),
     dynamics: report.dynamics?.okPercent,
   });
@@ -635,8 +638,16 @@ async function recordResult(
   report: Omit<ScoreResult, 'date' | 'mode'>,
 ): Promise<void> {
   let previousBest: number | undefined;
+  let courseLine = '';
   const entry = await updateScore(scoreId, (entry) => {
     previousBest = bestAccuracy(entry, mode);
+    // Exercice du parcours par niveaux : dit s'il vient d'être acquis, ou ce qu'il manque.
+    const course = mode === 'mesure' ? courseStepOf(entry) : undefined;
+    if (course && !entry.results.some((result) => meetsGoal(course.step, result))) {
+      courseLine = meetsGoal(course.step, { ...report, mode })
+        ? ` Exercice acquis (parcours, niveau ${course.level.difficulty}) !`
+        : ` ${missingForGoal(course.step, report)}`;
+    }
     entry.results.push({
       date: new Date().toISOString(),
       accuracy: report.accuracy,
@@ -645,6 +656,8 @@ async function recordResult(
       durationMs: report.durationMs,
       mode,
       onTimePercent: report.onTimePercent,
+      bpm: report.bpm,
+      hands: report.hands,
       measures: report.measures,
       dynamics: report.dynamics,
     });
@@ -655,7 +668,8 @@ async function recordResult(
       ? 'Premier passage enregistré.'
       : report.accuracy > previousBest
         ? `Nouveau record ! (précédent : ${previousBest} %)`
-        : `Meilleur score : ${previousBest} %`;
+        : `Meilleur score : ${previousBest} %.`;
+  $('report-best').textContent += courseLine;
 }
 
 $('report-restart').addEventListener('click', () => {

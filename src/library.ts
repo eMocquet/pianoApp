@@ -54,6 +54,10 @@ export interface ScoreResult {
   mode?: ExerciseMode;
   /** En mesure : part des notes justes jouées à temps, en %. */
   onTimePercent?: number;
+  /** En mesure : tempo du passage en noires par minute, le plus lent s'il a changé en route (parcours par niveaux). */
+  bpm?: number;
+  /** En mesure : mains jouées par l'utilisateur (une seule dès que l'autre a été laissée à l'app). */
+  hands?: MyHands;
   /** Part des notes jouées à la force de la nuance écrite, en % (partition avec nuances, jugement actif). */
   dynamics?: number;
   /** Erreurs par mesure (fausses notes ; en mesure, aussi les notes manquées ou hors temps), pour les points faibles. */
@@ -287,7 +291,7 @@ export async function createScore(
  * Enregistre un exercice généré (gamme, arpège) : une fiche par configuration (`key`), réécrite si elle existe déjà,
  * avec ses réglages et ses scores ; rangée dans l'œuvre « Gammes et arpèges ».
  */
-export async function saveExerciseScore(key: string, title: string, xml: string, measures: number): Promise<ScoreEntry> {
+export async function saveExerciseScore(key: string, title: string, xml: string, measures: number, difficulty: Difficulty = 1): Promise<ScoreEntry> {
   const hash = `exercice:${key}`;
   const data = new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' });
   const existing = await findByHash(hash);
@@ -297,7 +301,7 @@ export async function saveExerciseScore(key: string, title: string, xml: string,
         id: crypto.randomUUID(),
         title,
         composer: '',
-        difficulty: 1,
+        difficulty,
         shelf: 'exercices',
         work: 'Gammes et arpèges',
         tags: ['exercice'],

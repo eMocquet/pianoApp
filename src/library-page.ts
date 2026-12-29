@@ -29,6 +29,7 @@ import {
 } from './library';
 
 import { TIME_SIGNATURES, sixteenthsName, type MeterSuggestion, type TimeSignature } from './midi-to-musicxml';
+import { CoursePanel } from './course-panel';
 import { emptyModel } from './score-model';
 import {
   chooseFolder,
@@ -157,6 +158,7 @@ app.innerHTML = `
   </div>
   <p id="status" class="status" role="status"></p>
   <main class="library">
+    <section id="course" aria-label="Parcours par niveaux" hidden></section>
     <ul id="list" class="score-list"></ul>
     <p id="empty" class="library-empty" hidden></p>
   </main>
@@ -335,11 +337,20 @@ for (const tab of shelfTabs) {
   tab.addEventListener('click', () => {
     shelf = tab.dataset.shelf as Shelf;
     localStorage.setItem(SHELF_KEY, shelf);
+    showCourse();
     render();
   });
 }
 
 let entries: ScoreEntry[] = [];
+
+// Parcours par niveaux : seulement dans l'onglet Exercices, indépendant de la recherche et des filtres de la liste.
+const courseSection = $<HTMLElement>('course');
+const coursePanel = new CoursePanel(courseSection, (message) => showMessage(message, true));
+function showCourse(): void {
+  courseSection.hidden = shelf !== 'exercices';
+  if (shelf === 'exercices') coursePanel.render(entries);
+}
 
 function stars(difficulty: Difficulty): string {
   return '★'.repeat(difficulty) + '☆'.repeat(5 - difficulty);
@@ -690,6 +701,7 @@ async function refresh(): Promise<void> {
   // Conversions faites avant la note de fiabilité : calculée une fois, depuis le MIDI d'origine.
   if (await rateOldConversions(entries)) entries = await listScores();
   fillSuggestions();
+  showCourse();
   render();
   const usage = await storageUsage();
   if (usage) {
