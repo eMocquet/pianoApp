@@ -18,6 +18,7 @@ import {
   readyForNextLevel,
   type EarKey,
 } from './ear';
+import { pupilStorage } from './pupils';
 
 const base = import.meta.env.BASE_URL;
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -118,13 +119,13 @@ const saved: Saved = {
   firstTry: 0,
   ...(() => {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Saved>;
+      return JSON.parse(pupilStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Saved>;
     } catch {
       return {};
     }
   })(),
 };
-const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+const save = () => pupilStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
 keySelect.value = saved.key;
 levelSelect.value = String(saved.level);
 tempoSelect.value = String(saved.tempo);

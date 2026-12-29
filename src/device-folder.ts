@@ -1,5 +1,6 @@
-import { importLog, loadLog, mergeLogs, type PracticeLog } from './practice-log';
-import { getFile, listScores, mergeFromFolder, type ScoreEntry } from './library';
+import { loadLog, mergeLogs, type PracticeLog } from './practice-log';
+import { backupPupils, getFile, listSavedScores, mergeFromFolder, restorePupils, type PupilsBackup, type ScoreEntry } from './library';
+import { MAIN } from './pupils';
 
 /**
  * Dossier de la bibliothèque sur l'appareil (API File System Access de Chrome) : copie de référence, lisible hors de
@@ -45,8 +46,10 @@ interface Manifest {
   version: number;
   savedAt: string;
   scores: FolderScore[];
-  /** Journal de pratique (temps joué par jour). */
+  /** Journal de pratique (temps joué par jour) du premier élève. */
   practice?: PracticeLog;
+  /** Élèves et journaux de pratique des autres. */
+  pupils?: PupilsBackup;
 }
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
@@ -192,7 +195,7 @@ export async function syncNow(): Promise<boolean> {
     const previous = new Map(old?.scores.map((score) => [score.id, score]) ?? []);
     const directory = await handle.getDirectoryHandle(SCORES_DIR, { create: true });
     const scores: FolderScore[] = [];
-    for (const entry of await listScores()) {
+    for (const entry of await listSavedScores()) {
       const before = previous.get(entry.id);
       const folderFile = before?.folderFile ?? fileNameOf(entry);
       const stamp = entry.fileStamp ?? 'initial';
@@ -205,9 +208,12 @@ export async function syncNow(): Promise<boolean> {
     }
     // Partitions supprimées de la bibliothèque : leur fichier quitte le dossier.
     for (const gone of previous.values()) await directory.removeEntry(gone.folderFile).catch(() => undefined);
+    const pupils = backupPupils();
+    for (const [id, log] of Object.entries(pupils.practice)) pupils.practice[id] = mergeLogs(old?.pupils?.practice?.[id] ?? {}, log);
     const manifest: Manifest = { format: FORMAT, version: VERSION, savedAt: new Date().toISOString(), scores,
       // Fusionné avec celui du dossier : un autre appareil relié au même dossier a pu y écrire sa pratique.
-      practice: mergeLogs(old?.practice ?? {}, loadLog()),
+      practice: mergeLogs(old?.practice ?? {}, loadLog(MAIN)),
+      pupils,
     };
     await writeFile(handle, MANIFEST, JSON.stringify(manifest, null, 1));
     localStorage.setItem(LAST_SYNC_KEY, manifest.savedAt);
@@ -240,7 +246,7 @@ export async function loadFromFolder(): Promise<{ added: number; skipped: number
   const manifest = await readManifest(handle);
   if (!manifest) return { added: 0, skipped: 0, errors: 0 };
   if (manifest.version > VERSION) throw new Error('dossier écrit par une version plus récente de pianoApp');
-  importLog(manifest.practice);
+  restorePupils(manifest.pupils, manifest.practice);
   const directory = await handle.getDirectoryHandle(SCORES_DIR, { create: true });
   const result = await mergeFromFolder(
     manifest.scores.map(({ folderFile, ...entry }) => ({

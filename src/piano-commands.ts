@@ -1,7 +1,7 @@
 import type { MidiEvent, MidiInput } from './midi';
 
 /** Commandes données depuis le piano, sans toucher la tablette. */
-export type PianoCommand = 'previous' | 'restart' | 'next' | 'exercise' | 'play' | 'loop' | 'keyboard' | 'focus' | 'weak';
+export type PianoCommand = 'previous' | 'restart' | 'next' | 'exercise' | 'play' | 'loop' | 'keyboard' | 'focus' | 'weak' | 'mode';
 
 /** Commandes dans l'ordre des touches blanches qui suivent la touche de commande (1re, 2e…). */
 export const COMMANDS: { command: PianoCommand; label: string; short: string }[] = [
@@ -14,6 +14,7 @@ export const COMMANDS: { command: PianoCommand; label: string; short: string }[]
   { command: 'keyboard', label: 'clavier à l’écran (afficher, masquer)', short: 'clavier' },
   { command: 'focus', label: 'mode concentration (partition seule, ou retour)', short: 'concentration' },
   { command: 'weak', label: 'points faibles (boucle sur les mesures les plus ratées)', short: 'points faibles' },
+  { command: 'mode', label: 'changer de mode (attente, en mesure), à la même mesure', short: 'changer de mode' },
 ];
 
 /** Touche de commande par défaut : la0, la plus grave d'un piano de 88 touches. */

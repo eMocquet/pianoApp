@@ -18,6 +18,7 @@ import { activeStep, showRoutineBar } from './routine-session';
 import { courseStepOf, meetsGoal, missingForGoal } from './course';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
 import { bestAccuracy, getFile, getScore, updateScore, type ExerciseMode, type ScoreResult, type ScoreSettings, weakSpot } from './library';
+import { pupilStorage } from './pupils';
 
 const base = import.meta.env.BASE_URL;
 /** Partition ouverte : son identifiant dans la bibliothèque, passé dans l'adresse (partition.html?id=…). */
@@ -129,7 +130,18 @@ app.innerHTML = `
     <button id="study-quit" type="button" title="Quitter le parcours d'étude">Quitter</button>
   </div>
   <div id="routine-bar" hidden></div>
-  <p id="practice-status" class="status practice-status" role="status" hidden></p>
+  <div id="exercise-bar" class="exercise-bar" hidden>
+    <span id="exercise-modes" class="exercise-modes" role="group" aria-label="Mode de l'exercice">
+      <button id="mode-attente" type="button">${icon('target')}Mode attente</button>
+      <button id="mode-mesure" type="button">${icon('metronome')}En mesure</button>
+    </span>
+    <button id="exercise-connect" type="button" class="primary">${icon('plug')}<span>Connecter le piano</span></button>
+    <button id="exercise-go" type="button" class="primary">${icon('play')}<span id="exercise-go-text">Commencer</span></button>
+    <button id="exercise-restart" type="button">${icon('first')}Depuis le début</button>
+    <button id="exercise-pause" type="button">${icon('pause')}<span id="exercise-pause-text">Pause</span></button>
+    <span id="exercise-hint" class="exercise-hint"></span>
+    <p id="practice-status" class="practice-status" role="status" hidden></p>
+  </div>
   </div>
   <p id="status" class="status" role="status"></p>
   <p id="toast" class="toast" role="status" hidden></p>
@@ -166,7 +178,7 @@ const measureButton = $<HTMLButtonElement>('practice-measure');
 const practiceStatus = $<HTMLParagraphElement>('practice-status');
 // Exercice choisi (mode attente ou en mesure), commun à toutes les partitions : lui seul écrit la ligne d'état.
 const EXERCISE_KEY = 'pianoApp.exercise';
-let exercise: ExerciseMode = localStorage.getItem(EXERCISE_KEY) === 'mesure' ? 'mesure' : 'attente';
+let exercise: ExerciseMode = pupilStorage.getItem(EXERCISE_KEY) === 'mesure' ? 'mesure' : 'attente';
 const practice = new Practice(view, midi, showPractice);
 const keyboard = new VirtualKeyboard($<HTMLElement>('keyboard'));
 const sounds = new SoundChooser(midi);
@@ -240,12 +252,12 @@ const LADDER_KEY = 'pianoApp.tempoLadder';
 const ladderBox = $<HTMLInputElement>('ladder');
 const ladderTarget = $<HTMLSelectElement>('ladder-target');
 {
-  const saved = JSON.parse(localStorage.getItem(LADDER_KEY) ?? '{}') as { on?: boolean; target?: number };
+  const saved = JSON.parse(pupilStorage.getItem(LADDER_KEY) ?? '{}') as { on?: boolean; target?: number };
   ladderBox.checked = !!saved.on;
   ladderTarget.value = String(saved.target ?? DEFAULT_LADDER.target);
 }
 function saveLadder(): void {
-  localStorage.setItem(LADDER_KEY, JSON.stringify({ on: ladderBox.checked, target: Number(ladderTarget.value) }));
+  pupilStorage.setItem(LADDER_KEY, JSON.stringify({ on: ladderBox.checked, target: Number(ladderTarget.value) }));
 }
 ladderBox.addEventListener('change', saveLadder);
 ladderTarget.addEventListener('change', saveLadder);
@@ -285,7 +297,7 @@ const menuLabel = (item: HTMLElement) => item.querySelector<HTMLSpanElement>('.m
 function applyNoteNames(names: NoteNames): void {
   view.setNoteNames(names);
   menuLabel(namesButton).textContent = `Noms des notes : ${NAMES_LABELS[names]}`;
-  localStorage.setItem(NAMES_KEY, names);
+  pupilStorage.setItem(NAMES_KEY, names);
 }
 function cycleNoteNames(): void {
   applyNoteNames(NAMES_CYCLE[(NAMES_CYCLE.indexOf(view.noteNamesMode) + 1) % NAMES_CYCLE.length]);
@@ -298,7 +310,7 @@ const handsButton = $<HTMLButtonElement>('hands');
 function applyHandColors(on: boolean): void {
   view.setHandColors(on);
   handsButton.setAttribute('aria-checked', String(on));
-  localStorage.setItem(HANDS_KEY, on ? 'on' : 'off');
+  pupilStorage.setItem(HANDS_KEY, on ? 'on' : 'off');
   refreshKeyboard();
 }
 const toggleHandColors = () => applyHandColors(!view.handColorsOn);
@@ -310,7 +322,7 @@ function applyKeyboard(shown: boolean): void {
   document.body.classList.toggle('keyboard-hidden', !shown);
   keyboardButton.classList.toggle('active', shown);
   keyboardButton.setAttribute('aria-pressed', String(shown));
-  localStorage.setItem(KEYBOARD_KEY, shown ? 'on' : 'off');
+  pupilStorage.setItem(KEYBOARD_KEY, shown ? 'on' : 'off');
 }
 function toggleKeyboard(): void {
   const shown = document.body.classList.contains('keyboard-hidden');
@@ -318,7 +330,7 @@ function toggleKeyboard(): void {
   showToast(shown ? 'Clavier affiché' : 'Clavier masqué : lecture de la partition seule');
 }
 keyboardButton.addEventListener('click', toggleKeyboard);
-applyKeyboard(localStorage.getItem(KEYBOARD_KEY) !== 'off');
+applyKeyboard(pupilStorage.getItem(KEYBOARD_KEY) !== 'off');
 
 // Mode concentration : partition seule (barre, lignes d'état et clavier masqués), pour lire et jouer sans rien
 // d'autre à l'écran ; les touches de commande du piano restent actives, le bouton discret en haut à droite en sort.
@@ -424,8 +436,8 @@ for (const input of [loopFrom, loopTo]) {
   });
 }
 handsButton.addEventListener('click', toggleHandColors);
-applyHandColors(localStorage.getItem(HANDS_KEY) === 'on');
-const savedNames = localStorage.getItem(NAMES_KEY) as NoteNames | null;
+applyHandColors(pupilStorage.getItem(HANDS_KEY) === 'on');
+const savedNames = pupilStorage.getItem(NAMES_KEY) as NoteNames | null;
 applyNoteNames(savedNames && NAMES_CYCLE.includes(savedNames) ? savedNames : 'off');
 
 /**
@@ -497,6 +509,7 @@ function showStatus(): void {
   if (!view.isLoaded) return;
   scheduleSave();
   // Dans la barre du haut, à droite : temps mesurés (cachés si la barre est étroite) et mesure du curseur.
+  showExerciseBar();
   setText($('status-timings'), timingsText);
   setText($('status-position'), view.atEnd ? 'fin de la partition' : `mesure ${view.currentMeasure}`);
 }
@@ -561,6 +574,7 @@ function openReport(options: {
 }
 
 let reportMode: ExerciseMode = 'attente';
+const PARTIAL_TEXT = 'Commencé en cours de partition : non enregistré.';
 
 const VERDICT_TEXT = { ok: '✓', soft: 'trop doux', loud: 'trop fort' } as const;
 
@@ -591,8 +605,13 @@ function showReport(report: PracticeReport): void {
     measures: report.measuresToRework.map(({ measure, wrongs }) => ({ measure, label: plural(wrongs, 'fausse note', 'fausses notes') })),
     dynamics: report.dynamics,
   });
+  if (report.partial) {
+    $('report-best').textContent = PARTIAL_TEXT;
+    return;
+  }
+  const { partial: _, ...result } = report;
   void recordResult('attente', {
-    ...report,
+    ...result,
     dynamics: report.dynamics?.okPercent,
     measures: report.measuresToRework.map(({ measure, wrongs }) => ({ measure, errors: wrongs })),
   });
@@ -618,7 +637,7 @@ function showTempoReport(report: TempoReport): void {
     dynamics: report.dynamics,
   });
   if (report.partial) {
-    $('report-best').textContent = 'Commencé en cours de partition : non enregistré.';
+    $('report-best').textContent = PARTIAL_TEXT;
     return;
   }
   void recordResult('mesure', {
@@ -707,6 +726,7 @@ const studyBar = $<HTMLDivElement>('study-bar');
 
 function showStudy(): void {
   studyBar.hidden = !study;
+  if (view.isLoaded) showExerciseBar(); // ses boutons laissent la place à ceux du parcours, et reviennent après
   if (!study) return;
   const current = study.step;
   $('study-steps').innerHTML = STUDY_STEPS.map(
@@ -835,7 +855,7 @@ function showPractice(state: PracticeState): void {
     const wrong = state.lastWrong === undefined ? '' : ` · fausse note : ${frenchNoteName(state.lastWrong)}`;
     practiceStatus.textContent = `À jouer : ${toPlay}${wrong} · ${counters}${describeDynamic(state.lastDynamic)}`;
   } else {
-    practiceStatus.textContent = `Arrêté · ${counters}`;
+    practiceStatus.textContent = `En pause · ${counters}`;
   }
   showStatus();
 }
@@ -892,7 +912,7 @@ function showTempo(state: TempoState): void {
           ? 'Réécoute · '
           : state.active
             ? 'En mesure · '
-            : 'Arrêté · ';
+            : 'En pause · ';
     practiceStatus.textContent = `${prefix}${counters}${state.active ? describeLast(state.last) + describeDynamic(state.lastDynamic) : ''}`;
   }
   showStatus();
@@ -901,15 +921,15 @@ function showTempo(state: TempoState): void {
 // Nuances : jugées si la partition en porte et si le réglage est coché (commun à toutes les partitions).
 const DYNAMICS_KEY = 'pianoApp.dynamics';
 const dynamicsBox = $<HTMLInputElement>('dynamics');
-dynamicsBox.checked = localStorage.getItem(DYNAMICS_KEY) !== 'off';
-dynamicsBox.addEventListener('change', () => localStorage.setItem(DYNAMICS_KEY, dynamicsBox.checked ? 'on' : 'off'));
+dynamicsBox.checked = pupilStorage.getItem(DYNAMICS_KEY) !== 'off';
+dynamicsBox.addEventListener('change', () => pupilStorage.setItem(DYNAMICS_KEY, dynamicsBox.checked ? 'on' : 'off'));
 practice.dynamicsOf = tempo.dynamicsOf = (note) => (dynamicsBox.checked ? view.dynamicOf(note) : undefined);
 
 // Prises : la dernière de chaque partition est gardée ; la réécoute la rejoue en phase avec la partition.
 const REPLAY_GUIDE_KEY = 'pianoApp.replayGuide';
 const replayGuideBox = $<HTMLInputElement>('replay-guide');
-replayGuideBox.checked = localStorage.getItem(REPLAY_GUIDE_KEY) === 'on';
-replayGuideBox.addEventListener('change', () => localStorage.setItem(REPLAY_GUIDE_KEY, replayGuideBox.checked ? 'on' : 'off'));
+replayGuideBox.checked = pupilStorage.getItem(REPLAY_GUIDE_KEY) === 'on';
+replayGuideBox.addEventListener('change', () => pupilStorage.setItem(REPLAY_GUIDE_KEY, replayGuideBox.checked ? 'on' : 'off'));
 let lastTake: Take | undefined = scoreId ? loadTake(scoreId) : undefined;
 /** Remet la boucle, les mains et le tempo d'avant la réécoute (ceux de la prise ont servi le temps de la réécoute). */
 let restoreAfterReplay: (() => void) | undefined;
@@ -944,7 +964,7 @@ async function replayTake(): Promise<void> {
   if (exercise !== 'mesure') {
     exercise = 'mesure'; // la ligne d'état suit le mode en mesure le temps de la réécoute
     exerciseSelect.value = 'mesure';
-    localStorage.setItem(EXERCISE_KEY, 'mesure');
+    pupilStorage.setItem(EXERCISE_KEY, 'mesure');
   }
   tempo.replay(take, sound, metronome, replayGuideBox.checked);
   showToast(replayGuideBox.checked ? 'Réécoute, partition en sourdine…' : 'Réécoute de ta prise…');
@@ -958,36 +978,39 @@ const exerciseSelect = $<HTMLSelectElement>('exercise');
 const metronomeBox = $<HTMLInputElement>('metronome');
 exerciseSelect.value = exercise;
 showPracticeButton(); // icône et nom de l'exercice gardé (en mesure ou mode attente) dès l'ouverture
-metronomeBox.checked = tempo.metronomeOn = localStorage.getItem(METRONOME_KEY) !== 'off';
-exerciseSelect.addEventListener('change', () => {
+metronomeBox.checked = tempo.metronomeOn = pupilStorage.getItem(METRONOME_KEY) !== 'off';
+/** Choisit l'exercice sans le lancer (celui qui tourne s'arrête). */
+function chooseExercise(mode: ExerciseMode): void {
   practice.stop();
   tempo.stop();
-  exercise = exerciseSelect.value as ExerciseMode;
-  localStorage.setItem(EXERCISE_KEY, exercise);
+  exercise = exerciseSelect.value = mode;
+  pupilStorage.setItem(EXERCISE_KEY, mode);
   practiceStatus.hidden = true;
   showPracticeButton();
-});
+  showStatus();
+}
+exerciseSelect.addEventListener('change', () => chooseExercise(exerciseSelect.value as ExerciseMode));
 metronomeBox.addEventListener('change', () => {
   tempo.metronomeOn = metronomeBox.checked;
-  localStorage.setItem(METRONOME_KEY, metronomeBox.checked ? 'on' : 'off');
+  pupilStorage.setItem(METRONOME_KEY, metronomeBox.checked ? 'on' : 'off');
 });
 
 function showPracticeButton(): void {
-  const waiting = practice.state.active;
+  const waiting = practice.state.active && !practice.state.finished;
   const measuring = tempo.state.active;
   setIcon(
     practiceButton,
-    waiting ? 'stop' : 'target',
-    waiting ? "Arrêter l'exercice" : 'Mode attente',
-    waiting ? "Arrêter l'exercice" : 'Mode attente : la partition attend que chaque note soit jouée',
+    waiting ? 'pause' : 'target',
+    waiting ? 'Pause' : 'Mode attente',
+    waiting ? "Mettre l'exercice en pause" : 'Mode attente : la partition attend que chaque note soit jouée',
   );
   practiceButton.classList.toggle('active', waiting);
   setIcon(
     measureButton,
-    measuring ? 'stop' : 'metronome',
-    measuring ? "Arrêter l'exercice" : 'En mesure',
+    measuring ? 'pause' : 'metronome',
+    measuring ? 'Pause' : 'En mesure',
     measuring
-      ? "Arrêter l'exercice"
+      ? "Mettre l'exercice en pause"
       : 'En mesure : la partition défile au tempo après une mesure de décompte ; chaque note est jugée juste et à temps',
   );
   measureButton.classList.toggle('active', measuring);
@@ -998,7 +1021,7 @@ async function startExercise(mode: ExerciseMode, fromCursor = false): Promise<vo
   if (mode !== exercise) {
     exercise = mode;
     exerciseSelect.value = mode;
-    localStorage.setItem(EXERCISE_KEY, mode);
+    pupilStorage.setItem(EXERCISE_KEY, mode);
   }
   practice.stop();
   tempo.stop();
@@ -1006,11 +1029,62 @@ async function startExercise(mode: ExerciseMode, fromCursor = false): Promise<vo
   if (mode === 'mesure') {
     const sound = await sounds.prepare(); // dans le geste de l'utilisateur : son et métronome autorisés
     await metronome.resume();
-    tempo.start(sound, metronome, { fromCursor });
+    // En cours de partition : depuis le début de la mesure du curseur (la première : passage complet).
+    if (fromCursor) view.moveMeasure(0);
+    tempo.start(sound, metronome, { fromCursor: fromCursor && (!!view.loop || view.playedTime > 1e-6) });
   } else {
     if (practice.myHands !== 'both') await sounds.prepare(); // l'accompagnement a besoin du son
-    practice.start();
+    practice.start({ fromCursor });
   }
+}
+
+/** Un exercice tourne (un morceau terminé en mode attente ne compte plus). */
+const exerciseRunning = () => tempo.state.active || (practice.state.active && !practice.state.finished);
+
+/** Début de la partition ou de la boucle : là où un exercice commence quand il n'y a rien à reprendre. */
+const nothingToResume = () => !!study || !!view.loop || view.atEnd || view.playedTime < 1e-6;
+
+/** Lance l'exercice à la mesure du curseur : après une pause, un changement de mode ou un déplacement. */
+async function startHere(mode: ExerciseMode): Promise<void> {
+  // Tout s'arrête d'abord : la fin d'une réécoute remet la boucle d'avant.
+  practice.stop();
+  tempo.stop();
+  player.pause();
+  await startExercise(mode, !nothingToResume());
+}
+
+const MODE_HINTS: Record<ExerciseMode, string> = {
+  attente: 'La partition attend que tu joues la bonne note : pour apprendre, sans se presser.',
+  mesure: 'Une mesure de décompte, puis la partition avance au tempo : pour jouer en rythme.',
+};
+
+/** Ligne sous la barre : mode en toutes lettres, et ce qu'on peut faire maintenant (connecter, commencer, reprendre, pause). */
+function showExerciseBar(): void {
+  const running = exerciseRunning();
+  const connected = midi.devices.some((device) => device.connected);
+  const ready = connected && !running && !study; // le parcours d'étude a ses propres boutons
+  $('exercise-bar').hidden = !!study && connected && !running && practiceStatus.hidden;
+  $('exercise-modes').hidden = !!study;
+  for (const mode of ['attente', 'mesure'] as const) {
+    const button = $(`mode-${mode}`);
+    button.classList.toggle('active', exercise === mode);
+    button.setAttribute('aria-pressed', String(exercise === mode));
+  }
+  $('exercise-connect').hidden = connected;
+  $('exercise-go').hidden = !ready;
+  $('exercise-restart').hidden = !ready || nothingToResume();
+  $('exercise-pause').hidden = !running;
+  setText($('exercise-pause-text'), tempo.state.replaying ? 'Arrêter la réécoute' : 'Pause');
+  setText(
+    $('exercise-go-text'),
+    view.loop ? 'Commencer la boucle' : nothingToResume() ? 'Commencer' : `Reprendre mesure ${view.currentMeasure}`,
+  );
+  // Un seul texte à la fois : l'état de l'exercice, sinon ce qu'il faut savoir avant de le lancer.
+  $('exercise-hint').hidden = !practiceStatus.hidden;
+  setText(
+    $('exercise-hint'),
+    connected || practiceButton.disabled ? MODE_HINTS[exercise] : 'Piano non détecté : vérifie qu’il est allumé et que le câble est branché.',
+  );
 }
 
 function formatTimings({ loadMs, renderMs }: RenderTimings): string {
@@ -1044,7 +1118,8 @@ async function openFromLibrary(): Promise<void> {
   }
   const { last } = view.measureRange;
   if (settings.loop && settings.loop.to <= last) view.setLoop(settings.loop);
-  if (settings.measure !== undefined && settings.measure <= last) view.goToMeasure(settings.measure);
+  // Un exercice du parcours se joue en entier : il s'ouvre à son début, sauf boucle en cours.
+  if (settings.measure !== undefined && settings.measure <= last && (view.loop || !courseStepOf(entry))) view.goToMeasure(settings.measure);
   // Parcours d'étude en cours : repris en pause, sur son passage.
   if (settings.study && settings.study.to <= last && STUDY_STEPS[settings.study.step]) {
     study = settings.study;
@@ -1071,9 +1146,12 @@ async function prepareRoutineStep(): Promise<void> {
     return;
   }
   if (step === 'piece') {
-    if (!view.loop) return;
-    changeLoop(undefined);
-    showToast('Boucle retirée : le morceau en entier.', 2500);
+    if (view.loop) {
+      changeLoop(undefined);
+      showToast('Boucle retirée : le morceau en entier.', 2500);
+    }
+    view.restart(); // en entier : depuis le début, pas de la mesure de la dernière visite
+    showStatus();
     return;
   }
   const entry = await getScore(scoreId);
@@ -1120,9 +1198,9 @@ async function connectPiano(): Promise<void> {
   connectButton.disabled = true;
   try {
     await midi.connect();
-    showPiano(midi.devices.filter((device) => device.connected));
     practiceButton.disabled = false;
     measureButton.disabled = false;
+    showPiano(midi.devices.filter((device) => device.connected));
   } catch (error) {
     showError(error instanceof MidiUnavailableError ? error.message : String(error));
     connectButton.disabled = false;
@@ -1139,15 +1217,28 @@ function showPiano(connected: { name: string }[]): void {
   showStatus(); // la source du son peut changer (piano branché ou débranché)
 }
 
-/** Lance l'exercice `mode`, ou arrête celui qui tourne (quel qu'il soit). */
+/** Lance l'exercice `mode` à la mesure du curseur, en remplaçant l'autre s'il tourne ; le met en pause s'il tourne déjà. */
 function toggleExercise(mode: ExerciseMode): void {
-  if (practice.state.active || tempo.state.active) {
+  if (exerciseRunning() && exercise === mode) {
     practice.stop();
     tempo.stop();
     return;
   }
-  void startExercise(mode);
+  void startHere(mode);
 }
+
+/** Change de mode : l'exercice en cours continue dans l'autre mode, à la même mesure ; à l'arrêt, simple choix. */
+function switchExercise(mode: ExerciseMode): void {
+  if (mode === exercise) return;
+  if (exerciseRunning()) void startHere(mode);
+  else chooseExercise(mode);
+}
+$('mode-attente').addEventListener('click', () => switchExercise('attente'));
+$('mode-mesure').addEventListener('click', () => switchExercise('mesure'));
+$('exercise-connect').addEventListener('click', () => void connectPiano());
+$('exercise-go').addEventListener('click', () => void startHere(exercise));
+$('exercise-restart').addEventListener('click', () => void startExercise(exercise));
+$('exercise-pause').addEventListener('click', () => toggleExercise(exercise));
 practiceButton.addEventListener('click', () => toggleExercise('attente'));
 measureButton.addEventListener('click', () => toggleExercise('mesure'));
 
@@ -1174,7 +1265,7 @@ const commandKeyButton = $<HTMLButtonElement>('command-key');
 const restartBox = $<HTMLInputElement>('restart-on-wrong');
 commands.enabled = commandsBox.checked = localStorage.getItem(COMMANDS_KEY) !== 'off';
 commands.commandKey = savedCommandKey();
-practice.restartOnWrong = restartBox.checked = localStorage.getItem(RESTART_KEY) === 'on';
+practice.restartOnWrong = restartBox.checked = pupilStorage.getItem(RESTART_KEY) === 'on';
 
 function showCommands(): void {
   const key = commands.commandKey;
@@ -1203,7 +1294,7 @@ commandKeyButton.addEventListener('click', () => {
 });
 restartBox.addEventListener('change', () => {
   practice.restartOnWrong = restartBox.checked;
-  localStorage.setItem(RESTART_KEY, restartBox.checked ? 'on' : 'off');
+  pupilStorage.setItem(RESTART_KEY, restartBox.checked ? 'on' : 'off');
 });
 showCommands();
 
@@ -1246,11 +1337,15 @@ async function runCommand(command: PianoCommand): Promise<void> {
       jump(command);
       return;
     case 'exercise': {
-      const running = practice.state.active || tempo.state.active;
+      const running = exerciseRunning();
       if (!practiceButton.disabled) toggleExercise(exercise); // le dernier exercice choisi
-      showToast(running ? 'Exercice arrêté' : exercise === 'mesure' ? 'En mesure : décompte…' : 'Mode attente');
+      showToast(running ? `Pause, mesure ${view.currentMeasure}` : exercise === 'mesure' ? 'En mesure : décompte…' : 'Mode attente');
       return;
     }
+    case 'mode':
+      switchExercise(exercise === 'mesure' ? 'attente' : 'mesure');
+      showToast(exercise === 'mesure' ? 'En mesure' : 'Mode attente');
+      return;
     case 'play':
       await togglePlay();
       showToast(player.state.playing && !tempo.state.active ? '▶ Lecture' : '⏸ Pause');

@@ -1,3 +1,5 @@
+import { currentPupilName, listPupils } from './pupils';
+
 /**
  * Icônes des barres d'outils : SVG au trait (couleur du texte), dessinées pour l'app, identiques sur toutes les
  * tablettes (pas de dépendance aux polices d'emoji). Chaque bouton garde un nom lisible (`aria-label`) et une infobulle.
@@ -17,6 +19,8 @@ const PATHS = {
     '<rect x="2.5" y="5" width="19" height="14" rx="1.5"/><path d="M8.8 12.5V19M15.2 12.5V19"/><path d="M6.6 5h3.4v7.5H6.6zM14 5h3.4v7.5H14z" fill="currentColor"/>',
   settings:
     '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  // Élève : buste.
+  pupil: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
   plug: '<path d="M9 2v5M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
   metronome: '<path d="M9 3h6l4 18H5z"/><path d="M8 16h8M12 15l5-9"/>',
@@ -89,8 +93,10 @@ export function labelled(label: string, title = label): string {
 
 /**
  * Lien vers l'accueil (Bibliothèque), toujours en tête de la barre d'outils de chaque page : même icône (maison)
- * et même place partout, pour retrouver l'accueil de n'importe où.
+ * et même place partout, pour retrouver l'accueil de n'importe où. À plusieurs élèves, suivi du nom de celui qui joue.
  */
 export function homeLink(title = "Accueil : retour à la bibliothèque"): string {
-  return `<a class="button icon-button home-link" href="${import.meta.env.BASE_URL}" ${labelled('Accueil', title)}>${icon('home')}</a>`;
+  const name = currentPupilName().replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const pupil = listPupils().length > 1 ? `<span class="pupil-name" title="Élève (à changer depuis la Bibliothèque)">${name}</span>` : '';
+  return `<a class="button icon-button home-link" href="${import.meta.env.BASE_URL}" ${labelled('Accueil', title)}>${icon('home')}</a>${pupil}`;
 }

@@ -18,6 +18,8 @@ export interface PracticeReport {
   measuresToRework: { measure: number; wrongs: number }[];
   /** Nuances jouées contre nuances écrites, si la partition en porte (et le jugement est actif). */
   dynamics?: DynamicsSummary;
+  /** Commencé en cours de partition : pas un passage complet. */
+  partial: boolean;
 }
 
 /** Bilan à partir de compteurs : justes du premier coup sur toutes les notes jouées. */
@@ -59,6 +61,9 @@ export class Practice {
   private loopPass = 1;
   private startedAt = 0;
   private finishedAt = 0;
+  private partial = false;
+  /** Où et quand l'exercice a été arrêté avant la fin, pour le continuer avec ses compteurs. */
+  private paused?: { time: number; at: number; hands: MyHands };
   /** Fausses notes par mesure (numérotée à partir de 1), cumulées sur tout l'exercice. */
   private readonly wrongsByMeasure = new Map<number, number>();
   /** Compteurs au début du passage de boucle en cours, pour le bilan du passage. */
@@ -120,14 +125,29 @@ export class Practice {
         .map(([measure, wrongs]) => ({ measure, wrongs }))
         .sort((a, b) => b.wrongs - a.wrongs || a.measure - b.measure),
       dynamics: this.dynamics.summary(),
+      partial: this.partial,
     };
   }
 
-  /** Démarre (ou redémarre) au début de la partition, ou de la boucle s'il y en a une ; couleurs et compteurs remis à zéro. */
-  start(): void {
+  /**
+   * Démarre (ou redémarre) au début de la partition, ou de la boucle s'il y en a une ; couleurs et compteurs remis à
+   * zéro. Avec `fromCursor` : continue l'exercice arrêté si le curseur n'a pas bougé depuis (compteurs gardés), sinon
+   * commence au début de la mesure du curseur.
+   */
+  start(options: { fromCursor?: boolean } = {}): void {
+    const paused = this.paused;
+    this.paused = undefined;
     this.cancelReplay();
+    if (options.fromCursor && paused && paused.hands === this.myHands && Math.abs(paused.time - this.view.playedTime) < 1e-6) {
+      this.startedAt += performance.now() - paused.at; // la pause ne compte pas dans la durée
+      this.active = true;
+      this.prepareStep();
+      return;
+    }
     this.view.clearMarks();
-    this.view.restart();
+    if (options.fromCursor) this.view.moveMeasure(0);
+    else this.view.restart();
+    this.partial = !!options.fromCursor && this.view.playedTime > 1e-6;
     this.loopPass = 1;
     this.matcher.resetStats();
     this.wrongsByMeasure.clear();
@@ -141,6 +161,11 @@ export class Practice {
   }
 
   stop(): void {
+    if (this.active) {
+      // Dans une boucle, on repart toujours de son début.
+      const resumable = !this.finished && !this.view.loop;
+      this.paused = resumable ? { time: this.view.playedTime, at: performance.now(), hands: this.myHands } : undefined;
+    }
     this.active = false;
     this.cancelReplay();
     clearTimeout(this.appTimer);

@@ -1,4 +1,5 @@
 import type { MidiInput } from './midi';
+import { currentPupil, pupilKey } from './pupils';
 
 /**
  * Suivi de pratique : temps passé à jouer, jour par jour. Le temps est compté à partir des notes jouées au piano, sur
@@ -109,21 +110,22 @@ export function totalsByScore(log: PracticeLog): Map<string, number> {
   return totals;
 }
 
-export function loadLog(): PracticeLog {
+/** Journal d'un élève (celui de la page par défaut). */
+export function loadLog(pupil = currentPupil): PracticeLog {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as PracticeLog;
+    return JSON.parse(localStorage.getItem(pupilKey(STORAGE_KEY, pupil)) ?? '{}') as PracticeLog;
   } catch {
     return {};
   }
 }
 
-export function saveLog(log: PracticeLog): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(log));
+export function saveLog(log: PracticeLog, pupil = currentPupil): void {
+  localStorage.setItem(pupilKey(STORAGE_KEY, pupil), JSON.stringify(log));
 }
 
 /** Ajoute un journal venu d'une sauvegarde ou du dossier de l'appareil à celui du navigateur. */
-export function importLog(other: PracticeLog | undefined): void {
-  if (other && typeof other === 'object') saveLog(mergeLogs(loadLog(), other));
+export function importLog(other: PracticeLog | undefined, pupil: string): void {
+  if (other && typeof other === 'object') saveLog(mergeLogs(loadLog(pupil), other), pupil);
 }
 
 /** « 1 h 05 », « 12 min », « 40 s ». */

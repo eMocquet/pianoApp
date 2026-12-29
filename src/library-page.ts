@@ -30,6 +30,8 @@ import {
 
 import { TIME_SIGNATURES, sixteenthsName, type MeterSuggestion, type TimeSignature } from './midi-to-musicxml';
 import { CoursePanel } from './course-panel';
+import { setupPupils } from './pupil-dialog';
+import { listPupils } from './pupils';
 import { RoutinePanel } from './routine-panel';
 import { forgetActiveStep } from './routine-session';
 import { emptyModel } from './score-model';
@@ -80,6 +82,7 @@ app.innerHTML = `
     <header class="toolbar">
       <img class="app-icon" src="${base}icon.svg" alt="" />
       <h1 class="library-title">Bibliothèque</h1>
+      <button id="pupil" type="button"></button>
       <label class="button primary icon-button" ${labelled('Importer des partitions', `Importer des partitions (${SCORE_EXTENSIONS.join(', ')}) ; sur PC, on peut aussi les glisser ici`)}>
         ${icon('importFile')}
         <input id="import" type="file" accept="${SCORE_EXTENSIONS.join(',')}" multiple hidden />
@@ -346,6 +349,7 @@ for (const tab of shelfTabs) {
 }
 
 let entries: ScoreEntry[] = [];
+setupPupils($<HTMLButtonElement>('pupil'));
 
 // Routine du jour, dans les deux onglets ; revenir à l'accueil quitte l'étape ouverte.
 forgetActiveStep();
@@ -1006,7 +1010,7 @@ let deleting: ScoreEntry | undefined;
 function confirmDelete(entry: ScoreEntry): void {
   deleting = entry;
   const results = entry.results.length ? `, ses réglages et ses ${plural(entry.results.length, 'score')}` : ' et ses réglages';
-  $('confirm-text').textContent = `« ${entry.title} »${results} seront effacés de la tablette.`;
+  $('confirm-text').textContent = `« ${entry.title} »${results} seront effacés de la tablette${listPupils().length > 1 ? ', pour tous les élèves' : ''}.`;
   confirmDialog.returnValue = '';
   confirmDialog.showModal();
 }

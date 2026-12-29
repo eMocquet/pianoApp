@@ -50,6 +50,7 @@ app.innerHTML = `
       <a href="#lecture">Lecture de notes</a>
       <a href="#gammes">Gammes et arpèges</a>
       <a href="#oreille">Écoute et répète</a>
+      <a href="#eleves">Élèves</a>
       <a href="#pratique">Suivi de pratique</a>
       <a href="#depannage">En cas de souci</a>
     </nav>
@@ -155,7 +156,7 @@ app.innerHTML = `
         [`${icon('zoomOut')} 100 % ${icon('zoomIn')}`, 'zoom de 50 à 200 %'],
         [ic('keyboard', 'Clavier'), 'afficher ou masquer le clavier à l’écran : masqué, on travaille la lecture de la partition sans aide'],
         [ic('focus', 'Concentration'), 'partition seule, sans barre ni clavier ; en sortir par F, Échap, le petit bouton en haut à droite ou la touche de commande du piano'],
-        [`${icon('target')}${icon('metronome')}${icon('stop')}`, 'deux boutons d’exercice : cible pour le mode attente, métronome pour le mode en mesure ; celui qui tourne devient un carré pour l’arrêter ; il faut d’abord connecter le piano'],
+        [`${icon('target')}${icon('metronome')}${icon('pause')}`, 'deux boutons d’exercice : cible pour le mode attente, métronome pour le mode en mesure ; celui qui tourne devient un bouton pause, l’autre change de mode sans perdre la mesure ; il faut d’abord connecter le piano'],
         [`${icon('play')}${icon('pause')}`, 'lecture ou pause : l’app joue la partition (par le piano s’il est branché, sinon par la tablette)'],
         ['mesure 12', 'à droite de la barre : mesure du curseur (et, si la barre est assez large, temps de chargement et d’affichage)'],
       ])}
@@ -184,6 +185,13 @@ app.innerHTML = `
 
     <section id="exercices">
       <h2>Exercices</h2>
+      <p>La ligne sous la barre dit toujours quoi faire : connecter le piano, choisir le mode, <strong>Commencer</strong>.</p>
+      <ul>
+        <li><strong>Changer de mode</strong> : toucher l'autre mode, même en jouant. L'exercice continue dans ce mode, au début de la mesure où tu en es.</li>
+        <li><strong>Pause</strong>, puis <strong>Reprendre mesure 12</strong> ou <strong>Depuis le début</strong>. En mode attente, les compteurs continuent si le curseur n'a pas bougé ; en mesure, on repart du début de la mesure après un décompte.</li>
+        <li><strong>Commencer ailleurs</strong> : placer le curseur, l'exercice part de sa mesure.</li>
+        <li><strong>Score enregistré</strong> : seulement pour un passage joué du début à la fin dans le même mode. Avec une boucle, on repart toujours de son début.</li>
+      </ul>
       <h3>Mode attente</h3>
       <p>La partition attend que tu joues les notes sous le curseur (un accord peut être arpégé). Vert : juste ; rouge : fausse note ; orange : trouvée après une fausse note. En fin de morceau : pourcentage de notes justes du premier coup et mesures à retravailler.</p>
       <h3>En mesure</h3>
@@ -323,6 +331,12 @@ app.innerHTML = `
         <li><strong>Tonalité</strong> : do, sol, fa, ré, si♭ majeur, la, mi, ré mineur (harmonique) ; <strong>tempo</strong> lent, modéré ou allant ; « n'importe quelle octave » pour débuter.</li>
       </ul>
       <p>Statistiques et réglages gardés dans le navigateur ; le temps passé compte dans le <a href="#pratique">suivi de pratique</a> (« oreille »).</p>
+    </section>
+
+    <section id="eleves">
+      <h2>Élèves</h2>
+      <p>${ic('pupil', 'Élèves')} en haut de la Bibliothèque : une session par personne, sans mot de passe. Chacun a ses scores, son suivi de pratique, sa routine, son parcours et ses réglages. À plusieurs, l'app demande « Qui joue ? » à l'ouverture, et le nom de l'élève reste affiché dans la barre.</p>
+      <p>Les partitions sont communes : modifier un titre ou supprimer une partition vaut pour tout le monde. « Exporter » et le dossier de l'appareil gardent tous les élèves. Supprimer un élève efface sa progression, pas les partitions ; le premier élève peut seulement être renommé.</p>
     </section>
 
     <section id="pratique">

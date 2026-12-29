@@ -1,6 +1,7 @@
 import type { ScoreEntry } from './library';
 import { ROUTINE_MINUTES, routinePieces, type Routine, type RoutineMinutes, type RoutineStep } from './routine';
 import { loadRoutineSettings, openStep, saveRoutineSettings, stepTime, todayRoutine, toggleSkipped } from './routine-session';
+import { pupilStorage } from './pupils';
 
 /** Routine du jour, en haut de la Bibliothèque : une ligne repliée (avancement et bouton), dépliée avec ses étapes. */
 
@@ -36,14 +37,14 @@ export class RoutinePanel {
   render(entries = this.entries): void {
     this.entries = entries;
     const routine = todayRoutine(entries);
-    const open = localStorage.getItem(OPEN_KEY) === 'on';
+    const open = pupilStorage.getItem(OPEN_KEY) === 'on';
     const done = routine.steps.filter(({ state }) => state === 'faite').length;
     const panel = element('div', 'course routine');
     const head = element('div', 'routine-head');
     const toggle = button(
       `${open ? '▾' : '▸'} Routine du jour`,
       () => {
-        localStorage.setItem(OPEN_KEY, open ? 'off' : 'on');
+        pupilStorage.setItem(OPEN_KEY, open ? 'off' : 'on');
         this.render();
         this.container.querySelector<HTMLButtonElement>('.routine-toggle')?.focus();
       },

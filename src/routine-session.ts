@@ -2,6 +2,7 @@ import { prepareCourseStep, scoreUrl } from './course-open';
 import { listScores, type ScoreEntry } from './library';
 import { formatPractice, loadLog, localDay } from './practice-log';
 import { buildRoutine, type Routine, type RoutineKind, type RoutineSettings, type RoutineStep } from './routine';
+import { pupilStorage } from './pupils';
 
 /** Réglages de la routine, étape ouverte, et bandeau qui la rappelle sur la page de l'étape. */
 
@@ -12,12 +13,12 @@ const ACTIVE_KEY = 'pianoApp.routineStep';
 
 export function loadRoutineSettings(): RoutineSettings {
   try {
-    return { minutes: 20, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<RoutineSettings>) };
+    return { minutes: 20, ...(JSON.parse(pupilStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<RoutineSettings>) };
   } catch {
     return { minutes: 20 };
   }
 }
-export const saveRoutineSettings = (settings: RoutineSettings) => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+export const saveRoutineSettings = (settings: RoutineSettings) => pupilStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 export const todayRoutine = (entries: ScoreEntry[]): Routine =>
   buildRoutine(entries, loadLog(), loadRoutineSettings(), localDay(new Date()));

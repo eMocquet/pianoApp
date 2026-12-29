@@ -1,6 +1,7 @@
 import { importLog, loadLog, type PracticeLog } from './practice-log';
 import type { StudyState } from './study-path';
 import type { MyHands } from './player';
+import { MAIN, currentPupil, listPupils, mergePupils, type Pupil } from './pupils';
 import type { ConversionQuality, TimeSignature } from './midi-to-musicxml';
 import { modelToMusicXml, type ScoreModel } from './score-model';
 import type { OutOfRangeNotes } from './score-view';
@@ -166,7 +167,15 @@ export interface ScoreEntry {
   openedAt?: string;
   settings: ScoreSettings;
   results: ScoreResult[];
+  /**
+   * Progression des autres élèves, par identifiant ; celle du premier est dans `settings`, `results` et `openedAt`. Hors
+   * de ce module, ces trois champs sont toujours ceux de l'élève de la page (`viewOf`).
+   */
+  pupils?: Record<string, PupilProgress>;
 }
+
+/** Ce qu'une fiche garde pour chaque élève. */
+export type PupilProgress = Pick<ScoreEntry, 'settings' | 'results' | 'openedAt'>;
 
 interface FileRecord {
   id: string;
@@ -204,14 +213,43 @@ function db(): Promise<IDBDatabase> {
   return database;
 }
 
+/** Fiche enregistrée, vue par l'élève de la page : ses réglages, ses scores, sa dernière ouverture. */
+function viewOf(saved: ScoreEntry): ScoreEntry {
+  if (currentPupil === MAIN) return saved;
+  const { settings = {}, results = [], openedAt } = saved.pupils?.[currentPupil] ?? {};
+  return { ...saved, settings, results, openedAt };
+}
+
+/** Fiche à enregistrer après modification de sa vue : la progression de l'élève à sa place, celle du premier intacte. */
+function savedFrom(view: ScoreEntry, saved: ScoreEntry): ScoreEntry {
+  if (currentPupil === MAIN) return view;
+  const { settings, results, openedAt } = view;
+  return {
+    ...view,
+    settings: saved.settings,
+    results: saved.results,
+    openedAt: saved.openedAt,
+    pupils: { ...saved.pupils, [currentPupil]: { settings, results, openedAt } },
+  };
+}
+
+/** Réglages d'une fiche enregistrée, chez tous les élèves. */
+const allSettings = (saved: ScoreEntry) => [saved.settings, ...Object.values(saved.pupils ?? {}).map(({ settings }) => settings)];
+
 export async function listScores(): Promise<ScoreEntry[]> {
+  return (await listSavedScores()).map(viewOf);
+}
+
+/** Fiches telles qu'enregistrées, avec la progression de tous les élèves (sauvegarde, dossier de l'appareil). */
+export async function listSavedScores(): Promise<ScoreEntry[]> {
   const tx = (await db()).transaction(SCORES);
   return request(tx.objectStore(SCORES).getAll() as IDBRequest<ScoreEntry[]>);
 }
 
 export async function getScore(id: string): Promise<ScoreEntry | undefined> {
   const tx = (await db()).transaction(SCORES);
-  return request(tx.objectStore(SCORES).get(id) as IDBRequest<ScoreEntry | undefined>);
+  const saved = await request(tx.objectStore(SCORES).get(id) as IDBRequest<ScoreEntry | undefined>);
+  return saved && viewOf(saved);
 }
 
 export async function getFile(id: string): Promise<Blob | undefined> {
@@ -220,6 +258,7 @@ export async function getFile(id: string): Promise<Blob | undefined> {
   return record?.data;
 }
 
+/** Fiche enregistrée (tous élèves) qui a cette empreinte. */
 async function findByHash(hash: string): Promise<ScoreEntry | undefined> {
   const tx = (await db()).transaction(SCORES);
   return request(tx.objectStore(SCORES).index('hash').get(hash) as IDBRequest<ScoreEntry | undefined>);
@@ -231,7 +270,7 @@ const newStamp = () => crypto.randomUUID().slice(0, 8);
  * Après chaque modification de la bibliothèque : recopie différée dans le dossier de l'appareil, s'il est relié
  * (module chargé à la demande, sans effet sinon).
  */
-function changed(): void {
+export function libraryChanged(): void {
   void import('./device-folder').then((folder) => folder.scheduleSync()).catch(() => undefined);
 }
 
@@ -241,20 +280,21 @@ async function addScore(entry: ScoreEntry, data: Blob): Promise<void> {
   tx.objectStore(SCORES).put(entry);
   tx.objectStore(FILES).put({ id: entry.id, data } satisfies FileRecord);
   await finished(tx);
-  changed();
+  libraryChanged();
 }
 
 /** Modifie une fiche dans une seule transaction (lecture puis écriture) ; renvoie la fiche modifiée. */
 export async function updateScore(id: string, change: (entry: ScoreEntry) => void): Promise<ScoreEntry | undefined> {
   const tx = (await db()).transaction(SCORES, 'readwrite');
   const store = tx.objectStore(SCORES);
-  const entry = await request(store.get(id) as IDBRequest<ScoreEntry | undefined>);
-  if (entry) {
+  const saved = await request(store.get(id) as IDBRequest<ScoreEntry | undefined>);
+  const entry = saved && viewOf(saved);
+  if (saved && entry) {
     change(entry);
-    store.put(entry);
+    store.put(savedFrom(entry, saved));
   }
   await finished(tx);
-  if (entry) changed();
+  if (entry) libraryChanged();
   return entry;
 }
 
@@ -322,7 +362,7 @@ export async function saveExerciseScore(key: string, title: string, xml: string,
         results: [],
       };
   await addScore(entry, data);
-  return entry;
+  return viewOf(entry);
 }
 
 /**
@@ -340,15 +380,16 @@ export async function saveScoreModel(id: string, model?: ScoreModel): Promise<Sc
     entry.measures = measures;
     entry.size = data.size;
     entry.fileStamp = newStamp();
-    const { loop, measure } = entry.settings;
-    if (loop && loop.to > measures) entry.settings.loop = undefined;
-    if (measure && measure > measures) entry.settings.measure = undefined;
+    for (const settings of allSettings(entry)) {
+      if (settings.loop && settings.loop.to > measures) settings.loop = undefined;
+      if (settings.measure && settings.measure > measures) settings.measure = undefined;
+    }
     scores.put(entry);
     tx.objectStore(FILES).put({ id, data } satisfies FileRecord);
   }
   await finished(tx);
-  if (entry) changed();
-  return entry;
+  if (entry) libraryChanged();
+  return entry && viewOf(entry);
 }
 
 /** Réglages d'une reconversion MIDI : levée et mesure (null : revenir à celle du fichier). */
@@ -396,14 +437,16 @@ export async function setMidiOptions(id: string, options: MidiOptions): Promise<
     current.measures = result.measures;
     current.size = data.size;
     current.fileStamp = newStamp();
-    current.settings.loop = undefined;
-    current.settings.measure = undefined;
+    for (const settings of allSettings(current)) {
+      settings.loop = undefined;
+      settings.measure = undefined;
+    }
     scores.put(current);
     tx.objectStore(FILES).put({ id, data } satisfies FileRecord);
   }
   await finished(tx);
-  if (current) changed();
-  return current;
+  if (current) libraryChanged();
+  return current && viewOf(current);
 }
 
 /** Modifie plusieurs fiches dans une seule transaction (regroupement : genre d'une œuvre entière, par exemple). */
@@ -412,15 +455,29 @@ export async function updateScores(ids: string[], change: (entry: ScoreEntry) =>
   const store = tx.objectStore(SCORES);
   let count = 0;
   for (const id of ids) {
-    const entry = await request(store.get(id) as IDBRequest<ScoreEntry | undefined>);
-    if (!entry) continue;
+    const saved = await request(store.get(id) as IDBRequest<ScoreEntry | undefined>);
+    if (!saved) continue;
+    const entry = viewOf(saved);
     change(entry);
-    store.put(entry);
+    store.put(savedFrom(entry, saved));
     count++;
   }
   await finished(tx);
-  if (count) changed();
+  if (count) libraryChanged();
   return count;
+}
+
+/** Oublie la progression d'un élève supprimé dans toutes les fiches. */
+export async function forgetPupilScores(pupil: string): Promise<void> {
+  const tx = (await db()).transaction(SCORES, 'readwrite');
+  const store = tx.objectStore(SCORES);
+  for (const saved of await request(store.getAll() as IDBRequest<ScoreEntry[]>)) {
+    if (!saved.pupils?.[pupil]) continue;
+    delete saved.pupils[pupil];
+    store.put(saved);
+  }
+  await finished(tx);
+  libraryChanged();
 }
 
 export async function deleteScore(id: string): Promise<void> {
@@ -428,7 +485,7 @@ export async function deleteScore(id: string): Promise<void> {
   tx.objectStore(SCORES).delete(id);
   tx.objectStore(FILES).delete(id);
   await finished(tx);
-  changed();
+  libraryChanged();
 }
 
 async function hashOf(data: Blob): Promise<string> {
@@ -501,7 +558,7 @@ export async function importScore(file: File, difficulty?: Difficulty, shelf?: S
   }
   const hash = await hashOf(file);
   const existing = await findByHash(hash);
-  if (existing) return { status: 'duplicate', entry: existing };
+  if (existing) return { status: 'duplicate', entry: viewOf(existing) };
 
   let data: Blob = file;
   let conversion: { title: string; remarks: string[]; quality: ConversionQuality } | undefined;
@@ -593,6 +650,27 @@ interface Backup {
   scores: (ScoreEntry & { file: string })[];
   /** Journal de pratique (temps joué par jour), depuis le 2026-12-23 ; absent des sauvegardes plus anciennes. */
   practice?: PracticeLog;
+  /** Élèves et journaux de pratique des autres élèves, depuis le 2026-12-29 (`practice` est celui du premier). */
+  pupils?: PupilsBackup;
+}
+
+export interface PupilsBackup {
+  list: Pupil[];
+  practice: Record<string, PracticeLog>;
+}
+
+/** Élèves et leurs journaux, pour la sauvegarde et le dossier de l'appareil. */
+export function backupPupils(): PupilsBackup {
+  const list = listPupils();
+  return { list, practice: Object.fromEntries(list.filter(({ id }) => id !== MAIN).map(({ id }) => [id, loadLog(id)])) };
+}
+
+/** Reprend les élèves et les journaux de pratique d'une sauvegarde (journaux fusionnés : le plus grand temps de chaque jour). */
+export function restorePupils(pupils: PupilsBackup | undefined, mainPractice: PracticeLog | undefined): void {
+  mergePupils(pupils?.list);
+  importLog(mainPractice, MAIN);
+  const known = new Set(listPupils().map(({ id }) => id));
+  for (const [id, log] of Object.entries(pupils?.practice ?? {})) if (known.has(id)) importLog(log, id);
 }
 
 async function toBase64(data: Blob): Promise<string> {
@@ -611,7 +689,7 @@ function fromBase64(text: string): Blob {
 
 /** Toute la bibliothèque dans un fichier JSON : partitions, difficultés, réglages et scores. */
 export async function exportLibrary(): Promise<{ blob: Blob; count: number }> {
-  const entries = await listScores();
+  const entries = await listSavedScores();
   const scores: Backup['scores'] = [];
   for (const entry of entries) {
     const data = await getFile(entry.id);
@@ -622,7 +700,8 @@ export async function exportLibrary(): Promise<{ blob: Blob; count: number }> {
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     scores,
-    practice: loadLog(),
+    practice: loadLog(MAIN),
+    pupils: backupPupils(),
   };
   return { blob: new Blob([JSON.stringify(backup)], { type: 'application/json' }), count: scores.length };
 }
@@ -643,7 +722,7 @@ export async function restoreLibrary(file: File): Promise<{ added: number; skipp
   }
   if (backup.version > BACKUP_VERSION) throw new Error('sauvegarde faite par une version plus récente de pianoApp');
   const result = { added: 0, skipped: 0, errors: 0 };
-  importLog(backup.practice); // journal de pratique fusionné (le plus grand temps de chaque jour)
+  restorePupils(backup.pupils, backup.practice);
   for (const { file: encoded, ...saved } of backup.scores) {
     await mergeSaved(saved, async () => fromBase64(encoded), result);
   }

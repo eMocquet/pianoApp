@@ -1,4 +1,5 @@
 import type { MyHands } from './player';
+import { pupilStorage } from './pupils';
 
 /**
  * Prise : ce que l'utilisateur a joué pendant un exercice en mesure, avec de quoi le rejouer en phase avec la
@@ -87,7 +88,7 @@ type Stored = Record<string, Take>;
 
 function readAll(): Stored {
   try {
-    return (JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Stored) ?? {};
+    return (JSON.parse(pupilStorage.getItem(STORAGE_KEY) ?? '{}') as Stored) ?? {};
   } catch {
     return {};
   }
@@ -106,7 +107,7 @@ export function saveTake(scoreId: string, take: Take): void {
     .sort(([, a], [, b]) => b.date.localeCompare(a.date))
     .slice(0, MAX_SCORES);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(kept)));
+    pupilStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(kept)));
   } catch {
     // Mémoire pleine : la prise reste utilisable jusqu'à la fermeture de la page.
   }

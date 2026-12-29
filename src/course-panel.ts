@@ -1,6 +1,7 @@
 import { COURSE_SUCCESS, courseProgress, type LevelProgress, type StepProgress } from './course';
 import { prepareCourseStep, scoreUrl } from './course-open';
 import { DIFFICULTY_LABELS, type ScoreEntry } from './library';
+import { pupilStorage } from './pupils';
 
 /** Parcours par niveaux, au-dessus de la liste de l'onglet Exercices : progression, prochain exercice, niveaux dépliables. */
 
@@ -36,8 +37,8 @@ export class CoursePanel {
   render(entries: ScoreEntry[]): void {
     const { levels, acquired, total, next } = courseProgress(entries);
     const panel = element('details', 'course');
-    panel.open = localStorage.getItem(OPEN_KEY) !== 'off';
-    panel.addEventListener('toggle', () => localStorage.setItem(OPEN_KEY, panel.open ? 'on' : 'off'));
+    panel.open = pupilStorage.getItem(OPEN_KEY) !== 'off';
+    panel.addEventListener('toggle', () => pupilStorage.setItem(OPEN_KEY, panel.open ? 'on' : 'off'));
     const summary = element('summary', 'course-summary');
     summary.append(element('strong', '', 'Parcours par niveaux'), this.bar(acquired, total));
     panel.append(summary);

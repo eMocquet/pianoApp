@@ -23,6 +23,7 @@ import {
   type NoteStats,
   type ReadingNote,
 } from './reading';
+import { pupilStorage } from './pupils';
 
 const base = import.meta.env.BASE_URL;
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -99,8 +100,8 @@ interface Saved {
   hint: boolean;
   stats: Record<string, NoteStats>;
 }
-const saved: Saved = { clef: 'G', level: 1, anyOctave: false, hint: false, stats: {}, ...JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') };
-const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(saved));
+const saved: Saved = { clef: 'G', level: 1, anyOctave: false, hint: false, stats: {}, ...JSON.parse(pupilStorage.getItem(STORE_KEY) ?? '{}') };
+const save = () => pupilStorage.setItem(STORE_KEY, JSON.stringify(saved));
 clefSelect.value = saved.clef;
 levelSelect.value = String(saved.level);
 anyOctaveBox.checked = saved.anyOctave;

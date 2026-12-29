@@ -15,6 +15,7 @@ import {
   type ScaleOptions,
   type ScaleRhythm,
 } from './scales';
+import { pupilStorage } from './pupils';
 
 const base = import.meta.env.BASE_URL;
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -123,7 +124,7 @@ function applyOptions(options: ScaleOptions): void {
 {
   let saved: Partial<ScaleOptions> = {};
   try {
-    saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<ScaleOptions>;
+    saved = JSON.parse(pupilStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<ScaleOptions>;
   } catch {
     // réglages illisibles : valeurs par défaut
   }
@@ -135,7 +136,7 @@ let rendering = Promise.resolve();
 /** Redessine l'aperçu (et garde les réglages). */
 function refresh(): void {
   const options = readOptions();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
+  pupilStorage.setItem(STORAGE_KEY, JSON.stringify(options));
   const { xml, title } = scaleMusicXml(options);
   $('scale-title').textContent = title;
   // Doigté inconnu pour cette tonalité : dit plutôt que deviné.
@@ -166,7 +167,7 @@ async function work(mode: 'mesure' | 'attente'): Promise<void> {
   const { xml, title, measures } = scaleMusicXml(options);
   try {
     const entry = await saveExerciseScore(scaleKey(options), title, xml, measures);
-    localStorage.setItem('pianoApp.exercise', mode);
+    pupilStorage.setItem('pianoApp.exercise', mode);
     location.assign(`${base}partition.html?id=${encodeURIComponent(entry.id)}`);
   } catch (error) {
     status.textContent = `Enregistrement impossible : ${error instanceof Error ? error.message : String(error)}`;
