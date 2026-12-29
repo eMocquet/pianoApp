@@ -1,5 +1,6 @@
 import './style.css';
 import { trackPractice } from './practice-log';
+import { showRoutineBar } from './routine-session';
 import { homeLink, icon, labelled } from './icons';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from './midi';
 import { midiOf } from './chords';
@@ -37,6 +38,7 @@ app.innerHTML = `
     <span class="separator"></span>
     <a class="button icon-button" href="${base}aide.html#lecture" ${labelled('Aide')}>${icon('help')}</a>
   </header>
+  <div id="routine-bar" hidden></div>
   <p id="status" class="status" role="status">Joue la note affichée au piano, ou touche-la sur le clavier à l'écran.</p>
   <main class="panel training">
     <section class="options">
@@ -254,6 +256,7 @@ $('reset-stats').addEventListener('click', () => {
   showStats();
 });
 showStats();
+void showRoutineBar($('routine-bar'));
 
 async function connectPiano(): Promise<void> {
   connectButton.disabled = true;

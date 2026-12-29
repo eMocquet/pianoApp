@@ -1,9 +1,9 @@
-import { COURSE_SUCCESS, courseProgress, openingTempo, type LevelProgress, type StepProgress } from './course';
-import { DIFFICULTY_LABELS, importScore, saveExerciseScore, updateScore, type ScoreEntry } from './library';
+import { COURSE_SUCCESS, courseProgress, type LevelProgress, type StepProgress } from './course';
+import { prepareCourseStep, scoreUrl } from './course-open';
+import { DIFFICULTY_LABELS, type ScoreEntry } from './library';
 
 /** Parcours par niveaux, au-dessus de la liste de l'onglet Exercices : progression, prochain exercice, niveaux dépliables. */
 
-const base = import.meta.env.BASE_URL;
 const OPEN_KEY = 'pianoApp.courseOpen';
 
 const STATE_TEXT: Record<StepProgress['state'], string> = { nouveau: 'à découvrir', 'en-cours': 'en cours', acquis: 'acquis' };
@@ -14,29 +14,6 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', 
   if (className) node.className = className;
   if (text) node.textContent = text;
   return node;
-}
-
-/** Fiche de l'exercice : celle de la bibliothèque, réécrite au tempo visé pour un exercice généré, ou créée. */
-async function entryOf({ step, entry }: StepProgress, difficulty: LevelProgress['level']['difficulty']): Promise<ScoreEntry> {
-  if (step.source.kind === 'generated') {
-    const { key, build, work, composer } = step.source;
-    const { xml, title, measures } = build();
-    return saveExerciseScore(key, title, xml, measures, { difficulty, work, composer });
-  }
-  if (entry) return entry;
-  // Pas (ou plus) dans la bibliothèque : prise parmi les fichiers fournis avec l'app.
-  const response = await fetch(`${base}samples/${step.source.file}`);
-  if (!response.ok) throw new Error(`fichier ${step.source.file} introuvable`);
-  const result = await importScore(new File([await response.blob()], step.source.file), difficulty, 'exercices');
-  if (result.status === 'error') throw new Error(result.message);
-  // Fiche déjà là sous un autre nom de fichier : ses réglages sont ceux de l'utilisateur.
-  if (result.status === 'duplicate') return result.entry;
-  const { work, writtenBpm } = step.source;
-  const saved = await updateScore(result.entry.id, (added) => {
-    added.work = work;
-    if (writtenBpm) added.settings.tempo = openingTempo(step.bpm, writtenBpm);
-  });
-  return saved ?? result.entry;
 }
 
 function progressText({ step, state, acquiredAt, last }: StepProgress): string {
@@ -134,9 +111,7 @@ export class CoursePanel {
   private async open(progress: StepProgress, level: LevelProgress, button: HTMLButtonElement): Promise<void> {
     button.disabled = true;
     try {
-      const entry = await entryOf(progress, level.level.difficulty);
-      localStorage.setItem('pianoApp.exercise', 'mesure'); // le mode qui compte pour le parcours
-      location.assign(`${base}partition.html?id=${encodeURIComponent(entry.id)}`);
+      location.assign(scoreUrl((await prepareCourseStep(progress, level)).id));
     } catch (error) {
       button.disabled = false;
       this.onError(`Exercice impossible à ouvrir : ${error instanceof Error ? error.message : String(error)}`);

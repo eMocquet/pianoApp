@@ -30,6 +30,8 @@ import {
 
 import { TIME_SIGNATURES, sixteenthsName, type MeterSuggestion, type TimeSignature } from './midi-to-musicxml';
 import { CoursePanel } from './course-panel';
+import { RoutinePanel } from './routine-panel';
+import { forgetActiveStep } from './routine-session';
 import { emptyModel } from './score-model';
 import {
   chooseFolder,
@@ -158,6 +160,7 @@ app.innerHTML = `
   </div>
   <p id="status" class="status" role="status"></p>
   <main class="library">
+    <section id="routine" aria-label="Routine du jour"></section>
     <section id="course" aria-label="Parcours par niveaux" hidden></section>
     <ul id="list" class="score-list"></ul>
     <p id="empty" class="library-empty" hidden></p>
@@ -343,6 +346,10 @@ for (const tab of shelfTabs) {
 }
 
 let entries: ScoreEntry[] = [];
+
+// Routine du jour, dans les deux onglets ; revenir à l'accueil quitte l'étape ouverte.
+forgetActiveStep();
+const routinePanel = new RoutinePanel($<HTMLElement>('routine'), (message) => showMessage(message, true));
 
 // Parcours par niveaux : seulement dans l'onglet Exercices, indépendant de la recherche et des filtres de la liste.
 const courseSection = $<HTMLElement>('course');
@@ -701,6 +708,7 @@ async function refresh(): Promise<void> {
   // Conversions faites avant la note de fiabilité : calculée une fois, depuis le MIDI d'origine.
   if (await rateOldConversions(entries)) entries = await listScores();
   fillSuggestions();
+  routinePanel.render(entries);
   showCourse();
   render();
   const usage = await storageUsage();

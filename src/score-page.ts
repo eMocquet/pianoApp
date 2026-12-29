@@ -14,6 +14,7 @@ import { DEFAULT_LADDER, nextTempo } from './tempo-ladder';
 import { loadTake, saveTake, type Take } from './take';
 import type { DynamicJudgement, DynamicsSummary } from './dynamics';
 import { STUDY_STEPS, REQUIRED_STREAK, skipStep, startStudy, stepTempo, studyPass, type StudyState } from './study-path';
+import { activeStep, showRoutineBar } from './routine-session';
 import { courseStepOf, meetsGoal, missingForGoal } from './course';
 import { ScoreView, type NoteNames, type RenderTimings } from './score-view';
 import { bestAccuracy, getFile, getScore, updateScore, type ExerciseMode, type ScoreResult, type ScoreSettings, weakSpot } from './library';
@@ -127,6 +128,7 @@ app.innerHTML = `
     <button id="study-skip" type="button" title="Passer à l'étape suivante sans la valider">Passer</button>
     <button id="study-quit" type="button" title="Quitter le parcours d'étude">Quitter</button>
   </div>
+  <div id="routine-bar" hidden></div>
   <p id="practice-status" class="status practice-status" role="status" hidden></p>
   </div>
   <p id="status" class="status" role="status"></p>
@@ -670,6 +672,7 @@ async function recordResult(
         ? `Nouveau record ! (précédent : ${previousBest} %)`
         : `Meilleur score : ${previousBest} %.`;
   $('report-best').textContent += courseLine;
+  void routineBar.then((bar) => bar?.refresh()); // passage complet : l'étape « en entier » est faite
 }
 
 $('report-restart').addEventListener('click', () => {
@@ -1056,6 +1059,30 @@ async function openFromLibrary(): Promise<void> {
   });
 }
 
+/**
+ * Étape de la routine : les points faibles mis en boucle, ou la boucle retirée pour jouer en entier. L'exercice n'est
+ * pas lancé : le son demande un geste de l'utilisateur.
+ */
+async function prepareRoutineStep(): Promise<void> {
+  const step = activeStep(scoreId);
+  if (!view.isLoaded || (step !== 'weak' && step !== 'piece')) return;
+  if (study) {
+    showToast('Parcours d’étude en cours sur ce morceau : gardé tel quel.', 3000);
+    return;
+  }
+  if (step === 'piece') {
+    if (!view.loop) return;
+    changeLoop(undefined);
+    showToast('Boucle retirée : le morceau en entier.', 2500);
+    return;
+  }
+  const entry = await getScore(scoreId);
+  const spot = entry && weakSpot(entry.results);
+  if (!spot) return;
+  changeLoop({ from: spot.from, to: spot.to });
+  showToast(`Points faibles en boucle : ${spot.from === spot.to ? `mesure ${spot.from}` : `mesures ${spot.from}–${spot.to}`}`, 3000);
+}
+
 // Réglages de la partition, enregistrés peu après chaque changement (et en quittant la page).
 let lastSaved = '';
 let saveTimer: number | undefined;
@@ -1301,6 +1328,8 @@ document.addEventListener('keydown', (event) => {
 });
 
 showStatus();
-void openFromLibrary();
+// Page ouverte par la routine du jour : son bandeau, et la boucle qui va avec l'étape.
+const routineBar = showRoutineBar($('routine-bar'), scoreId);
+void openFromLibrary().then(prepareRoutineStep);
 // Piano déjà autorisé (une page précédente l'a connecté) : reconnecté sans clic.
 void MidiInput.isAllowed().then((allowed) => (allowed ? connectPiano() : undefined));
