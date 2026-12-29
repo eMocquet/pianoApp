@@ -1,0 +1,127 @@
+/* Accords, lecture de notes, gammes, oreille. */
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem; /* cible tactile */
+}
+.choice input {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.hint-toggle {
+  margin-left: auto;
+}
+.chord-card {
+  text-align: center;
+  border: 3px solid transparent;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.chord-card[data-check='correct'] {
+  border-color: var(--note-ok);
+  background: #ecfdf3;
+}
+.chord-card[data-check='wrong'] {
+  border-color: var(--note-wrong);
+  background: #fef3f2;
+}
+.chord-name {
+  margin: 0.5rem 0 0;
+  font-size: 3rem;
+  font-weight: 700;
+}
+.chord-symbol {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--muted);
+}
+.chord-staff {
+  max-width: 30rem;
+  margin: 0 auto;
+}
+.chord-notes {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.feedback {
+  min-height: 1.6rem;
+  margin: 0.5rem 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.stats {
+  margin: 0;
+}
+/* Lecture de notes : portée seule, assez grande pour lire les lignes supplémentaires. */
+.reading-staff {
+  max-width: 22rem;
+  margin: 0.5rem auto;
+}
+/* SVG recadré sur la portée (voir fitStaff dans reading-page.ts) : il prend toute la largeur du cadre. */
+.reading-staff svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: none !important;
+}
+/* Gammes et arpèges (gammes.html) : réglages, aperçu de la partition, boutons pour la travailler. */
+.scale-preview h2 {
+  font-size: 1.15rem;
+}
+.scale-staff {
+  overflow-x: auto;
+}
+.scale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.scale-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 1rem;
+}
+.scale-actions button.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+/* Écoute et répète (oreille.html) : une pastille par note de la phrase, nom montré une fois retrouvée. */
+.ear-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.ear-dots li {
+  display: grid;
+  place-items: center;
+  min-width: 3rem;
+  height: 3rem;
+  padding: 0 0.4rem;
+  border: 2px solid var(--line);
+  border-radius: 1.5rem;
+  color: var(--faint);
+  font-weight: 600;
+}
+.ear-dots li.found {
+  border-color: var(--accent-green);
+  background: #e3f4ea;
+  color: var(--accent-green);
+}
+.ear-staff {
+  max-width: 36rem;
+  margin: 0 auto;
+}

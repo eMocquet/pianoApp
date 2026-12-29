@@ -1,0 +1,143 @@
+/* Écran Partition : dessin, couleurs des notes, boucle, mode concentration. */
+
+/* Conteneur de dessin d'OSMD dans le cadre de la partition (voir ScoreView) : il ne défile pas lui-même. */
+.score-sheet {
+  position: relative;
+}
+.score {
+  margin: 0 1rem 1rem;
+  background: #fff;
+  border-radius: 0.4rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+/* Couleur par main, sur toute la note (tête, hampe, crochet). Placée avant les couleurs de résultat :
+   à spécificité égale, la règle écrite plus bas l'emporte, donc vert/orange/rouge restent visibles sur les têtes. */
+.hand-right path {
+  fill: var(--right-hand);
+  stroke: var(--right-hand);
+}
+.hand-left path {
+  fill: var(--left-hand);
+  stroke: var(--left-hand);
+}
+/* Résultat des notes jouées, posé sur les dessins de la partition (les règles CSS l'emportent sur les attributs SVG). */
+svg .note-ok,
+.note-ok path {
+  fill: var(--note-ok);
+  stroke: var(--note-ok);
+}
+svg .note-late,
+.note-late path {
+  fill: #e07b00;
+  stroke: #e07b00;
+}
+svg .note-wrong,
+.note-wrong path {
+  fill: var(--note-wrong);
+  stroke: var(--note-wrong);
+}
+/* Curseur d'OSMD sur son propre calque : le déplacer à chaque pas ne fait pas redessiner la partition dessous. */
+.score-sheet img[id^='cursorImg'] {
+  will-change: transform;
+}
+/* Noms des notes écrits sous les têtes, avec un liseré blanc pour rester lisibles sur les lignes de la portée. */
+.note-name {
+  fill: #3e4c59;
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+/* Mesures de la boucle, surlignées derrière la partition. */
+.loop-zone {
+  fill: #fff4cc;
+  stroke: #f0b429;
+  stroke-width: 1;
+  pointer-events: none;
+}
+/* Écran Partition en pleine hauteur : bloc du haut, partition (hauteur restante, défilement interne), clavier. */
+body.score-page {
+  height: 100dvh;
+  min-height: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+body.score-page #app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+body.score-page .score {
+  /* Repère des positions de la partition (curseur), pour la faire défiler sans mesurer la page à chaque pas. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* Place de la barre de défilement réservée dès le début : le premier rendu, fait le cadre encore vide, aurait sinon
+     la largeur sans la barre, et déborderait d'autant quand elle apparaît. (Tablette : barres superposées, rien ne change.) */
+  scrollbar-gutter: stable;
+  margin-bottom: 0.5rem;
+}
+/* Touches de commande du piano : aide sur toute la largeur de la barre des réglages. */
+.subbar .command-help {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+.subbar .command-help .command-keyboard {
+  height: 4.5rem;
+  width: auto;
+}
+.subbar .command-help b {
+  display: inline-block;
+  min-width: 1.15rem;
+  border-radius: 50%;
+  background: var(--right-hand);
+  color: #fff;
+  text-align: center;
+  font-size: 0.75rem;
+}
+.subbar .command-help[hidden] {
+  display: none;
+}
+/* Mode concentration : partition seule ; bouton discret en haut à droite pour en sortir. */
+body.focus-mode .topbar,
+body.focus-mode #status,
+body.focus-mode .keyboard-dock {
+  display: none;
+}
+body.focus-mode .score {
+  margin-top: 0.5rem;
+}
+.focus-exit {
+  display: none;
+}
+body.focus-mode .focus-exit {
+  position: fixed;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.85);
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: pointer;
+}
+body.focus-mode .focus-exit:hover,
+body.focus-mode .focus-exit:focus-visible {
+  opacity: 1;
+}

@@ -1,0 +1,132 @@
+/* Fenêtres de la Bibliothèque : fiche, import MIDI, stockage, élèves. */
+
+.edit-dialog details {
+  margin: 0.4rem 0;
+}
+.edit-dialog summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.dialog-actions .push-left {
+  margin-right: auto;
+}
+.edit-dialog {
+  width: min(26rem, 90vw);
+  padding: 1.25rem 1.5rem;
+  border: none;
+  border-radius: 0.6rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+.edit-dialog::backdrop {
+  background: rgb(31 41 51 / 0.5);
+}
+.edit-dialog h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+}
+.edit-dialog label {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.edit-dialog input,
+.edit-dialog select {
+  min-height: 2.5rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  font: inherit;
+  color: var(--ink);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.edit-dialog button.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--page);
+}
+.edit-dialog button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.edit-dialog.wide {
+  width: min(36rem, 92vw);
+}
+.edit-dialog h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+}
+.edit-dialog ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.conversion {
+  margin-bottom: 0.5rem;
+}
+/* Import MIDI : réglage de la levée et aperçu du début (barres de mesure comprises). */
+.edit-dialog label.pickup {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
+  color: inherit;
+}
+.pickup-preview {
+  margin: 0.3rem 0 0.8rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.4rem;
+  background: #f0f4f8;
+  font-variant-numeric: tabular-nums;
+}
+/* Import MIDI : suggestion de mesure et de levée. */
+.meter-suggestion {
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.meter-suggestion button {
+  min-height: 2.25rem;
+  margin-left: 0.3rem;
+}
+.edit-dialog .pupil-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.pupil-list li,
+.pupil-add {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pupil-list .pupil-pick {
+  flex: 1;
+  min-height: 3rem;
+  font-size: 1.1rem;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pupil-add {
+  align-items: end;
+}
+.pupil-add label {
+  flex: 1;
+}
+.pupil-error {
+  min-height: 1.2em;
+  margin: 0.5rem 0;
+  color: var(--danger);
+}

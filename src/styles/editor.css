@@ -1,0 +1,15 @@
+/* Saisie au piano. */
+
+/* Saisie au piano (saisie.html). */
+.editor-bar .duration {
+  min-width: 2.75rem;
+  padding: 0 0.3rem;
+}
+.note-icon {
+  display: block;
+}
+svg .note-selected,
+.note-selected path {
+  fill: #ea580c;
+  stroke: #ea580c;
+}

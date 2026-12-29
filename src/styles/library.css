@@ -1,0 +1,274 @@
+/* Bibliothèque : onglets, liste, colonnes, conformité. */
+
+/* Onglets de la Bibliothèque : morceaux et exercices. */
+.shelf-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.35rem 0.75rem 0;
+  background: var(--ink);
+}
+.shelf-tabs button {
+  border: none;
+  border-radius: 0.4rem 0.4rem 0 0;
+  padding: 0.5rem 1.1rem;
+  background: transparent;
+  color: var(--faint-on-dark);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.shelf-tabs button.active {
+  /* Même fond que la barre de recherche dessous : l'onglet ouvert s'y prolonge. */
+  background: var(--ink-soft);
+  color: #fff;
+}
+.shelf-tabs .shelf-count {
+  font-weight: normal;
+  opacity: 0.75;
+}
+.library {
+  margin: 0 1rem 1rem;
+}
+.score-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.score-item {
+  /* Colonnes : titre, œuvre, genre, compositeur, difficulté, actions. */
+  display: grid;
+  grid-template-columns: minmax(12rem, 2.2fr) minmax(7rem, 1.3fr) minmax(5.5rem, 0.8fr) minmax(7rem, 1.1fr) 6.5rem 6.5rem 9.5rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.75rem;
+  background: #fff;
+  border-radius: 0.4rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+/* Le lien couvre les quatre premières colonnes : toucher la ligne ouvre la partition. */
+.score-open {
+  display: contents;
+  color: inherit;
+  text-decoration: none;
+}
+.score-cell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.score-cell.col-title {
+  display: grid;
+  gap: 0.1rem;
+}
+.score-cell.muted {
+  color: var(--faint-on-dark);
+}
+.col-composer {
+  color: var(--muted);
+}
+.col-composer .score-meta {
+  display: block;
+}
+.score-actions {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+.score-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 0.1rem;
+  background: var(--line-soft);
+  box-shadow: none;
+}
+.score-header .column-sort {
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+.score-header .column-sort.active {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.score-header .col-difficulty {
+  text-align: center;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.tag {
+  padding: 0 0.4rem;
+  border-radius: 0.6rem;
+  background: #e6f4ea;
+  color: #1e6b3a;
+  font-size: 0.75rem;
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+.group-head .group-toggle {
+  flex: 1;
+  min-height: 2.5rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.group-count {
+  font-size: 0.85rem;
+  font-weight: normal;
+  color: var(--faint);
+}
+.group-head > button:last-child {
+  min-height: 2.5rem;
+  padding: 0 0.8rem;
+}
+/* Conformité : pastille de couleur et libellé ; le détail des défauts est dans l'infobulle et « Modifier ». */
+.conformity {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+.conformity .dot {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--line);
+}
+.conformity.a-relire .dot {
+  background: #d64545;
+}
+.conformity.a-relire {
+  color: var(--danger);
+  font-weight: 600;
+}
+.conformity.a-verifier .dot {
+  background: #e8a33d;
+}
+.conformity.a-verifier {
+  color: #8a5a00;
+}
+.conformity.fiable .dot {
+  background: var(--accent-green-line);
+}
+.conformity.relue .dot {
+  background: var(--link);
+}
+.conformity.relue {
+  color: var(--link);
+}
+.conformity.aucune {
+  color: var(--faint-on-dark);
+}
+.quality-detail p {
+  margin: 0.25rem 0;
+}
+/* Tablette en portrait : la colonne Genre disparaît (genre gardé dans la recherche, le filtre et le regroupement),
+   la conformité se réduit à sa pastille. */
+@media (max-width: 1000px) {
+  .score-item {
+    grid-template-columns: minmax(10rem, 2fr) minmax(6rem, 1.2fr) minmax(6rem, 1fr) 1.2rem 6rem 9.5rem;
+  }
+  .col-genre,
+  .conformity .label {
+    display: none;
+  }
+  /* Gardé dans la grille pour l'alignement des colonnes, mais sans texte. */
+  .score-header .col-conformity {
+    visibility: hidden;
+  }
+}
+.score-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.score-meta {
+  font-size: 0.85rem;
+  color: var(--faint);
+}
+.score-title,
+.score-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.difficulty {
+  min-width: 6rem;
+  text-align: center;
+  color: #c27c0e;
+  letter-spacing: 0.1em;
+}
+.difficulty.muted {
+  letter-spacing: normal;
+  font-size: 0.85rem;
+  color: var(--faint-on-dark);
+}
+.library-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--muted);
+}
+.storage {
+  margin: 0 1rem 1rem;
+  padding: 0;
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+/* Fichiers glissés au-dessus de la page (PC). */
+body.dropping .library {
+  outline: 3px dashed var(--accent-green-line);
+  outline-offset: 0.25rem;
+  border-radius: 0.4rem;
+}
+.badge.saisie {
+  background: #e0ecff;
+  color: var(--link);
+}
+/* Dossier de la bibliothèque sur l'appareil. */
+.folder-state {
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.4rem;
+  background: #f0f4f8;
+  font-weight: 600;
+}
+.folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.folder-actions [hidden] {
+  display: none;
+}
+/* Bibliothèque en portrait : le titre laisse sa place aux icônes (la barre reste sur une ligne), mais reste lu. */
+@media (max-width: 860px) {
+  .toolbar .library-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

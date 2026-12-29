@@ -1,0 +1,25 @@
+/* Bouton clair, sur fond clair : une page n'ajoute que ses différences. */
+.report button,
+.edit-dialog button,
+.score-item button,
+.course button,
+.scale-actions button,
+.exercise-bar button,
+.routine-bar button,
+.group-head > button:last-child {
+  min-height: 2.75rem; /* cible tactile confortable sur la tablette */
+  padding: 0 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+/* Action principale, en vert. */
+.course button.primary,
+.routine-bar button.primary,
+.exercise-bar button.primary {
+  background: var(--accent-green);
+  border-color: var(--accent-green-line);
+  color: #fff;
+}

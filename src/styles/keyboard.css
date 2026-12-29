@@ -1,0 +1,104 @@
+/* Clavier à l'écran et miniature des touches de commande. */
+
+/* Clavier virtuel, fixé en bas de l'écran. */
+.keyboard-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 0.4rem 0.5rem 0.5rem;
+  background: var(--ink);
+}
+body:has(.keyboard-dock) {
+  padding-bottom: 8.5rem; /* place pour le clavier : rien de la page n'est caché dessous */
+}
+.keyboard {
+  display: block;
+  width: 100%;
+  height: 7.5rem;
+  /* Calque à part : les touches qui s'allument pendant la lecture ne font redessiner que le clavier. */
+  will-change: transform;
+}
+.key {
+  stroke: var(--ink);
+  stroke-width: 1;
+  transition: fill 0.08s;
+}
+.key.white {
+  fill: #fff;
+}
+.key.black {
+  fill: var(--ink);
+}
+.key.expected {
+  fill: #5b9cf2;
+}
+.key.black.expected {
+  fill: #2f6fd6;
+}
+.key.expected-right {
+  fill: var(--right-hand);
+}
+.key.expected-left {
+  fill: var(--left-hand);
+}
+.key.pressed {
+  fill: var(--faint-on-dark);
+}
+.key.correct {
+  fill: var(--note-ok);
+}
+.key.wrong {
+  fill: var(--note-wrong);
+}
+.middle-c {
+  fill: var(--faint-on-dark);
+  pointer-events: none;
+}
+body.score-page .keyboard-dock {
+  position: static;
+}
+.keyboard.playable .key {
+  cursor: pointer;
+}
+/* Clavier à l'écran masqué (écran Partition, bouton 🎹 ou touche K) : la partition prend toute la hauteur. */
+body.keyboard-hidden .keyboard-dock {
+  display: none;
+}
+/* Miniature du clavier des touches de commande (aide, réglages de l'écran Partition). */
+.command-keyboard {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  font-family: system-ui, sans-serif;
+}
+.command-keyboard text {
+  text-anchor: middle;
+}
+.command-keyboard .ck-note {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.command-keyboard .ck-rank {
+  font-size: 13px;
+  font-weight: 700;
+  fill: #fff;
+}
+.command-keyboard .ck-held {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+.command-keyboard .ck-label {
+  font-size: 13px;
+  text-anchor: start;
+  fill: currentColor;
+}
+.command-figure {
+  margin: 0.5rem 0 1rem;
+}
+.command-figure figcaption {
+  font-size: 0.9rem;
+  color: var(--muted);
+}

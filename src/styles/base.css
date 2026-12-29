@@ -1,0 +1,133 @@
+/* Page, textes courants, pastilles et bulle de confirmation. */
+
+:root {
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+  --accent: var(--ink);
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+.separator {
+  width: 1px;
+  align-self: stretch;
+  margin: 0 0.25rem;
+  background: var(--muted);
+}
+.value {
+  min-width: 3.5rem;
+  text-align: center;
+}
+.status {
+  margin: 0;
+  padding: 0.4rem 1rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.status.error {
+  color: var(--danger);
+}
+/* Écran Partition : la ligne d'état ne sert plus qu'aux erreurs ; vide, elle ne prend pas de place. */
+#status:empty {
+  display: none;
+}
+.panel {
+  display: grid;
+  gap: 1rem;
+  margin: 0 1rem 1rem;
+}
+.panel section {
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border-radius: 0.4rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+.panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.muted {
+  color: var(--faint);
+}
+.ok {
+  color: var(--accent-green);
+}
+.devices {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.pressed {
+  margin: 0;
+  min-height: 2.5rem;
+  font-size: 2rem;
+  font-weight: 600;
+}
+.badge {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  background: var(--ink);
+  color: var(--page);
+  font-size: 0.8rem;
+  font-weight: normal;
+}
+.log {
+  max-height: 20rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+}
+/* Partition convertie depuis un MIDI. */
+.badge {
+  display: inline-block;
+  padding: 0 0.35rem;
+  border-radius: 0.3rem;
+  background: #fdf3d8;
+  color: #8a5a00;
+  font-size: 0.7rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+/* Bulle de confirmation d'une commande donnée depuis le piano. */
+.toast {
+  position: fixed;
+  top: 40%;
+  left: 50%;
+  z-index: 20;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 0.8rem 1.6rem;
+  border-radius: 0.8rem;
+  background: rgba(31, 41, 51, 0.88);
+  color: #fff;
+  font-size: 1.6rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+.toast[hidden] {
+  display: none;
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.icon {
+  display: block;
+  flex: none;
+  /* Les appuis vont toujours au bouton, jamais au dessin (qui peut être remplacé quand le bouton change d'état). */
+  pointer-events: none;
+}
+.icon-badge {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}

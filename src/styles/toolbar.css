@@ -1,0 +1,198 @@
+/* Barres du haut : barre d'outils, barre secondaire, boutons-icônes, nom de l'élève. */
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--accent);
+  color: var(--page);
+}
+.toolbar h1 {
+  margin: 0 1rem 0 0;
+  font-size: 1.2rem;
+}
+.toolbar button,
+.toolbar .button {
+  min-width: 2.75rem;
+  min-height: 2.75rem; /* cible tactile confortable sur la tablette */
+  padding: 0 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--muted);
+  border-radius: 0.4rem;
+  background: var(--ink-soft);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.toolbar button:active,
+.toolbar .button:active {
+  background: var(--muted);
+}
+/* Temps mesurés et mesure du curseur, à droite de la barre d'outils de l'écran Partition. */
+.toolbar-status {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+  font-size: 0.8rem;
+  color: var(--line);
+  white-space: nowrap;
+}
+.toolbar-status .status-position {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--page);
+}
+@media (max-width: 1100px) {
+  .toolbar-status .status-timings {
+    display: none;
+  }
+}
+.toolbar a.button {
+  text-decoration: none;
+}
+.toolbar button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.toolbar button.active {
+  background: var(--accent-green);
+  border-color: var(--accent-green-line);
+}
+.app-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-right: 0.25rem;
+}
+/* Barre secondaire (boucle), sous la barre d'outils. */
+.subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  background: var(--ink-soft);
+  color: var(--page);
+}
+.subbar[hidden] {
+  display: none;
+}
+.subbar input[type='number'] {
+  width: 4.5rem;
+  min-height: 2.5rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.4rem;
+  font: inherit;
+}
+.subbar button {
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.4rem;
+  background: var(--ink);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.subbar button.active {
+  background: var(--accent-green);
+  border-color: var(--accent-green-line);
+}
+.subbar .muted {
+  color: var(--faint-on-dark);
+}
+/* Barre d'outils et barre secondaire restent ensemble en haut de l'écran quand la page défile. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+.subbar select {
+  min-height: 2.5rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.4rem;
+  font: inherit;
+}
+.subbar input[type='range'] {
+  width: 9rem;
+  vertical-align: middle;
+}
+.subbar .separator {
+  background: var(--muted);
+}
+/* Un réglage du panneau passe à la ligne d'un seul bloc ; un trait le sépare du suivant. */
+.subbar .group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  padding-right: 0.6rem;
+  margin-right: 0.2rem;
+  border-right: 1px solid var(--muted);
+}
+/* Bibliothèque (index.html). */
+.toolbar .button.primary {
+  background: var(--accent-green);
+  border-color: var(--accent-green-line);
+}
+.subbar input[type='search'] {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.4rem;
+  font: inherit;
+}
+.subbar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* Boutons-icônes des barres d'outils (nom en infobulle et pour les lecteurs d'écran). */
+.toolbar button.icon-button,
+.toolbar .button.icon-button {
+  box-sizing: border-box; /* liens et étiquettes comptés comme les boutons : même carré */
+  min-width: 2.75rem;
+  padding: 0 0.55rem;
+  gap: 0.3rem;
+}
+/* Piano connecté : prise en vert. */
+.toolbar button.connected {
+  color: #7ee2a8;
+  opacity: 1;
+}
+/* Tablette en portrait : barre d'icônes resserrée pour tenir sur une ligne. */
+@media (max-width: 900px) {
+  .toolbar {
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+  }
+  .toolbar .separator {
+    margin: 0;
+  }
+  .toolbar .value {
+    min-width: 3rem;
+  }
+}
+/* Élèves : nom dans les barres d'outils, fenêtre « Qui joue ? ». */
+.pupil-name {
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+#pupil {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

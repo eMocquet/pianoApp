@@ -1,0 +1,20 @@
+/* Styles de l'app, un fichier par sujet. L'ordre compte : à égalité, la règle du dernier fichier l'emporte. */
+@import './colors.css';
+@import './base.css';
+@import './buttons.css';
+@import './toolbar.css';
+@import './menu.css';
+@import './dialogs.css';
+@import './keyboard.css';
+@import './score.css';
+@import './exercise.css';
+@import './report.css';
+@import './library.css';
+@import './course.css';
+@import './routine.css';
+@import './welcome.css';
+@import './training.css';
+@import './editor.css';
+@import './print.css';
+@import './help.css';
+@import './stats.css';

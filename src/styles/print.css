@@ -1,0 +1,48 @@
+/* Impression et PDF. */
+
+/* Mise en pages pour l'impression ou le PDF (impression.html). */
+.print-pages {
+  display: grid;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem;
+}
+.print-pages > div,
+.print-pages svg {
+  display: block;
+  background: #fff;
+}
+.print-pages svg {
+  width: min(21cm, 94vw);
+  height: auto;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+}
+.print-pages[data-format='A4_L'] svg {
+  width: min(29.7cm, 94vw);
+}
+.print-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+@media print {
+  body.print-page {
+    background: #fff;
+  }
+  .print-toolbar,
+  .print-status {
+    display: none;
+  }
+  .print-pages {
+    display: block;
+    padding: 0;
+  }
+  .print-pages svg {
+    width: 100%;
+    box-shadow: none;
+    break-after: page;
+  }
+  .print-pages > div:last-child svg {
+    break-after: auto;
+  }
+}

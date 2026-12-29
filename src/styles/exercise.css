@@ -1,0 +1,110 @@
+/* Ligne d'exercice et parcours d'étude. */
+
+/* Parcours d'étude : étapes en pastilles, progression, boutons. */
+.study-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  padding: 0.35rem 0.75rem;
+  background: #eef4ff;
+  border-bottom: 1px solid #c7d7f5;
+  font-size: 0.95rem;
+}
+.study-bar[hidden] {
+  display: none;
+}
+.study-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.study-steps li {
+  padding: 0.15rem 0.6rem;
+  border-radius: 1rem;
+  background: #fff;
+  border: 1px solid #c7d7f5;
+  color: var(--muted);
+}
+.study-steps li.done {
+  background: #e3f6ea;
+  border-color: var(--note-ok);
+  color: #1e7a3e;
+}
+.study-steps li.current {
+  background: var(--right-hand);
+  border-color: var(--right-hand);
+  color: #fff;
+  font-weight: 600;
+}
+.study-text {
+  font-weight: 600;
+}
+.study-bar button {
+  padding: 0.25rem 0.6rem;
+}
+.exercise-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.35rem 0.75rem;
+  background: var(--page); /* dans le bloc fixe : fond opaque au-dessus de la partition qui défile */
+  border-bottom: 1px solid var(--line);
+}
+.exercise-bar[hidden],
+.exercise-bar [hidden] {
+  display: none;
+}
+.exercise-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.8rem;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.exercise-bar button.primary {
+  font-weight: 600;
+}
+.exercise-modes {
+  display: inline-flex;
+}
+.exercise-modes button:first-child {
+  border-radius: 0.4rem 0 0 0.4rem;
+}
+.exercise-modes button:last-child {
+  border-left: 0;
+  border-radius: 0 0.4rem 0.4rem 0;
+}
+.exercise-modes button.active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.exercise-hint,
+.practice-status {
+  flex: 1 1 22rem;
+  margin: 0;
+}
+.exercise-hint {
+  color: var(--muted);
+}
+.practice-status {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* Seul sur sa ligne (portrait) : deux lignes réservées, sinon la partition sauterait quand le texte s'allonge. */
+@media (max-width: 1000px) {
+  .practice-status {
+    min-height: 2.5em;
+  }
+}

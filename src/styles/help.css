@@ -1,0 +1,75 @@
+/* Aide. */
+
+/* Aide (aide.html). */
+.help {
+  max-width: 54rem;
+  margin: 0 auto;
+  padding: 0 1rem 3rem;
+  line-height: 1.5;
+}
+.help section {
+  scroll-margin-top: 1rem;
+}
+.help h2 {
+  margin: 2rem 0 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 2px solid var(--line-soft);
+}
+.help h3 {
+  margin: 1.2rem 0 0.4rem;
+}
+.help-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1rem 0;
+}
+.help-toc a {
+  padding: 0.3rem 0.7rem;
+  border-radius: 1rem;
+  background: var(--line-soft);
+  color: var(--ink);
+  text-decoration: none;
+}
+.help-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border-radius: 0.4rem;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+.help-table th,
+.help-table td {
+  padding: 0.45rem 0.7rem;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: top;
+}
+.help-table td:first-child {
+  width: 30%;
+  font-weight: 600;
+}
+.help kbd {
+  display: inline-block;
+  min-width: 1.4rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 0.3rem;
+  background: var(--page);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.help .tip {
+  padding: 0.5rem 0.8rem;
+  border-left: 4px solid var(--accent-green-line);
+  background: #e6f4ea;
+}
+/* Icônes dans le texte de l'aide. */
+.help .icon {
+  display: inline-block;
+  vertical-align: -0.3em;
+  margin-right: 0.3rem;
+}

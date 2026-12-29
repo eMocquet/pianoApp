@@ -1,0 +1,20 @@
+/* Couleurs de l'app, nommées par leur rôle. */
+:root {
+  --ink: #1f2933; /* texte, barres du haut, bouton choisi */
+  --ink-soft: #323f4b; /* boutons et onglets sur fond sombre */
+  --muted: #52606d; /* texte secondaire, traits sur fond sombre */
+  --faint: #7b8794; /* texte discret */
+  --faint-on-dark: #9aa5b1; /* texte discret sur fond sombre */
+  --line: #cbd2d9; /* bordures */
+  --line-soft: #e4e7eb; /* séparateurs */
+  --page: #f5f7fa; /* fond de page */
+  --accent-green: #1e7a46; /* action principale, réussi */
+  --accent-green-line: #2f9e5f; /* bordure du vert */
+  --accent-green-bg: #e8f5ee; /* fond vert pâle */
+  --right-hand: #2563eb; /* main droite, touche à jouer */
+  --left-hand: #9333ea; /* main gauche */
+  --note-ok: #1e9e4f; /* note juste */
+  --note-wrong: #d92d20; /* note fausse */
+  --danger: #b42318; /* erreur, suppression */
+  --link: #1d4ed8; /* lien */
+}

@@ -1,0 +1,60 @@
+/* Fenêtre de fin de morceau. */
+
+/* Fenêtre de fin de morceau. */
+.report {
+  width: min(32rem, 92vw);
+  padding: 1.5rem;
+  border: none;
+  border-radius: 0.6rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+  text-align: center;
+}
+.report::backdrop {
+  background: rgb(31 41 51 / 0.5);
+}
+.report h2 {
+  margin: 0;
+}
+.report-accuracy {
+  margin: 0.5rem 0 0;
+  font-size: 3.5rem;
+  font-weight: 700;
+  color: var(--accent-green);
+}
+.report .rework {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  text-align: left;
+}
+.report-actions {
+  display: flex;
+  flex-wrap: wrap; /* quatre boutons : retour à la ligne plutôt que déborder sur un écran étroit */
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.report-actions button {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.report-actions button:first-child {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--page);
+}
+.report-best {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+.report-best:empty {
+  display: none;
+}
+.report-dynamics {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  color: #3e4c59;
+}
