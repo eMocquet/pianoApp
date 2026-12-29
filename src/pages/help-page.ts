@@ -129,7 +129,7 @@ app.innerHTML = `
         ['<span class="conformity aucune"><span class="dot"></span> —</span>', 'non évaluée (MusicXML importé, partition saisie)'],
       ])}
       <p>Le rythme est arrondi à la double croche, ou au triolet (trois notes égales, marquées d'un 3) dans les temps qui en ont. Les ralentis et les accélérations du MIDI sont suivis à la lecture et en mesure ; le tempo n'est écrit sur la partition que s'il change pour de bon.</p>
-      <p>La note vient des défauts mesurés à la conversion : notes hors du rythme régulier (jeu enregistré librement), notes tenues raccourcies, mesure absente ou douteuse, mains séparées au do central (fichier à une seule piste), armure absente. Le détail est dans l'infobulle et dans « Modifier ». Dans « Modifier » (ou « Modifier le groupe… »), « Conformité » permet de marquer une partition <em>relue et corrigée</em> ou <em>à relire</em> (utile pour un MusicXML sorti d'Audiveris) ; « automatique » revient au calcul.</p>
+      <p>La note vient des défauts mesurés à la conversion : notes hors du rythme régulier (jeu enregistré librement), notes tenues raccourcies, mesure absente ou douteuse, mains devinées (fichier à une seule piste), armure absente. Le détail est dans l'infobulle et dans « Modifier ». Dans « Modifier » (ou « Modifier le groupe… »), « Conformité » permet de marquer une partition <em>relue et corrigée</em> ou <em>à relire</em> (utile pour un MusicXML sorti d'Audiveris) ; « automatique » revient au calcul.</p>
       <p>Les conversions écrivent jusqu'à <strong>deux voix par main</strong> : la main reste donnée par la portée (droite en haut, gauche en bas) ; la deuxième voix, hampes en bas, garde les notes tenues pendant que la même main en joue d'autres.</p>
     </section>
 

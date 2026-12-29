@@ -346,12 +346,15 @@ export async function rateOldConversions(entries: ScoreEntry[]): Promise<number>
   return count;
 }
 
+/** Remarque des conversions d'avant la version 4, quand le fichier ne donnait pas les mains. */
+const MIDDLE_C_HANDS = 'séparées au do central';
+
 /** Version de la conversion MIDI : à augmenter quand elle change, pour reprendre les partitions déjà converties. */
-const CONVERTER_VERSION = 3; // 2 : triolets, tempo en vigueur à la première note ; 3 : changements de tempo
+const CONVERTER_VERSION = 4; // 2 : triolets, tempo en vigueur à la première note ; 3 : changements de tempo ; 4 : mains
 
 /**
  * Reprend une fois les partitions faites par une conversion plus ancienne (MIDI d'origine gardé) : récrites si le
- * tempo, ses changements ou les triolets diffèrent. Scores, réglages et curseur sont gardés. Renvoie ce qui a été corrigé.
+ * tempo, ses changements, les triolets ou les mains diffèrent. Scores, réglages et curseur sont gardés. Renvoie ce qui a été corrigé.
  */
 export async function correctOldConversions(entries: ScoreEntry[]): Promise<string[]> {
   const corrected: string[] = [];
@@ -364,7 +367,8 @@ export async function correctOldConversions(entries: ScoreEntry[]): Promise<stri
     const changes = [
       result.triplets && old.some((note) => note.startsWith(NO_TRIPLETS)) ? 'triolets' : '',
       tempo && old.some((note) => note.startsWith('Tempo ')) && !old.includes(tempo) ? 'tempo' : '',
-      result.tempoChanges ? 'changements de tempo' : '',
+      (entry.converter ?? 1) < 3 && result.tempoChanges ? 'changements de tempo' : '',
+      old.some((note) => note.includes(MIDDLE_C_HANDS)) ? 'mains' : '',
     ].filter(Boolean);
     if (changes.length) {
       await setMidiOptions(entry.id, {}, true);

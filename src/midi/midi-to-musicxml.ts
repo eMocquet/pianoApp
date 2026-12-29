@@ -1,4 +1,5 @@
 import { MidiFileError, parseMidiFile, type MidiFileNote } from './midi-file';
+import { guessHands } from './hands';
 import { frenchNoteName } from './midi';
 import { FINE_UNITS, quantizeHand } from './rhythm';
 import { measureUnitsOf, writePianoScore, type TempoChange, type VoiceEvent } from '../score/musicxml-writer';
@@ -131,7 +132,7 @@ export function rateConversion(facts: {
   if (facts.shortenedPercent > 25) found.push([3, `${facts.shortenedPercent} % des notes tenues raccourcies (plus de deux lignes à la fois dans une main) : accompagnement très appauvri`]);
   else if (facts.shortenedPercent > 10) found.push([2, `${facts.shortenedPercent} % des notes tenues raccourcies (plus de deux lignes à la fois dans une main)`]);
   else if (facts.shortenedPercent > 3) found.push([1, `${facts.shortenedPercent} % des notes tenues raccourcies (plus de deux lignes à la fois dans une main)`]);
-  if (!facts.handsByTrack) found.push([1, 'mains séparées au do central : notes croisées ou proches du do mal rangées']);
+  if (!facts.handsByTrack) found.push([1, 'mains devinées (fichier sans une piste par main) : quelques notes peuvent être dans la mauvaise main']);
   if (!facts.keyFound) found.push([1, 'armure absente : altérations écrites note par note, orthographe à revoir']);
   found.sort((a, b) => b[0] - a[0]);
   const points = found.reduce((sum, [weight]) => sum + weight, 0);
@@ -165,7 +166,6 @@ export function sixteenthsName(units: number): string {
 
 /** Réglages et suggestions se comptent en doubles croches (4 par noire). */
 const UNITS_PER_QUARTER = 4;
-const MIDDLE_C = 60;
 const KEY_NAMES_MAJOR = ['do♭', 'sol♭', 'ré♭', 'la♭', 'mi♭', 'si♭', 'fa', 'do', 'sol', 'ré', 'la', 'mi', 'si', 'fa♯', 'do♯'];
 const KEY_NAMES_MINOR = ['la♭', 'mi♭', 'si♭', 'fa', 'do', 'sol', 'ré', 'la', 'mi', 'si', 'fa♯', 'do♯', 'sol♯', 'ré♯', 'la♯'];
 
@@ -261,7 +261,7 @@ export function midiToMusicXml(
   const bpm = Math.round(firstTempo?.bpm ?? 120);
   remarks.push(firstTempo ? `Tempo ♩ = ${bpm} lu dans le fichier.` : 'Tempo absent du fichier : ♩ = 120 par défaut.');
 
-  // Mains : deux pistes = une par main ; sinon séparation au do central.
+  // Mains : deux pistes = une par main ; sinon devinées d'après le jeu.
   const played: Record<Hand, MidiFileNote[]> = { right: [], left: [] };
   if (tracks.length === 2) {
     const average = (notes: MidiFileNote[]) => notes.reduce((sum, note) => sum + note.midi, 0) / notes.length;
@@ -273,11 +273,13 @@ export function midiToMusicXml(
       `Mains : piste ${label(high, high === tracks[0] ? 1 : 2)} à droite, piste ${label(low, low === tracks[0] ? 1 : 2)} à gauche.`,
     );
   } else {
-    for (const note of tracks.flatMap((track) => track.notes)) {
-      played[note.midi >= MIDDLE_C ? 'right' : 'left'].push(note);
-    }
+    const all = tracks.flatMap((track) => track.notes);
+    const guessed = guessHands(
+      all.map(({ midi, start, end }) => ({ midi, start: start / file.ticksPerQuarter, end: end / file.ticksPerQuarter })),
+    );
+    all.forEach((note, index) => played[guessed[index]].push(note));
     remarks.push(
-      `${tracks.length > 2 ? `${tracks.length} pistes réunies ; mains` : 'Mains'} séparées au do central (do4 et au-dessus à droite).`,
+      `${tracks.length > 2 ? `${tracks.length} pistes réunies ; mains` : 'Mains'} devinées d'après le jeu (la séparation suit les notes ; une piste par main serait plus sûre).`,
     );
   }
 
