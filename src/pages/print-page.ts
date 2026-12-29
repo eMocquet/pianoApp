@@ -1,4 +1,3 @@
-import '../styles/index.css';
 import { homeLink } from '../ui/icons';
 import { getFile, getScore } from '../storage/library';
 import { $, appRoot } from '../ui/dom';
@@ -6,7 +5,7 @@ import { errorText } from '../text';
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 
 /**
- * Mise en pages d'une partition de la bibliothèque (impression.html?id=…) pour l'imprimer ou l'enregistrer en PDF
+ * Mise en pages d'une partition de la bibliothèque (?vue=impression&id=…) pour l'imprimer ou l'enregistrer en PDF
  * avec la boîte d'impression du navigateur (« Enregistrer au format PDF »). OSMD dessine chaque page à part ; titre,
  * sous-titre (œuvre) et compositeur (arrangeur compris) sont ceux de la fiche de la bibliothèque.
  */

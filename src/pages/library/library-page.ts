@@ -1,4 +1,3 @@
-import '../../styles/index.css';
 import {
   isScoreFile,
   updateScores,
@@ -48,6 +47,7 @@ import {
 import { exportLibrary, restoreLibrary } from '../../storage/backup';
 import { libraryTemplate } from './library-template';
 import { errorText, formatDate, plural } from '../../text';
+import { urlOf } from '../../views';
 
 
 /** Partitions d'exemple, chacune ajoutée une seule fois (supprimée, elle ne revient pas) : clé du navigateur, difficulté. */
@@ -314,7 +314,7 @@ function renderEntry(entry: ScoreEntry): HTMLLIElement {
   item.className = 'score-item';
   const link = document.createElement('a');
   link.className = 'score-open';
-  link.href = `${base}partition.html?id=${encodeURIComponent(entry.id)}`;
+  link.href = urlOf('partition', { id: entry.id });
   const main = document.createElement('span');
   main.className = 'score-cell col-title';
   const title = document.createElement('span');
@@ -402,7 +402,7 @@ function renderEntry(entry: ScoreEntry): HTMLLIElement {
   pdf.type = 'button';
   pdf.textContent = 'PDF';
   pdf.title = 'Mettre la partition en pages A4, pour l’imprimer ou l’enregistrer en PDF';
-  pdf.addEventListener('click', () => location.assign(`${base}impression.html?id=${encodeURIComponent(entry.id)}`));
+  pdf.addEventListener('click', () => location.assign(urlOf('impression', { id: entry.id })));
   const edit = document.createElement('button');
   edit.type = 'button';
   edit.textContent = 'Modifier';
@@ -711,7 +711,7 @@ groupDialog.addEventListener('close', async () => {
 });
 
 // Nouvelle partition à saisir au piano.
-const editorUrl = (id: string) => `${base}saisie.html?id=${encodeURIComponent(id)}`;
+const editorUrl = (id: string) => urlOf('saisie', { id });
 const newDialog = $<HTMLDialogElement>('new-score');
 $('new').addEventListener('click', () => {
   newDialog.returnValue = '';
@@ -975,7 +975,7 @@ document.addEventListener('keydown', (event) => {
   if (document.querySelector('dialog[open]')) return;
   if (event.key === '?' || event.key === 'F1') {
     event.preventDefault();
-    location.assign(`${base}aide.html`);
+    location.assign(urlOf('aide'));
   }
 });
 

@@ -6,6 +6,7 @@ import { pupilStorage } from '../storage/pupils';
 import { base } from '../ui/dom';
 import type { ScoreEntry } from '../storage/score-entry';
 import { errorText } from '../text';
+import { urlOf } from '../views';
 
 /** Réglages de la routine, étape ouverte, et bandeau qui la rappelle sur la page de l'étape. */
 
@@ -63,11 +64,11 @@ export function activeStep(scoreId?: string): RoutineKind | undefined {
 /** Ouvre la page d'une étape. */
 export async function openStep(routine: Routine, kind: RoutineKind): Promise<void> {
   let scoreId: string | undefined;
-  let url = `${base}lecture.html`;
+  let url = urlOf('lecture');
   if (kind === 'exercise') {
     const { exercise } = routine;
     scoreId = exercise && (await prepareCourseStep(exercise.progress, exercise.level)).id;
-    url = scoreId ? scoreUrl(scoreId) : `${base}gammes.html`;
+    url = scoreId ? scoreUrl(scoreId) : urlOf('gammes');
   } else if (kind !== 'reading') {
     if (!routine.piece) throw new Error('aucun morceau dans la bibliothèque');
     scoreId = routine.piece.id;

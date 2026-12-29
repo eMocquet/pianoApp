@@ -1,5 +1,5 @@
-import { base } from '../../ui/dom';
 import { homeLink, icon, labelled } from '../../ui/icons';
+import { urlOf } from '../../views';
 
 /** Gabarit de l'écran Partition : barre d'outils, menu, réglages, ligne d'exercice, fenêtre de fin. */
 export const scoreTemplate = () => `
@@ -18,7 +18,7 @@ export const scoreTemplate = () => `
         <button id="replay" type="button" class="menu-item" role="menuitem" title="Réécouter ta dernière prise en mesure, avec le curseur, l'accompagnement et les couleurs">${icon('replay')}<span class="menu-label">Réécouter ma prise</span><kbd>R</kbd></button>
         <button id="loop-toggle" type="button" class="menu-item" role="menuitem" aria-expanded="false" title="Boucle, main jouée, exercice, métronome, touches de commande, tempo, son">${icon('settings')}<span class="menu-label">Réglages</span><kbd>B</kbd></button>
         <span class="menu-separator" role="separator"></span>
-        <a class="menu-item" role="menuitem" href="${base}aide.html#partition">${icon('help')}<span class="menu-label">Aide</span><kbd>?</kbd></a>
+        <a class="menu-item" role="menuitem" href="${urlOf('aide', { hash: 'partition' })}">${icon('help')}<span class="menu-label">Aide</span><kbd>?</kbd></a>
       </span>
     </span>
     <span class="separator"></span>

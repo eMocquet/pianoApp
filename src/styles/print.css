@@ -1,6 +1,6 @@
 /* Impression et PDF. */
 
-/* Mise en pages pour l'impression ou le PDF (impression.html). */
+/* Mise en pages pour l'impression ou le PDF (?vue=impression). */
 .print-pages {
   display: grid;
   justify-content: center;

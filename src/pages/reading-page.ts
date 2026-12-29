@@ -1,4 +1,3 @@
-import '../styles/index.css';
 import { trackPractice } from '../storage/practice-log';
 import { showRoutineBar } from '../learning/routine-session';
 import { homeLink, icon, labelled } from '../ui/icons';
@@ -25,7 +24,8 @@ import {
 } from '../learning/reading';
 import { pupilStorage } from '../storage/pupils';
 import { setupPianoButton } from '../ui/piano-button';
-import { $, appRoot, base } from '../ui/dom';
+import { $, appRoot } from '../ui/dom';
+import { urlOf } from '../views';
 
 const app = appRoot();
 
@@ -37,7 +37,7 @@ app.innerHTML = `
     <button id="start" type="button">Commencer</button>
     <button id="skip" type="button" disabled title="Autre note, sans la compter">Passer</button>
     <span class="separator"></span>
-    <a class="button icon-button" href="${base}aide.html#lecture" ${labelled('Aide')}>${icon('help')}</a>
+    <a class="button icon-button" href="${urlOf('aide', { hash: 'lecture' })}" ${labelled('Aide')}>${icon('help')}</a>
   </header>
   <div id="routine-bar" hidden></div>
   <p id="status" class="status" role="status">Joue la note affichée au piano, ou touche-la sur le clavier à l'écran.</p>

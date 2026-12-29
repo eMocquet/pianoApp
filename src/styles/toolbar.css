@@ -139,7 +139,7 @@
   margin-right: 0.2rem;
   border-right: 1px solid var(--muted);
 }
-/* Bibliothèque (index.html). */
+/* Bibliothèque (accueil). */
 .toolbar .button.primary {
   background: var(--accent-green);
   border-color: var(--accent-green-line);

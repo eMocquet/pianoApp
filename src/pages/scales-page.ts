@@ -1,4 +1,3 @@
-import '../styles/index.css';
 import { homeLink, icon, labelled } from '../ui/icons';
 import { ScoreView } from '../score/score-view';
 import { saveExerciseScore } from '../storage/library';
@@ -16,8 +15,9 @@ import {
   type ScaleRhythm,
 } from '../learning/scales';
 import { pupilStorage } from '../storage/pupils';
-import { $, appRoot, base } from '../ui/dom';
+import { $, appRoot } from '../ui/dom';
 import { errorText } from '../text';
+import { urlOf } from '../views';
 
 const app = appRoot();
 
@@ -29,7 +29,7 @@ app.innerHTML = `
     <h1>pianoApp — gammes et arpèges</h1>
     <button id="random" type="button" title="Tonalité tirée au hasard, mêmes réglages">Au hasard</button>
     <span class="separator"></span>
-    <a class="button icon-button" href="${base}aide.html#gammes" ${labelled('Aide')}>${icon('help')}</a>
+    <a class="button icon-button" href="${urlOf('aide', { hash: 'gammes' })}" ${labelled('Aide')}>${icon('help')}</a>
   </header>
   <p id="status" class="status" role="status">Choisis l'exercice, puis travaille-le dans l'écran Partition : mode attente, en mesure, boucle, montée de tempo.</p>
   <main class="panel scales">
@@ -167,7 +167,7 @@ async function work(mode: 'mesure' | 'attente'): Promise<void> {
   try {
     const entry = await saveExerciseScore(scaleKey(options), title, xml, measures);
     pupilStorage.setItem('pianoApp.exercise', mode);
-    location.assign(`${base}partition.html?id=${encodeURIComponent(entry.id)}`);
+    location.assign(urlOf('partition', { id: entry.id }));
   } catch (error) {
     status.textContent = `Enregistrement impossible : ${errorText(error)}`;
   }

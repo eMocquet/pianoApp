@@ -1,4 +1,3 @@
-import '../styles/index.css';
 import { trackPractice } from '../storage/practice-log';
 import { homeLink, icon, labelled } from '../ui/icons';
 import { MidiInput, frenchNoteName } from '../midi/midi';
@@ -8,7 +7,8 @@ import { VirtualKeyboard } from '../ui/keyboard';
 import { ScoreView } from '../score/score-view';
 import { Training, type TrainingState } from '../learning/training';
 import { setupPianoButton } from '../ui/piano-button';
-import { $, appRoot, base } from '../ui/dom';
+import { $, appRoot } from '../ui/dom';
+import { urlOf } from '../views';
 
 const app = appRoot();
 
@@ -27,8 +27,8 @@ app.innerHTML = `
     <button id="start" type="button" disabled>Commencer</button>
     <button id="skip" type="button" disabled title="Autre accord, sans le compter">Passer</button>
     <span class="separator"></span>
-    <a class="button icon-button" href="${base}midi-test.html" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
-    <a class="button icon-button" href="${base}aide.html#accords" ${labelled('Aide')}>${icon('help')}</a>
+    <a class="button icon-button" href="${urlOf('midi-test')}" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
+    <a class="button icon-button" href="${urlOf('aide', { hash: 'accords' })}" ${labelled('Aide')}>${icon('help')}</a>
   </header>
   <p id="status" class="status" role="status">Branche le piano puis appuie sur « Connecter le piano ».</p>
   <main class="panel training">

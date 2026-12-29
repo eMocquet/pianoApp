@@ -1,4 +1,3 @@
-import '../../styles/index.css';
 import { trackPractice } from '../../storage/practice-log';
 import { MidiInput, MidiUnavailableError, frenchNoteName } from '../../midi/midi';
 import { VirtualKeyboard } from '../../ui/keyboard';
@@ -41,8 +40,9 @@ import {
 } from './score-texts';
 import { scoreTemplate } from './score-template';
 import { errorText, plural } from '../../text';
+import { urlOf } from '../../views';
 
-/** Partition ouverte : son identifiant dans la bibliothèque, passé dans l'adresse (partition.html?id=…). */
+/** Partition ouverte : son identifiant dans la bibliothèque, passé dans l'adresse (?vue=partition&id=…). */
 const scoreId = new URLSearchParams(location.search).get('id') ?? '';
 
 const app = appRoot();
@@ -1243,8 +1243,8 @@ const keys: Record<string, () => void> = {
   w: () => void workWeakSpot(),
   W: () => void workWeakSpot(),
   F: toggleFocus,
-  '?': () => location.assign(`${base}aide.html#partition`),
-  F1: () => location.assign(`${base}aide.html#partition`),
+  '?': () => location.assign(urlOf('aide', { hash: 'partition' })),
+  F1: () => location.assign(urlOf('aide', { hash: 'partition' })),
 };
 // Échap : ferme le menu, sinon sort du mode concentration ; laissé aux fenêtres ouvertes (fin de morceau).
 document.addEventListener('keydown', (event) => {

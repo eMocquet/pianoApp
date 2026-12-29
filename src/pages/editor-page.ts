@@ -1,4 +1,3 @@
-import '../styles/index.css';
 import { homeLink, icon, labelled, setIcon } from '../ui/icons';
 import { MidiInput, MidiUnavailableError } from '../midi/midi';
 import { VirtualKeyboard } from '../ui/keyboard';
@@ -22,8 +21,9 @@ import {
 import { $, appRoot, base } from '../ui/dom';
 import type { ScoreEntry } from '../storage/score-entry';
 import { errorText } from '../text';
+import { urlOf } from '../views';
 
-/** Partition saisie : son identifiant dans la bibliothèque, passé dans l'adresse (saisie.html?id=…). */
+/** Partition saisie : son identifiant dans la bibliothèque, passé dans l'adresse (?vue=saisie&id=…). */
 const scoreId = new URLSearchParams(location.search).get('id') ?? '';
 const UNITS_PER_WHOLE = UNITS_PER_QUARTER * 4;
 const HAND_NAMES: Record<Hand, string> = { right: 'Main droite', left: 'Main gauche' };
@@ -62,7 +62,7 @@ app.innerHTML = `
       <span class="separator"></span>
       <button id="connect" type="button" class="icon-button" ${labelled('Piano', 'Connecter le piano (MIDI)')}>${icon('plug')}</button>
       <a id="play-score" class="button icon-button" href="#" ${labelled('Jouer la partition', "Jouer la partition : l'ouvrir dans l'écran Partition (mode attente, lecture, boucle)")}>${icon('score')}</a>
-      <a class="button icon-button" href="${base}aide.html#saisie" ${labelled('Aide', 'Aide de la saisie et raccourcis')}>${icon('help')}</a>
+      <a class="button icon-button" href="${urlOf('aide', { hash: 'saisie' })}" ${labelled('Aide', 'Aide de la saisie et raccourcis')}>${icon('help')}</a>
     </header>
     <div class="subbar editor-bar">
       <span class="group">
@@ -402,7 +402,7 @@ async function start(): Promise<void> {
     return;
   }
   document.title = `Saisie — ${entry.title} — pianoApp`;
-  $<HTMLAnchorElement>('play-score').href = `${base}partition.html?id=${encodeURIComponent(entry.id)}`;
+  $<HTMLAnchorElement>('play-score').href = urlOf('partition', { id: entry.id });
   editor = new ScoreEditor(entry.model);
   refresh();
   // Piano déjà autorisé : connecté sans clic.

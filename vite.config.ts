@@ -1,5 +1,4 @@
 import { execSync } from 'node:child_process';
-import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -36,24 +35,6 @@ export default defineConfig({
   build: {
     // OpenSheetMusicDisplay pèse à lui seul ~1,5 Mo : seuil d'alerte relevé en conséquence.
     chunkSizeWarningLimit: 1600,
-    // Onze pages (suivi de pratique, gammes et oreille en plus) : la bibliothèque (index.html, accueil), la partition (partition.html?id=…), la saisie au piano
-    // (saisie.html?id=…), la mise en pages pour l'impression ou le PDF (impression.html?id=…), l'aide (aide.html),
-    // l'entraînement aux accords (entrainement.html), la lecture de notes (lecture.html) et le test MIDI (midi-test.html).
-    rolldownOptions: {
-      input: {
-        main: resolve(import.meta.dirname, 'index.html'),
-        score: resolve(import.meta.dirname, 'partition.html'),
-        editor: resolve(import.meta.dirname, 'saisie.html'),
-        print: resolve(import.meta.dirname, 'impression.html'),
-        help: resolve(import.meta.dirname, 'aide.html'),
-        midiTest: resolve(import.meta.dirname, 'midi-test.html'),
-        training: resolve(import.meta.dirname, 'entrainement.html'),
-        reading: resolve(import.meta.dirname, 'lecture.html'),
-        practice: resolve(import.meta.dirname, 'pratique.html'),
-        scales: resolve(import.meta.dirname, 'gammes.html'),
-        ear: resolve(import.meta.dirname, 'oreille.html'),
-      },
-    },
   },
   plugins: [
     VitePWA({
@@ -61,8 +42,8 @@ export default defineConfig({
       workbox: {
         // Partitions d'exemple comprises, pour qu'elles s'ouvrent hors connexion.
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,musicxml}'],
-        // partition.html?id=… : servie hors connexion par la page en cache, quel que soit l'identifiant.
-        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^id$/],
+        // Toutes les vues sont la même page, index.html : servie hors connexion quels que soient ces paramètres.
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^vue$/, /^id$/, /^accueil$/],
       },
       includeAssets: ['icon.svg'],
       manifest: {

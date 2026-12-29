@@ -1,7 +1,7 @@
-import '../styles/index.css';
 import { homeLink, icon, labelled } from '../ui/icons';
 import { MidiInput, MidiUnavailableError, englishNoteName, frenchNoteName, type MidiEvent } from '../midi/midi';
-import { $, appRoot, base } from '../ui/dom';
+import { $, appRoot } from '../ui/dom';
+import { urlOf } from '../views';
 
 const MAX_LOG_LINES = 50;
 
@@ -13,8 +13,8 @@ app.innerHTML = `
     <h1>pianoApp — test MIDI</h1>
     <button id="connect" type="button">Connecter le piano</button>
     <span class="separator"></span>
-    <a class="button icon-button" href="${base}entrainement.html" ${labelled('Accords', 'Entraînement aux accords')}>${icon('chords')}</a>
-    <a class="button icon-button" href="${base}aide.html#depannage" ${labelled('Aide', 'Aide : en cas de souci avec le piano')}>${icon('help')}</a>
+    <a class="button icon-button" href="${urlOf('entrainement')}" ${labelled('Accords', 'Entraînement aux accords')}>${icon('chords')}</a>
+    <a class="button icon-button" href="${urlOf('aide', { hash: 'depannage' })}" ${labelled('Aide', 'Aide : en cas de souci avec le piano')}>${icon('help')}</a>
   </header>
   <p id="status" class="status" role="status">
     Branche le piano (prise USB TO HOST) puis appuie sur « Connecter le piano ».

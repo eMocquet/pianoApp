@@ -1,4 +1,3 @@
-import '../styles/index.css';
 import { homeLink, icon, type IconName } from '../ui/icons';
 import { frenchNoteName } from '../midi/midi';
 import { COMMANDS, DEFAULT_COMMAND_KEY, keyFor, savedCommandKey } from '../midi/piano-commands';
@@ -6,7 +5,7 @@ import { commandKeyboardSvg } from '../ui/command-keyboard';
 import { appRoot, base } from '../ui/dom';
 
 /**
- * Aide de l'app (aide.html) : mode d'emploi de chaque écran, des imports et exports, des raccourcis clavier et des
+ * Aide de l'app (?vue=aide) : mode d'emploi de chaque écran, des imports et exports, des raccourcis clavier et des
  * touches de commande du piano. Le tableau des touches de commande est tiré du code, pour rester juste.
  */
 

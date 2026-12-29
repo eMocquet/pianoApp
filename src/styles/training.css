@@ -71,7 +71,7 @@
   height: auto;
   transform: none !important;
 }
-/* Gammes et arpèges (gammes.html) : réglages, aperçu de la partition, boutons pour la travailler. */
+/* Gammes et arpèges (?vue=gammes) : réglages, aperçu de la partition, boutons pour la travailler. */
 .scale-preview h2 {
   font-size: 1.15rem;
 }
@@ -95,7 +95,7 @@
   border-color: var(--ink);
   color: #fff;
 }
-/* Écoute et répète (oreille.html) : une pastille par note de la phrase, nom montré une fois retrouvée. */
+/* Écoute et répète (?vue=oreille) : une pastille par note de la phrase, nom montré une fois retrouvée. */
 .ear-dots {
   display: flex;
   flex-wrap: wrap;

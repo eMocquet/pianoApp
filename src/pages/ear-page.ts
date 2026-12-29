@@ -1,4 +1,3 @@
-import '../styles/index.css';
 import { trackPractice } from '../storage/practice-log';
 import { homeLink, icon, labelled } from '../ui/icons';
 import { MidiInput, frenchNoteName } from '../midi/midi';
@@ -20,7 +19,8 @@ import {
 } from '../learning/ear';
 import { pupilStorage } from '../storage/pupils';
 import { setupPianoButton } from '../ui/piano-button';
-import { $, appRoot, base } from '../ui/dom';
+import { $, appRoot } from '../ui/dom';
+import { urlOf } from '../views';
 
 const app = appRoot();
 
@@ -34,7 +34,7 @@ app.innerHTML = `
     <button id="reveal" type="button" disabled title="Montrer la phrase sur la portée (la phrase ne compte pas comme trouvée du premier coup)">Montrer</button>
     <button id="skip" type="button" disabled title="Autre phrase">Passer</button>
     <span class="separator"></span>
-    <a class="button icon-button" href="${base}aide.html#oreille" ${labelled('Aide')}>${icon('help')}</a>
+    <a class="button icon-button" href="${urlOf('aide', { hash: 'oreille' })}" ${labelled('Aide')}>${icon('help')}</a>
   </header>
   <p id="status" class="status" role="status">L'app joue une courte phrase : rejoue-la au piano, note après note. Une fausse note fait reprendre au début.</p>
   <main class="panel training">

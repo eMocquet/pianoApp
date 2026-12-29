@@ -2,6 +2,7 @@ import { DIFFICULTIES, DIFFICULTY_LABELS, stars } from '../../storage/score-entr
 import { SCORE_EXTENSIONS } from '../../storage/library';
 import { base } from '../../ui/dom';
 import { icon, labelled } from '../../ui/icons';
+import { urlOf } from '../../views';
 
 /** Armures de 7 bémols à 7 dièses, nommées en majeur et en mineur relatif. */
 function keyOptions(): string {
@@ -44,13 +45,13 @@ export const libraryTemplate = () => `
       </label>
       <button id="storage-open" type="button" class="icon-button" ${labelled('Stockage', "Stockage : garder la bibliothèque dans un dossier de l'appareil, en vrais fichiers")}>${icon('storage')}</button>
       <span class="separator"></span>
-      <a class="button icon-button" href="${base}entrainement.html" ${labelled('Accords', 'Entraînement aux accords')}>${icon('chords')}</a>
-      <a class="button icon-button" href="${base}lecture.html" ${labelled('Lecture de notes', 'Entraînement à la lecture de notes : une note sur la portée, à trouver au piano')}>${icon('reading')}</a>
-      <a class="button icon-button" href="${base}gammes.html" ${labelled('Gammes et arpèges', 'Gammes et arpèges : exercice généré dans toutes les tonalités, avec les doigtés')}>${icon('scales')}</a>
-      <a class="button icon-button" href="${base}oreille.html" ${labelled('Écoute et répète', 'Écoute et répète : l’app joue une courte phrase, tu la rejoues d’oreille')}>${icon('ear')}</a>
-      <a class="button icon-button" href="${base}pratique.html" ${labelled('Suivi de pratique', 'Suivi de pratique : temps joué par jour, jours d’affilée, progression par partition')}>${icon('stats')}</a>
-      <a class="button icon-button" href="${base}midi-test.html" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
-      <a class="button icon-button" href="${base}aide.html" ${labelled('Aide', "Aide : écrans, imports, sauvegarde, raccourcis, touches de commande (?)")}>${icon('help')}</a>
+      <a class="button icon-button" href="${urlOf('entrainement')}" ${labelled('Accords', 'Entraînement aux accords')}>${icon('chords')}</a>
+      <a class="button icon-button" href="${urlOf('lecture')}" ${labelled('Lecture de notes', 'Entraînement à la lecture de notes : une note sur la portée, à trouver au piano')}>${icon('reading')}</a>
+      <a class="button icon-button" href="${urlOf('gammes')}" ${labelled('Gammes et arpèges', 'Gammes et arpèges : exercice généré dans toutes les tonalités, avec les doigtés')}>${icon('scales')}</a>
+      <a class="button icon-button" href="${urlOf('oreille')}" ${labelled('Écoute et répète', 'Écoute et répète : l’app joue une courte phrase, tu la rejoues d’oreille')}>${icon('ear')}</a>
+      <a class="button icon-button" href="${urlOf('pratique')}" ${labelled('Suivi de pratique', 'Suivi de pratique : temps joué par jour, jours d’affilée, progression par partition')}>${icon('stats')}</a>
+      <a class="button icon-button" href="${urlOf('midi-test')}" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
+      <a class="button icon-button" href="${urlOf('aide')}" ${labelled('Aide', "Aide : écrans, imports, sauvegarde, raccourcis, touches de commande (?)")}>${icon('help')}</a>
     </header>
     <nav class="shelf-tabs" role="tablist" aria-label="Bibliothèques">
       <button id="shelf-morceaux" type="button" role="tab" data-shelf="morceaux" title="Vrais morceaux : partitions importées ou saisies">Morceaux <span class="shelf-count"></span></button>

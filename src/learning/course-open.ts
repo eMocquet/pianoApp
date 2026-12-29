@@ -3,10 +3,11 @@ import { importScore, saveExerciseScore, updateScore } from '../storage/library'
 import { pupilStorage } from '../storage/pupils';
 import { base } from '../ui/dom';
 import type { ScoreEntry } from '../storage/score-entry';
+import { urlOf } from '../views';
 
 /** Ouverture d'un exercice du parcours : sa fiche est créée au besoin, puis l'écran Partition s'ouvre en mesure. */
 
-export const scoreUrl = (id: string) => `${base}partition.html?id=${encodeURIComponent(id)}`;
+export const scoreUrl = (id: string) => urlOf('partition', { id });
 
 /** Fiche de l'exercice : celle de la bibliothèque, réécrite au tempo visé pour un exercice généré, ou créée. */
 async function entryOf({ step, entry }: StepProgress, difficulty: LevelProgress['level']['difficulty']): Promise<ScoreEntry> {

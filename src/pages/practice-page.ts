@@ -1,4 +1,3 @@
-import '../styles/index.css';
 import { homeLink, icon, labelled } from '../ui/icons';
 import { listScores } from '../storage/library';
 import {
@@ -11,11 +10,12 @@ import {
   totalsByScore,
   type PracticeLog,
 } from '../storage/practice-log';
-import { $, appRoot, base } from '../ui/dom';
+import { $, appRoot } from '../ui/dom';
 import type { ScoreEntry, ScoreResult } from '../storage/score-entry';
+import { urlOf } from '../views';
 
 /**
- * Suivi de pratique (pratique.html) : temps joué par jour, jours d'affilée, et progression de chaque partition
+ * Suivi de pratique (?vue=pratique) : temps joué par jour, jours d'affilée, et progression de chaque partition
  * (justesse de ses passages enregistrés). Graphiques en SVG faits ici, avec infobulles et tableau des chiffres.
  */
 
@@ -29,7 +29,7 @@ app.innerHTML = `
     ${homeLink()}
     <h1>Suivi de pratique</h1>
     <span class="separator"></span>
-    <a class="button icon-button" href="${base}aide.html#pratique" ${labelled('Aide')}>${icon('help')}</a>
+    <a class="button icon-button" href="${urlOf('aide', { hash: 'pratique' })}" ${labelled('Aide')}>${icon('help')}</a>
   </header>
   <main class="panel practice-stats viz-root">
     <section class="stat-tiles" id="tiles"></section>
