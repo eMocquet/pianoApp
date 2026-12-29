@@ -222,8 +222,10 @@ export function midiToMusicXml(
   const keyName = `${(minor ? KEY_NAMES_MINOR : KEY_NAMES_MAJOR)[fifths + 7]} ${minor ? 'mineur' : 'majeur'}`;
   remarks.push(key ? `Armure de ${keyName} lue dans le fichier.` : 'Armure absente du fichier : do majeur par défaut (altérations écrites note par note).');
 
-  // Tempo : celui du début ; les changements ne sont pas suivis.
-  const firstTempo = file.tempos.find((tempo) => tempo.tick === 0) ?? file.tempos[0];
+  // Tempo : celui en vigueur à la première note (un fichier peut en poser deux au même instant : le dernier compte) ;
+  // les changements ne sont pas suivis.
+  const firstNote = Math.min(...tracks.flatMap((track) => track.notes.map((note) => note.start)));
+  const firstTempo = file.tempos.filter((tempo) => tempo.tick <= firstNote).pop() ?? file.tempos[0];
   const bpm = Math.round(firstTempo?.bpm ?? 120);
   remarks.push(firstTempo ? `Tempo ♩ = ${bpm} lu dans le fichier.` : 'Tempo absent du fichier : ♩ = 120 par défaut.');
   if (new Set(file.tempos.map((tempo) => Math.round(tempo.bpm))).size > 1) {

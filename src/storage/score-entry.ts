@@ -136,6 +136,8 @@ export interface ScoreEntry {
   model?: ScoreModel;
   /** Conversion MIDI : ce qui a été lu, deviné ou perdu (montré à l'import et dans « Modifier »). */
   conversionNotes?: string[];
+  /** Conversion MIDI : version de la conversion qui a fait la partition (absente : la première). */
+  converter?: number;
   /** Conversion MIDI : le fichier MIDI d'origine, en base64 (pour reconvertir, avec une autre levée par exemple). */
   midiData?: string;
   /** Conversion MIDI : levée réglée à la main, en doubles croches (0 ou absent : pas de levée). */

@@ -267,6 +267,7 @@ export async function setMidiOptions(id: string, options: MidiOptions, keepPlace
     if (options.time !== undefined) current.timeSignature = options.time ?? undefined;
     current.conversionNotes = result.remarks;
     current.quality = result.quality;
+    current.converter = CONVERTER_VERSION;
     current.measures = result.measures;
     current.size = data.size;
     current.fileStamp = newStamp();
@@ -345,23 +346,33 @@ export async function rateOldConversions(entries: ScoreEntry[]): Promise<number>
   return count;
 }
 
+/** Version de la conversion MIDI : à augmenter quand elle change, pour reprendre les partitions déjà converties. */
+const CONVERTER_VERSION = 2; // 2 : triolets, tempo en vigueur à la première note
+
 /**
- * Reprend les partitions converties avant la lecture des triolets (MIDI d'origine gardé) : récrites si elles en ont,
- * sinon seule la remarque change. Scores, réglages et curseur sont gardés. Renvoie les titres corrigés.
+ * Reprend une fois les partitions faites par une conversion plus ancienne (MIDI d'origine gardé) : récrites si le
+ * tempo ou les triolets changent. Scores, réglages et curseur sont gardés. Renvoie ce qui a été corrigé.
  */
-export async function correctOldTriplets(entries: ScoreEntry[]): Promise<string[]> {
-  const old = entries.filter((entry) => entry.midiData && entry.conversionNotes?.some((note) => note.startsWith(NO_TRIPLETS)));
+export async function correctOldConversions(entries: ScoreEntry[]): Promise<string[]> {
   const corrected: string[] = [];
-  for (const entry of old) {
+  for (const entry of entries) {
+    if (!entry.midiData || (entry.converter ?? 1) >= CONVERTER_VERSION) continue;
     const result = await convertMidiEntry(entry);
     if (!result) continue;
-    if (result.triplets) {
+    const old = entry.conversionNotes ?? [];
+    const tempo = result.remarks.find((note) => note.startsWith('Tempo '));
+    const changes = [
+      result.triplets && old.some((note) => note.startsWith(NO_TRIPLETS)) ? 'triolets' : '',
+      tempo && old.some((note) => note.startsWith('Tempo ')) && !old.includes(tempo) ? 'tempo' : '',
+    ].filter(Boolean);
+    if (changes.length) {
       await setMidiOptions(entry.id, {}, true);
-      corrected.push(entry.title);
+      corrected.push(`${entry.title} (${changes.join(', ')})`);
     } else {
-      const remark = result.remarks.find((note) => note.startsWith('Rythme'))!;
+      const rhythm = result.remarks.find((note) => note.startsWith('Rythme'))!;
       await updateScore(entry.id, (saved) => {
-        saved.conversionNotes = saved.conversionNotes?.map((note) => (note.startsWith(NO_TRIPLETS) ? remark : note));
+        saved.conversionNotes = saved.conversionNotes?.map((note) => (note.startsWith(NO_TRIPLETS) ? rhythm : note));
+        saved.converter = CONVERTER_VERSION;
       });
     }
   }
@@ -458,6 +469,7 @@ export async function importScore(file: File, difficulty?: Difficulty, shelf?: S
     fileName: file.name,
     source: conversion ? 'midi' : 'musicxml',
     conversionNotes: remarks,
+    converter: midiData ? CONVERTER_VERSION : undefined,
     quality: conversion?.quality,
     midiData,
     size: data.size,

@@ -2,7 +2,7 @@ import {
   isScoreFile,
   updateScores,
   convertMidiEntry,
-  correctOldTriplets,
+  correctOldConversions,
   deleteScore,
   setMidiOptions,
   importScore,
@@ -459,9 +459,9 @@ async function refresh(): Promise<void> {
   entries = await listScores();
   // Conversions faites avant la note de fiabilité : calculée une fois, depuis le MIDI d'origine.
   if (await rateOldConversions(entries)) entries = await listScores();
-  // Conversions faites avant la lecture des triolets : reprises une fois, et dites.
-  const corrected = await correctOldTriplets(entries);
-  if (corrected.length) showMessage(`Triolets corrigés dans ${plural(corrected.length, 'partition')} : ${corrected.join(', ')}.`);
+  // Conversions d'une version plus ancienne : reprises une fois, et dites.
+  const corrected = await correctOldConversions(entries);
+  if (corrected.length) showMessage(`Conversion MIDI corrigée : ${corrected.join(', ')}.`);
   entries = await listScores();
   fillSuggestions();
   routinePanel.render(entries);
