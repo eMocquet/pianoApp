@@ -8,7 +8,14 @@
   line-height: 1.5;
 }
 .help section {
-  scroll-margin-top: 1rem;
+  scroll-margin-top: 5rem; /* titre visé sous la barre du haut, pas derrière */
+}
+.help h3[id] {
+  scroll-margin-top: 5rem;
+}
+/* Place laissée sous la dernière section : elle peut monter en haut de l'écran comme les autres. */
+.help section:last-child {
+  min-height: calc(100vh - 6rem);
 }
 .help h2 {
   margin: 2rem 0 0.5rem;
@@ -30,6 +37,65 @@
   background: var(--line-soft);
   color: var(--ink);
   text-decoration: none;
+}
+.help-toc a[aria-current] {
+  background: var(--accent-green);
+  color: #fff;
+}
+/*
+ * Tablette et PC : sommaire en panneau, collé au bord et sur toute la hauteur sous la barre du haut ; le texte prend
+ * le reste, avec une marge qui grandit avec l'écran. Plus étroit, le sommaire reste en pastilles au-dessus du texte.
+ */
+@media (min-width: 700px) {
+  .help {
+    --bar: 3.75rem; /* hauteur de la barre du haut */
+    display: flex;
+    max-width: none;
+    padding: 0;
+  }
+  .help-content {
+    flex: 1;
+    min-width: 0;
+    max-width: 90rem; /* très grand écran : au-delà, les lignes seraient trop longues à lire */
+    padding: 0 clamp(1.5rem, 4vw, 5rem) 3rem;
+  }
+  .help-toc {
+    position: sticky;
+    top: var(--bar);
+    flex: 0 0 clamp(13rem, 20vw, 18rem);
+    flex-flow: column nowrap;
+    gap: 0;
+    align-self: flex-start;
+    box-sizing: border-box;
+    height: calc(100vh - var(--bar));
+    height: calc(100dvh - var(--bar)); /* sans la barre d'adresse de Chrome sur la tablette */
+    margin: 0;
+    padding: 0.5rem 0;
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+    background: #fff;
+  }
+  /* Les liens se partagent la hauteur, sans trop s'écarter ; sur un écran bas, le panneau défile. */
+  .help-toc a {
+    display: flex;
+    flex: 1 0 auto;
+    align-items: center;
+    max-height: 3.25rem;
+    padding: 0.4rem 1rem;
+    border-left: 4px solid transparent;
+    border-radius: 0;
+    background: none;
+    line-height: 1.25;
+  }
+  .help-toc a:hover {
+    background: var(--line-soft);
+  }
+  .help-toc a[aria-current] {
+    border-color: var(--accent-green);
+    background: var(--accent-green-bg);
+    color: var(--accent-green);
+    font-weight: 600;
+  }
 }
 .help-table {
   width: 100%;

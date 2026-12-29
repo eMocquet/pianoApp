@@ -53,7 +53,7 @@ app.innerHTML = `
       <a href="#pratique">Suivi de pratique</a>
       <a href="#depannage">En cas de souci</a>
     </nav>
-
+    <div class="help-content">
     <section id="demarrer">
       <h2>Démarrer</h2>
       <p>À sa première visite, chaque élève trouve en haut de la Bibliothèque un accueil en trois étapes : connecter le piano, essayer une touche, jouer le premier exercice. Il disparaît dès que l'élève a joué, ou avec « Passer l'accueil ». <a href="${base}?accueil">Revoir l'accueil</a></p>
@@ -359,5 +359,27 @@ app.innerHTML = `
         <li><strong>Bibliothèque vide après une mise à jour de Chrome</strong> : ${ic('storage', 'Stockage')} › relier le dossier, ou ${ic('restore', 'Restaurer')} avec la dernière sauvegarde.</li>
       </ul>
     </section>
+    </div>
   </main>
 `;
+
+// Sommaire : la section en cours de lecture est mise en valeur, la dernière dont le titre a passé le haut de l'écran.
+const toc = document.querySelector<HTMLElement>('.help-toc')!;
+const links = [...toc.querySelectorAll('a')];
+const sections = links.map((link) => document.getElementById(link.hash.slice(1))!);
+/** Hauteur sous laquelle un titre compte comme atteint : la barre du haut et un peu de marge. */
+const READING_LINE = 120;
+let current: HTMLAnchorElement | undefined;
+function markCurrent(): void {
+  const passed = sections.findLastIndex((section) => section.getBoundingClientRect().top <= READING_LINE);
+  const link = links[Math.max(passed, 0)];
+  if (link === current) return;
+  current?.removeAttribute('aria-current');
+  link.setAttribute('aria-current', 'true');
+  current = link;
+  // Sommaire plus haut que l'écran : il suit, sans faire bouger la page.
+  toc.scrollTop += link.getBoundingClientRect().top - toc.getBoundingClientRect().top - (toc.clientHeight - link.offsetHeight) / 2;
+}
+document.addEventListener('scroll', markCurrent, { passive: true });
+window.addEventListener('resize', markCurrent);
+markCurrent();
