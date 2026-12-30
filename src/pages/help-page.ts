@@ -3,6 +3,7 @@ import { frenchNoteName } from '../midi/midi';
 import { COMMANDS, DEFAULT_COMMAND_KEY, keyFor, savedCommandKey } from '../midi/piano-commands';
 import { commandKeyboardSvg } from '../ui/command-keyboard';
 import { appRoot, base } from '../ui/dom';
+import { glossaryHtml, setupGlossary } from './help-glossary';
 
 /**
  * Aide de l'app (?vue=aide) : mode d'emploi de chaque écran, des imports et exports, des raccourcis clavier et des
@@ -47,6 +48,7 @@ app.innerHTML = `
       <a href="#pdf">PDF et impression</a>
       <a href="#accords">Entraînement aux accords</a>
       <a href="#lecture">Lecture de notes</a>
+      <a href="#glossaire">Glossaire des notes et signes</a>
       <a href="#gammes">Gammes et arpèges</a>
       <a href="#oreille">Écoute et répète</a>
       <a href="#eleves">Élèves</a>
@@ -64,6 +66,7 @@ app.innerHTML = `
         <li><strong>Ajouter des partitions</strong> : ${ic('importFile', 'Importer')} ou ${ic('importFolder', 'Importer un dossier')} dans la Bibliothèque (voir <a href="#import">Importer</a>).</li>
         <li><strong>Relier un dossier de l'appareil</strong> (${ic('storage', 'Stockage')}) pour ne pas dépendre de la mémoire du navigateur (voir <a href="#stockage">Stockage</a>).</li>
       </ol>
+      <p>Une partition te semble pleine de signes inconnus ? Voir le <a href="#glossaire">glossaire des notes et des signes</a>.</p>
     </section>
 
     <section id="bibliotheque">
@@ -309,7 +312,10 @@ app.innerHTML = `
         <li><strong>N'importe quelle octave</strong> : pour débuter, un do joué à n'importe quelle hauteur compte pour un do. Sinon, il faut la bonne touche (do4 = do central).</li>
         <li><strong>Afficher le nom</strong> : donne la réponse, nom et touche.</li>
       </ul>
+      <p>Le nom de chaque note sur les deux portées est dans le <a href="#glossaire-portee">glossaire</a>.</p>
     </section>
+
+    ${glossaryHtml()}
 
     <section id="gammes">
       <h2>Gammes et arpèges</h2>
@@ -365,6 +371,8 @@ app.innerHTML = `
     </div>
   </main>
 `;
+
+setupGlossary(app);
 
 // Sommaire : la section en cours de lecture est mise en valeur, la dernière dont le titre a passé le haut de l'écran.
 const toc = document.querySelector<HTMLElement>('.help-toc')!;
