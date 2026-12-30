@@ -1,4 +1,4 @@
-import { OpenSheetMusicDisplay, PointF2D, type GraphicalNote, type GraphicalVoiceEntry, type Note } from 'opensheetmusicdisplay';
+import { ArpeggioType, OpenSheetMusicDisplay, PointF2D, type GraphicalNote, type GraphicalVoiceEntry, type Note } from 'opensheetmusicdisplay';
 import { DynamicsMap, levelFromName, type DynamicMark, type DynamicTarget, type Hairpin } from './dynamics';
 import { isOnPiano } from '../ui/keyboard';
 
@@ -95,6 +95,17 @@ export interface StepNote {
   note: Note;
   /** Durée à faire sonner, en rondes (1 = ronde, 0,25 = noire), notes liées comprises. */
   durationWhole: number;
+  /** Note d'un accord arpégé : son rang dans l'ordre de jeu, sur `count` notes ; `shortestWhole` : la plus brève. */
+  roll?: { rank: number; count: number; shortestWhole: number };
+}
+
+/** Place d'une note dans son arpège (du grave à l'aigu, ou l'inverse si le signe le dit) ; rien sans arpège. */
+function rollOf(note: Note): StepNote['roll'] {
+  const arpeggio = note.Arpeggio;
+  if (!arpeggio || arpeggio.notes.length < 2) return undefined;
+  const down = arpeggio.type === ArpeggioType.ROLL_DOWN;
+  const order = [...arpeggio.notes].sort((a, b) => (a.halfTone - b.halfTone) * (down ? -1 : 1));
+  return { rank: order.indexOf(note), count: order.length, shortestWhole: Math.min(...order.map(soundingLength)) };
 }
 
 /** Durée d'une note en rondes ; une note qui commence une liaison de durée dure jusqu'au bout de la liaison. */
@@ -510,6 +521,7 @@ export class ScoreView {
         hand: handOf(graphicalNote.sourceNote),
         note: graphicalNote.sourceNote,
         durationWhole: soundingLength(graphicalNote.sourceNote),
+        roll: rollOf(graphicalNote.sourceNote),
       }));
   }
 

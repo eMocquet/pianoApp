@@ -16,6 +16,8 @@ export interface SoundOutput {
 /** Le vrai son du piano : les notes lui sont renvoyées par sa prise MIDI. */
 export class PianoSound implements SoundOutput {
   private readonly sounding = new Set<number>();
+  /** Notes déjà envoyées au piano pour un instant à venir (arpège, avance de la lecture) : numéro → instant. */
+  private readonly upcoming = new Map<number, number>();
 
   constructor(private readonly midi: MidiInput) {}
 
@@ -26,6 +28,9 @@ export class PianoSound implements SoundOutput {
   noteOn(midi: number, velocity: number, at: number): void {
     this.midi.send([0x90, midi, velocity], at);
     this.sounding.add(midi);
+    const now = performance.now();
+    for (const [note, start] of this.upcoming) if (start < now) this.upcoming.delete(note);
+    this.upcoming.set(midi, at);
   }
 
   noteOff(midi: number, at: number): void {
@@ -42,7 +47,10 @@ export class PianoSound implements SoundOutput {
     for (const midi of this.sounding) this.midi.send([0x80, midi, 0], now);
     this.sounding.clear();
     this.midi.send([0xb0, 64, 0], now); // pédale relevée (réécoute arrêtée pédale enfoncée)
-    this.midi.send([0xb0, 123, 0], now); // « All Notes Off », au cas où des notes programmées resteraient
+    this.midi.send([0xb0, 123, 0], now); // « All Notes Off » : aussi celles dont la fin est programmée plus tard
+    // Un envoi programmé ne s'annule pas : la note est relâchée aussitôt jouée.
+    for (const [midi, start] of this.upcoming) if (start >= now) this.midi.send([0x80, midi, 0], start + 1);
+    this.upcoming.clear();
   }
 }
 

@@ -338,7 +338,7 @@ export function midiToMusicXml(
       `${fastBeats ? `, et à des valeurs plus rapides (triples croches, quintolets…) sur ${fastBeats} temps` : ''}.`,
   );
   if (rolled.count) {
-    remarks.push(`Accords arpégés : ${rolled.count}, écrits en accords avec le signe d'arpège (joués plaqués par l'app).`);
+    remarks.push(`Accords arpégés : ${rolled.count}, écrits en accords avec le signe d'arpège.`);
   }
   if (total > 0 && offGrid / total > 0.1) {
     remarks.push(

@@ -18,7 +18,17 @@ const VELOCITY = 80;
 /** Petit silence avant la note suivante, pour que deux notes identiques successives se détachent. */
 const RELEASE_GAP = 0.94;
 
-/** Fait sonner des notes de la partition à l'instant `at` ; renvoie les notes avec leurs instants de début et de fin. */
+/** Arpège : écart entre deux notes (en ms), et part de la durée de l'accord qu'il occupe au plus (accords brefs). */
+const ROLL_GAP_MS = 50;
+const ROLL_SHARE = 0.4;
+
+/** Retard d'une note sur son accord : l'arpège commence sur le temps et s'égrène ensuite. */
+function rollDelay({ roll }: StepNote, msPerWhole: number): number {
+  if (!roll) return 0;
+  return roll.rank * Math.min(ROLL_GAP_MS, (roll.shortestWhole * msPerWhole * ROLL_SHARE) / (roll.count - 1));
+}
+
+/** Fait sonner des notes de la partition à l'instant `at` (accords arpégés égrenés) ; renvoie les notes avec leurs instants de début et de fin. */
 export function playNotes(
   sound: SoundOutput,
   notes: StepNote[],
@@ -28,9 +38,10 @@ export function playNotes(
 ): { midi: number; start: number; end: number }[] {
   return notes.map((note) => {
     const end = at + note.durationWhole * msPerWhole * RELEASE_GAP;
-    sound.noteOn(note.midi, velocity, at);
+    const start = at + rollDelay(note, msPerWhole);
+    sound.noteOn(note.midi, velocity, start);
     sound.noteOff(note.midi, end);
-    return { midi: note.midi, start: at, end };
+    return { midi: note.midi, start, end };
   });
 }
 
