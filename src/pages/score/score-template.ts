@@ -106,6 +106,7 @@ export const scoreTemplate = () => `
     <button id="study-quit" type="button" title="Quitter le parcours d'étude">Quitter</button>
   </div>
   <div id="routine-bar" hidden></div>
+  <div id="session-panel" class="session-panel" role="group" aria-labelledby="session-title" hidden></div>
   <div id="exercise-bar" class="exercise-bar" hidden>
     <span id="exercise-modes" class="exercise-modes" role="group" aria-label="Mode de l'exercice">
       <button id="mode-attente" type="button">${icon('target')}Mode attente</button>
@@ -113,6 +114,7 @@ export const scoreTemplate = () => `
     </span>
     <button id="exercise-connect" type="button" class="primary">${icon('plug')}<span>Connecter le piano</span></button>
     <button id="exercise-go" type="button" class="primary">${icon('play')}<span id="exercise-go-text">Commencer</span></button>
+    <button id="exercise-prepare" type="button" title="Choisir pas à pas : but, passage, main, tempo">${icon('settings')}Préparer</button>
     <button id="exercise-restart" type="button">${icon('first')}Depuis le début</button>
     <button id="exercise-pause" type="button">${icon('pause')}<span id="exercise-pause-text">Pause</span></button>
     <span id="exercise-hint" class="exercise-hint"></span>

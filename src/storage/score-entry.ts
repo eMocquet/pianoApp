@@ -1,3 +1,4 @@
+import type { SessionPlan } from '../exercise/session-plan';
 import type { ConversionQuality, TimeSignature } from '../midi/midi-to-musicxml';
 import type { MyHands } from '../score/player';
 import type { ScoreModel } from '../score/score-model';
@@ -29,6 +30,8 @@ export interface ScoreSettings {
   myHands?: MyHands;
   /** Parcours d'étude en cours sur un passage (repris à la réouverture). */
   study?: StudyState;
+  /** Dernière séance préparée (« Préparer »), reproposée telle quelle. */
+  plan?: SessionPlan;
 }
 
 /** Exercice d'où vient un score : mode attente (par défaut, scores plus anciens compris) ou « en mesure ». */

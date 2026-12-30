@@ -202,6 +202,8 @@ export class ScoreView {
   private handColors = false;
   /** Boucle sur un passage : mesures de `from` à `to` (numérotées à partir de 1), bornes comprises. */
   private loopRange?: { from: number; to: number };
+  /** Passage montré avant d'être choisi, à la place de la boucle. */
+  private previewRange?: { from: number; to: number };
   /** Notes surlignées (saisie) : main et intervalle de temps, en rondes. */
   private selection?: { hand: Hand; from: number; to: number };
   /** Nuances de la partition chargée, lues au premier besoin. */
@@ -417,16 +419,29 @@ export class ScoreView {
     if (this.loaded) this.drawLoopZone();
   }
 
+  /** Surligne un passage sans le mettre en boucle ; sans argument, la boucle (s'il y en a une) revient. */
+  preview(range: { from: number; to: number } | undefined): void {
+    if (range?.from === this.previewRange?.from && range?.to === this.previewRange?.to) return;
+    this.previewRange = range;
+    if (this.loaded) this.drawLoopZone();
+  }
+
+  /** Numéro imprimé de la mesure de rang `index` dans le fichier. */
+  measureNumber(index: number): number {
+    return this.measureNumbers[index];
+  }
+
   /** Surligne les mesures de la boucle, derrière la partition : un cadre par ligne de partition (système), toutes portées comprises. */
   private drawLoopZone(): void {
     for (const zone of this.container.querySelectorAll('.loop-zone')) zone.remove();
-    if (!this.loopRange || !this.osmd.GraphicSheet) return;
+    const range = this.previewRange ?? this.loopRange;
+    if (!range || !this.osmd.GraphicSheet) return;
     const measures = this.osmd.GraphicSheet.MeasureList;
     // Cadres des mesures de la boucle, regroupés par système (une boucle peut s'étendre sur plusieurs lignes).
     const systems = new Map<unknown, { svg: SVGSVGElement; boxes: DOMRect[] }>();
     const numbers = this.measureNumbers;
     for (let index = 0; index < measures.length; index++) {
-      if (numbers[index] < this.loopRange.from || numbers[index] > this.loopRange.to) continue;
+      if (numbers[index] < range.from || numbers[index] > range.to) continue;
       for (const measure of measures[index] ?? []) {
         const group = measure?.getSVGGElement?.();
         const svg = group?.ownerSVGElement;

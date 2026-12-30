@@ -187,6 +187,7 @@ app.innerHTML = `
     <section id="exercices">
       <h2>Exercices</h2>
       <p>La ligne sous la barre dit toujours quoi faire : connecter le piano, choisir le mode, <strong>Commencer</strong>.</p>
+      <p><strong>Préparer</strong> te guide question par question : que veux-tu faire (découvrir, apprendre un passage, jouer en mesure, écouter), quel passage, quelle main, quel tempo. Pour choisir un passage, touche sa première puis sa dernière mesure sur la partition. Un résumé s'affiche à la fin : touche un élément pour le changer, puis <strong>C'est parti</strong>. La fois suivante, il s'ouvre directement sur ce résumé. Rien ne change tant que tu n'as pas lancé.</p>
       <ul>
         <li><strong>Changer de mode</strong> : toucher l'autre mode, même en jouant. L'exercice continue dans ce mode, au début de la mesure où tu en es.</li>
         <li><strong>Pause</strong>, puis <strong>Reprendre mesure 12</strong> ou <strong>Depuis le début</strong>. En mode attente, les compteurs continuent si le curseur n'a pas bougé ; en mesure, on repart du début de la mesure après un décompte.</li>

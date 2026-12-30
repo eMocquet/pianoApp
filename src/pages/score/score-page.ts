@@ -21,6 +21,8 @@ import {
   studyPass,
   type StudyState,
 } from '../../exercise/study-path';
+import type { SessionPlan } from '../../exercise/session-plan';
+import { SessionPanel } from './session-panel';
 import { activeStep, showRoutineBar } from '../../learning/routine-session';
 import { courseStepOf, meetsGoal, missingForGoal } from '../../learning/course';
 import { ScoreView, type NoteNames } from '../../score/score-view';
@@ -633,11 +635,11 @@ async function runStudyStep(entering: boolean): Promise<void> {
   showStudy();
 }
 
-async function startStudyFlow(): Promise<void> {
+async function startStudyFlow(chosen?: { from: number; to: number }): Promise<void> {
   closeMenu();
   if (study) return runStudyStep(false);
   const { last } = view.measureRange;
-  const range = view.loop ?? { from: view.currentMeasure, to: Math.min(view.currentMeasure + 3, last) };
+  const range = chosen ?? view.loop ?? { from: view.currentMeasure, to: Math.min(view.currentMeasure + 3, last) };
   study = startStudy(range.from, range.to, Number(ladderTarget.value), player.myHands);
   showToast(`Parcours d'étude, mesures ${range.from}–${range.to} : étape 1, ${STUDY_STEPS[0].label}`, 3500);
   await runStudyStep(true);
@@ -912,13 +914,54 @@ async function startHere(mode: ExerciseMode): Promise<void> {
   await startExercise(mode, !nothingToResume());
 }
 
+// « Préparer » : la séance choisie question par question (but, passage, main, tempo), gardée avec la partition.
+let sessionPlan: SessionPlan | undefined;
+const sessionPanel = new SessionPanel($('session-panel'), {
+  measure: () => view.currentMeasure,
+  bpm: () => view.currentBpm,
+  weakSpot: async () => {
+    const entry = await getScore(scoreId);
+    return entry && weakSpot(entry.results);
+  },
+  pianoReady: () => midi.devices.some((device) => device.connected),
+  connectPiano,
+  preview: (range) => view.preview(range),
+  toggled: () => showStatus(),
+  launch: (plan, range) => void launchSession(plan, range),
+});
+$('exercise-prepare').addEventListener('click', () => void sessionPanel.open(sessionPlan));
+
+async function launchSession(plan: SessionPlan, range: { from: number; to: number } | undefined): Promise<void> {
+  sessionPlan = plan;
+  practice.stop();
+  tempo.stop();
+  player.pause();
+  if (plan.goal === 'apprendre') {
+    const started = startStudyFlow(range);
+    saveSettings();
+    return started;
+  }
+  changeLoop(range);
+  if (plan.passage?.kind === 'tout') view.restart();
+  applyMyHands(plan.goal === 'ecouter' ? 'both' : plan.hands!);
+  if (plan.goal !== 'decouvrir') applyTempo(plan.tempo!);
+  saveSettings(); // tout de suite : l'enregistrement différé attend une pause du jeu
+  if (plan.goal === 'ecouter') {
+    if (range) view.goToMeasure(range.from);
+    player.start(await sounds.prepare());
+  } else {
+    await startExercise(plan.goal === 'mesure' ? 'mesure' : 'attente', !nothingToResume());
+  }
+}
 
 /** Ligne sous la barre : mode en toutes lettres, et ce qu'on peut faire maintenant (connecter, commencer, reprendre, pause). */
 function showExerciseBar(): void {
   const running = exerciseRunning();
   const connected = midi.devices.some((device) => device.connected);
   const ready = connected && !running && !study; // le parcours d'étude a ses propres boutons
-  $('exercise-bar').hidden = !!study && connected && !running && practiceStatus.hidden;
+  if (running || study) sessionPanel.close(); // exercice lancé autrement (barre, touche de commande)
+  $('exercise-bar').hidden = sessionPanel.isOpen || (!!study && connected && !running && practiceStatus.hidden);
+  $('exercise-prepare').hidden = running || !!study;
   $('exercise-modes').hidden = !!study;
   for (const mode of ['attente', 'mesure'] as const) {
     const button = $(`mode-${mode}`);
@@ -974,6 +1017,7 @@ async function openFromLibrary(): Promise<void> {
   if (settings.loop && settings.loop.to <= last) view.setLoop(settings.loop);
   // Un exercice du parcours se joue en entier : il s'ouvre à son début, sauf boucle en cours.
   if (settings.measure !== undefined && settings.measure <= last && (view.loop || !courseStepOf(entry))) view.goToMeasure(settings.measure);
+  sessionPlan = settings.plan;
   // Parcours d'étude en cours : repris en pause, sur son passage.
   if (settings.study && settings.study.to <= last && STUDY_STEPS[settings.study.step]) {
     study = settings.study;
@@ -1028,6 +1072,7 @@ function currentSettings(): ScoreSettings {
     steadyTempo: view.steadyTempo || undefined,
     myHands: player.myHands,
     study,
+    plan: sessionPlan,
   };
 }
 
@@ -1070,6 +1115,7 @@ function showPiano(connected: { name: string }[]): void {
   connectButton.classList.toggle('connected', connected.length > 0);
   connectButton.disabled = connected.length > 0;
   showStatus(); // la source du son peut changer (piano branché ou débranché)
+  sessionPanel.refresh();
 }
 
 /** Lance l'exercice `mode` à la mesure du curseur, en remplaçant l'autre s'il tourne ; le met en pause s'il tourne déjà. */
@@ -1238,6 +1284,7 @@ for (const [id, action] of Object.entries(actions)) $(id).addEventListener('clic
 $('score').addEventListener('click', (event) => {
   const index = view.measureIndexAt(event.clientX, event.clientY);
   if (index === undefined) return;
+  if (sessionPanel.pick(view.measureNumber(index))) return; // borne du passage à préparer
   // Arrêter avant de déplacer : la pause du mode attente retient où il en était, et voit ainsi que le curseur a bougé.
   tempo.stop();
   if (practice.state.active) practice.stop();
@@ -1245,6 +1292,7 @@ $('score').addEventListener('click', (event) => {
   view.goToMeasureIndex(index);
   showToast(`⏸ mesure ${view.currentMeasure}`);
   showStatus();
+  sessionPanel.refresh();
 });
 
 const keys: Record<string, () => void> = {
@@ -1279,6 +1327,7 @@ const keys: Record<string, () => void> = {
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
   if (!menu.hidden) closeMenu();
+  else if (sessionPanel.isOpen) sessionPanel.close();
   else if (document.body.classList.contains('focus-mode')) toggleFocus();
   else return;
   event.preventDefault();

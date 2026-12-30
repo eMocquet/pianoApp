@@ -5,6 +5,7 @@
 .course button,
 .scale-actions button,
 .exercise-bar button,
+.session-panel button,
 .routine-bar button,
 .group-head > button:last-child {
   min-height: 2.75rem; /* cible tactile confortable sur la tablette */
