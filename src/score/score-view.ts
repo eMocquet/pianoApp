@@ -156,6 +156,8 @@ function noteheadsOf(graphicalNotes: GraphicalNote[]): Map<GraphicalNote, Elemen
 /** Noms des notes affichés sous les têtes : aucun, en français (do ré mi) ou en anglais (C D E). */
 export type NoteNames = 'off' | 'fr' | 'en';
 
+/** Distance d'une portée (en interlignes) où un toucher compte encore pour sa mesure : notes très graves ou aiguës. */
+const MEASURE_REACH = 10;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const NAMES_BY_SEMITONE: Record<NoteNames, Record<number, string>> = {
   off: {},
@@ -369,8 +371,12 @@ export class ScoreView {
 
   /** Place le curseur sur la première position de la mesure de numéro `measure`. */
   goToMeasure(measure: number): void {
+    if (this.loaded) this.goToMeasureIndex(this.indexOfMeasure(measure));
+  }
+
+  /** Place le curseur au début de la mesure de rang `index` dans le fichier (la première fois qu'elle est jouée). */
+  goToMeasureIndex(index: number): void {
     if (!this.loaded) return;
-    const index = this.indexOfMeasure(measure);
     const cursor = this.osmd.cursor;
     cursor.reset();
     while (!cursor.Iterator.EndReached && cursor.Iterator.CurrentMeasureIndex < index) cursor.next();
@@ -692,6 +698,33 @@ export class ScoreView {
     }
     if (!nearest?.sourceNote) return undefined;
     return { hand: handOfDrawn(nearest) ?? 'right', time: nearest.sourceNote.getAbsoluteTimestamp().RealValue };
+  }
+
+  /**
+   * Rang dans le fichier de la mesure dessinée sous un point de l'écran ; rien si le point est hors de la partition
+   * (titre, marges).
+   */
+  measureIndexAt(clientX: number, clientY: number): number | undefined {
+    const sheet = this.osmd.GraphicSheet;
+    if (!this.loaded || !sheet) return undefined;
+    const point = sheet.svgToOsmd(sheet.domToSvg(new PointF2D(clientX, clientY)));
+    let nearest: number | undefined;
+    let best = MEASURE_REACH;
+    sheet.MeasureList.forEach((staves, index) => {
+      for (const measure of staves) {
+        const box = measure?.PositionAndShape;
+        if (!box) continue;
+        const { x, y } = box.AbsolutePosition;
+        if (point.x < x || point.x > x + box.Size.width) continue;
+        // Distance aux lignes de la portée (4 interlignes de haut), pour choisir la bonne ligne de la partition.
+        const distance = Math.max(y - point.y, point.y - (y + 4), 0);
+        if (distance < best) {
+          best = distance;
+          nearest = index;
+        }
+      }
+    });
+    return nearest;
   }
 
   /** Surligne les notes et silences d'une main entre deux instants (en rondes) ; sans argument, efface. */

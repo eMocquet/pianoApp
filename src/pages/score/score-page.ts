@@ -1234,6 +1234,19 @@ const actions: Record<string, () => void> = {
 };
 for (const [id, action] of Object.entries(actions)) $(id).addEventListener('click', action);
 
+// Toucher une mesure : le curseur va à son début et tout se met en pause (lecture, exercice), prêt à partir de là.
+$('score').addEventListener('click', (event) => {
+  const index = view.measureIndexAt(event.clientX, event.clientY);
+  if (index === undefined) return;
+  // Arrêter avant de déplacer : la pause du mode attente retient où il en était, et voit ainsi que le curseur a bougé.
+  tempo.stop();
+  if (practice.state.active) practice.stop();
+  player.pause();
+  view.goToMeasureIndex(index);
+  showToast(`⏸ mesure ${view.currentMeasure}`);
+  showStatus();
+});
+
 const keys: Record<string, () => void> = {
   ArrowRight: actions.next,
   ' ': actions.next,

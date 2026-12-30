@@ -190,7 +190,7 @@ app.innerHTML = `
       <ul>
         <li><strong>Changer de mode</strong> : toucher l'autre mode, même en jouant. L'exercice continue dans ce mode, au début de la mesure où tu en es.</li>
         <li><strong>Pause</strong>, puis <strong>Reprendre mesure 12</strong> ou <strong>Depuis le début</strong>. En mode attente, les compteurs continuent si le curseur n'a pas bougé ; en mesure, on repart du début de la mesure après un décompte.</li>
-        <li><strong>Commencer ailleurs</strong> : placer le curseur, l'exercice part de sa mesure.</li>
+        <li><strong>Commencer ailleurs</strong> : toucher une mesure de la partition. Le curseur va à son début et tout se met en pause (lecture ou exercice) ; la lecture et l'exercice partent ensuite de là.</li>
         <li><strong>Score enregistré</strong> : seulement pour un passage joué du début à la fin dans le même mode. Avec une boucle, on repart toujours de son début.</li>
       </ul>
       <h3>Mode attente</h3>
