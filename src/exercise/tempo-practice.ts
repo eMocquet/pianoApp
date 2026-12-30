@@ -12,6 +12,8 @@ import {
   timingWindows,
   type Judgement,
   type TimingStats,
+  rollRoom,
+  type RollRoom,
 } from './timing-judge';
 
 /** Bilan d'un morceau joué en mesure. */
@@ -342,8 +344,13 @@ export class TempoPractice {
     const windows = timingWindows(msPerWhole / 4);
     this.window = windows.window;
     const remaining = new Map<number, Note>();
-    for (const note of step) if (isMine(note.hand, this.myHands)) remaining.set(note.midi, note.note);
-    this.judge.addStep({ time: at, remaining, ...windows, measure });
+    const rolls = new Map<number, RollRoom>();
+    for (const note of step) {
+      if (!isMine(note.hand, this.myHands)) continue;
+      remaining.set(note.midi, note.note);
+      if (note.roll) rolls.set(note.midi, rollRoom(note.roll, note.roll.shortestWhole * msPerWhole, windows.window));
+    }
+    this.judge.addStep({ time: at, remaining, ...windows, measure, rolls });
   }
 
   private handle(event: MidiEvent): void {

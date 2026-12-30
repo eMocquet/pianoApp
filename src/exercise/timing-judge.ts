@@ -16,7 +16,39 @@ export interface JudgedStep<T> {
   window: number;
   /** Mesure du pas (pour les mesures à retravailler). */
   measure: number;
+  /** Notes d'un accord arpégé : avance et retard (ms) qui font partie de l'arpège, sans être une erreur de rythme. */
+  rolls?: Map<number, RollRoom>;
 }
+
+export interface RollRoom {
+  early: number;
+  late: number;
+}
+
+/** Écart accepté entre deux notes d'un arpège joué par le pianiste (l'app, elle, les espace de 50 ms). */
+const ROLL_GAP_MS = 80;
+
+/**
+ * Place laissée à une note d'arpège (rang `rank` sur `count`). L'arpège peut partir du temps (les notes suivantes
+ * arrivent après) ou y aboutir (les premières arrivent avant) : les deux se jouent. Il ne dépasse pas la moitié de la
+ * durée de l'accord ; l'avance ne dépasse pas `window`, au-delà de laquelle une note en attente est déjà jugée fausse.
+ */
+export function rollRoom({ rank, count }: { rank: number; count: number }, chordMs: number, window: number): RollRoom {
+  const gap = Math.min(ROLL_GAP_MS, chordMs / 2 / (count - 1));
+  return { early: Math.min(window, (count - 1 - rank) * gap), late: rank * gap };
+}
+
+/** Écart d'une note au pas, arpège déduit : 0 si elle tombe dans la place laissée à l'arpège. */
+function offsetFrom<T>(step: JudgedStep<T>, midi: number, time: number): number {
+  const raw = time - step.time;
+  const room = step.rolls?.get(midi);
+  if (!room) return raw;
+  return raw < -room.early ? raw + room.early : raw > room.late ? raw - room.late : 0;
+}
+
+/** Fin d'un pas : après elle, plus aucune de ses notes ne peut être jouée. */
+const closingTime = <T>(step: JudgedStep<T>) =>
+  step.time + step.window + Math.max(0, ...[...(step.rolls?.values() ?? [])].map((room) => room.late));
 
 export type Judgement<T> =
   | { kind: Timing; midi: number; offset: number; note: T; measure: number }
@@ -29,7 +61,7 @@ export interface TimingStats {
   late: number;
   missed: number;
   wrongs: number;
-  /** Écarts (ms, négatif = en avance) des notes justes, pour la tendance et la régularité. */
+  /** Écarts (ms, négatif = en avance) des notes justes, pour la tendance et la régularité ; sans les notes d'arpège. */
   offsets: number[];
 }
 
@@ -92,7 +124,7 @@ export class TimingJudge<T> {
     this.pending = waiting;
     const open: JudgedStep<T>[] = [];
     for (const step of this.steps) {
-      if (now <= step.time + step.window) {
+      if (now <= closingTime(step)) {
         open.push(step);
         continue;
       }
@@ -115,11 +147,11 @@ export class TimingJudge<T> {
    */
   expectedAt(now: number): Map<number, T> {
     const notes = new Map<number, T>();
-    const near = this.steps
-      .filter((step) => Math.abs(now - step.time) <= step.window)
-      .sort((a, b) => Math.abs(now - a.time) - Math.abs(now - b.time));
+    const near = [...this.steps].sort((a, b) => Math.abs(now - a.time) - Math.abs(now - b.time));
     for (const step of near) {
-      for (const [midi, note] of step.remaining) if (!notes.has(midi)) notes.set(midi, note);
+      for (const [midi, note] of step.remaining) {
+        if (!notes.has(midi) && Math.abs(offsetFrom(step, midi, now)) <= step.window) notes.set(midi, note);
+      }
     }
     return notes;
   }
@@ -127,16 +159,17 @@ export class TimingJudge<T> {
   private match(midi: number, time: number): boolean {
     let best: JudgedStep<T> | undefined;
     for (const step of this.steps) {
-      if (!step.remaining.has(midi) || Math.abs(time - step.time) > step.window) continue;
+      if (!step.remaining.has(midi) || Math.abs(offsetFrom(step, midi, time)) > step.window) continue;
       if (!best || Math.abs(time - step.time) < Math.abs(time - best.time)) best = step;
     }
     if (!best) return false;
     const note = best.remaining.get(midi)!;
     best.remaining.delete(midi);
-    const offset = Math.round(time - best.time);
+    const offset = Math.round(offsetFrom(best, midi, time));
     const kind: Timing = Math.abs(offset) <= best.tolerance ? 'onTime' : offset < 0 ? 'early' : 'late';
     this.stats[kind]++;
-    this.stats.offsets.push(offset);
+    // Une note d'arpège ne dit rien de la régularité : son écart est voulu.
+    if (!best.rolls?.has(midi)) this.stats.offsets.push(offset);
     this.onJudgement({ kind, midi, offset, note, measure: best.measure });
     return true;
   }
