@@ -81,6 +81,22 @@ function hanon(number: number, bpm: number): CourseStep {
   };
 }
 
+/** Pièce de l'op. 840 de Czerny, fournie avec l'app (gravure du domaine public, voir le README). */
+function czerny(number: number, detail: string, bpm: number, writtenBpm: number): CourseStep {
+  return {
+    title: `Étude mélodique n° ${number} (Czerny)`,
+    detail: `deux mains, op. 840 n° ${number}, ${detail}`,
+    bpm,
+    hands: 'both',
+    source: {
+      kind: 'sample',
+      file: `czerny-op840-${String(number).padStart(2, '0')}.musicxml`,
+      work: '50 Exercices progressifs, op. 840',
+      writtenBpm,
+    },
+  };
+}
+
 /** Pièce de l'op. 100 de Burgmüller, fournie avec l'app (fichiers du domaine public, voir le README). */
 function burgmuller(number: number, title: string, slug: string, bpm: number, writtenBpm: number): CourseStep {
   return {
@@ -151,8 +167,11 @@ export const COURSE: CourseLevel[] = [
       scale('arp-minor', 'D', 'both', 2, 'quarter', 80),
       hanon(1, 40),
       hanon(2, 40),
+      burgmuller(1, 'La Candeur', 'candeur', 80, 152),
       burgmuller(3, 'La Pastorale', 'pastorale', 70, 100),
       burgmuller(2, 'L’Arabesque', 'arabesque', 80, 126),
+      burgmuller(4, 'La Petite Réunion', 'petite-reunion', 80, 152),
+      burgmuller(5, 'Innocence', 'innocence', 60, 112),
     ],
   },
   {
@@ -171,6 +190,13 @@ export const COURSE: CourseLevel[] = [
       hanon(3, 50),
       hanon(4, 50),
       burgmuller(6, 'Progrès', 'progres', 80, 132),
+      burgmuller(10, 'Tendre fleur', 'tendre-fleur', 90, 152),
+      burgmuller(7, 'Le Courant limpide', 'courant-limpide', 90, 176),
+      burgmuller(8, 'La Gracieuse', 'gracieuse', 50, 100),
+      burgmuller(9, 'La Chasse', 'chasse', 120, 200),
+      czerny(3, 'do mineur et do majeur', 50, 78),
+      czerny(4, 'sol mineur et sol majeur', 110, 168),
+      czerny(1, 'do majeur et do mineur', 90, 140),
     ],
   },
   {
@@ -187,6 +213,8 @@ export const COURSE: CourseLevel[] = [
       scale('arp-major', 'C', 'both', 2, 'eighth', 100),
       scale('arp-minor', 'A', 'both', 2, 'eighth', 100),
       hanon(5, 60),
+      czerny(2, 'fa et si bémol majeur', 80, 118),
+      czerny(6, 'la mineur et la majeur', 90, 135),
     ],
   },
 ];
