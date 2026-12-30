@@ -15,27 +15,28 @@ export const libraryTemplate = () => `
       <img class="app-icon" src="${base}icon.svg" alt="" />
       <h1 class="library-title">Bibliothèque</h1>
       <button id="pupil" type="button"></button>
-      <label class="button primary icon-button" ${labelled('Importer des partitions', `Importer des partitions (${SCORE_EXTENSIONS.join(', ')}) ; sur PC, on peut aussi les glisser ici`)}>
-        ${icon('importFile')}
-        <input id="import" type="file" accept="${SCORE_EXTENSIONS.join(',')}" multiple hidden />
-      </label>
-      <label class="button icon-button" ${labelled('Importer un dossier', "Importer d'un coup toutes les partitions d'un dossier et de ses sous-dossiers (les autres fichiers sont ignorés)")}>
-        ${icon('importFolder')}
-        <input id="import-folder" type="file" webkitdirectory multiple hidden />
-      </label>
-      <span class="separator"></span>
-      <button id="export" type="button" class="icon-button" ${labelled('Exporter', 'Exporter : enregistrer toute la bibliothèque dans un fichier de sauvegarde')}>${icon('exportFile')}</button>
-      <label class="button icon-button" ${labelled('Restaurer', "Restaurer : ajouter les partitions d'une sauvegarde (fichier .json exporté)")}>
-        ${icon('restore')}
-        <input id="restore" type="file" accept=".json,application/json" hidden />
-      </label>
-      <button id="storage-open" type="button" class="icon-button" ${labelled('Stockage', "Stockage : garder la bibliothèque dans un dossier de l'appareil, en vrais fichiers")}>${icon('storage')}</button>
-      <span class="separator"></span>
       <a class="button icon-button" href="${urlOf('entrainement')}" ${labelled('Accords', 'Entraînement aux accords')}>${icon('chords')}</a>
       <a class="button icon-button" href="${urlOf('lecture')}" ${labelled('Lecture de notes', 'Entraînement à la lecture de notes : une note sur la portée, à trouver au piano')}>${icon('reading')}</a>
       <a class="button icon-button" href="${urlOf('gammes')}" ${labelled('Gammes et arpèges', 'Gammes et arpèges : exercice généré dans toutes les tonalités, avec les doigtés')}>${icon('scales')}</a>
       <a class="button icon-button" href="${urlOf('oreille')}" ${labelled('Écoute et répète', 'Écoute et répète : l’app joue une courte phrase, tu la rejoues d’oreille')}>${icon('ear')}</a>
       <a class="button icon-button" href="${urlOf('pratique')}" ${labelled('Suivi de pratique', 'Suivi de pratique : temps joué par jour, jours d’affilée, progression par partition')}>${icon('stats')}</a>
+      <span class="separator"></span>
+      <span class="menu-anchor">
+        <button id="scores-toggle" type="button" class="icon-button" ${labelled('Partitions', 'Partitions : importer, exporter, restaurer, dossier de l’appareil')} aria-haspopup="menu" aria-expanded="false" aria-controls="scores-menu">${icon('folder')}<span class="menu-name">Partitions</span> ▾</button>
+        <span id="scores-menu" class="menu-panel" role="menu" hidden>
+          <span class="menu-heading" role="presentation">Ajouter</span>
+          <button id="import-open" type="button" class="menu-item" role="menuitem" title="${SCORE_EXTENSIONS.join(', ')} ; sur PC, on peut aussi glisser les fichiers dans la page">${icon('importFile')}<span class="menu-label">Importer des partitions…</span></button>
+          <button id="import-folder-open" type="button" class="menu-item" role="menuitem" title="Toutes les partitions d'un dossier et de ses sous-dossiers (les autres fichiers sont ignorés)">${icon('importFolder')}<span class="menu-label">Importer un dossier…</span></button>
+          <span class="menu-separator" role="separator"></span>
+          <span class="menu-heading" role="presentation">Sauvegarder</span>
+          <button id="export" type="button" class="menu-item" role="menuitem" title="Enregistrer toute la bibliothèque dans un fichier de sauvegarde">${icon('exportFile')}<span class="menu-label">Exporter la bibliothèque</span></button>
+          <button id="restore-open" type="button" class="menu-item" role="menuitem" title="Ajouter les partitions d'une sauvegarde (fichier .json exporté)">${icon('restore')}<span class="menu-label">Restaurer une sauvegarde…</span></button>
+          <button id="storage-open" type="button" class="menu-item" role="menuitem" title="Garder la bibliothèque dans un dossier de l'appareil, en vrais fichiers">${icon('storage')}<span class="menu-label">Dossier de l’appareil…</span></button>
+        </span>
+      </span>
+      <input id="import" type="file" accept="${SCORE_EXTENSIONS.join(',')}" multiple hidden />
+      <input id="import-folder" type="file" webkitdirectory multiple hidden />
+      <input id="restore" type="file" accept=".json,application/json" hidden />
       <a class="button icon-button" href="${urlOf('midi-test')}" ${labelled('Test MIDI', 'Test de la liaison MIDI avec le piano')}>${icon('pulse')}</a>
       <a class="button icon-button" href="${urlOf('aide')}" ${labelled('Aide', "Aide : écrans, imports, sauvegarde, raccourcis, touches de commande (?)")}>${icon('help')}</a>
     </header>
@@ -108,7 +109,10 @@ export const libraryTemplate = () => `
     <section id="routine" aria-label="Routine du jour"></section>
     <section id="course" aria-label="Parcours par niveaux" hidden></section>
     <ul id="list" class="score-list"></ul>
-    <p id="empty" class="library-empty" hidden></p>
+    <div id="empty" class="library-empty" hidden>
+      <p id="empty-text"></p>
+      <button id="empty-import" type="button" class="primary">Importer des partitions…</button>
+    </div>
   </main>
   <p class="status storage"><span id="storage"></span> <span id="folder-line"></span></p>
   <p class="status storage">Version ${__APP_VERSION__}</p>

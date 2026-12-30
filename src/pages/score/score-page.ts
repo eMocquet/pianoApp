@@ -23,6 +23,7 @@ import { ScoreView, type NoteNames } from '../../score/score-view';
 import { getFile, getScore, updateScore } from '../../storage/library';
 import { pupilStorage } from '../../storage/pupils';
 import { appRoot, base, $ } from '../../ui/dom';
+import { setupMenu } from '../../ui/menu';
 import { weakSpot, type ExerciseMode, type ScoreSettings } from '../../storage/score-entry';
 import {
   MODE_HINTS,
@@ -235,23 +236,8 @@ $('focus-exit').addEventListener('click', toggleFocus);
 // Menu ☰ : ce qui sert moins souvent (bibliothèque, piano, noms des notes, couleur par main, réglages, aide).
 const menuToggle = $<HTMLButtonElement>('menu-toggle');
 const menu = $<HTMLElement>('menu');
-function closeMenu(): void {
-  menu.hidden = true;
-  menuToggle.setAttribute('aria-expanded', 'false');
-}
-menuToggle.addEventListener('click', () => {
-  menu.hidden = !menu.hidden;
-  menuToggle.setAttribute('aria-expanded', String(!menu.hidden));
-  if (!menu.hidden) menu.querySelector<HTMLElement>('.menu-item')?.focus();
-});
-// Un choix referme le menu (sauf la couleur et les noms, pour enchaîner) ; un toucher ailleurs aussi.
-menu.addEventListener('click', (event) => {
-  const item = (event.target as HTMLElement).closest('.menu-item');
-  if (item && item !== namesButton && item !== handsButton) closeMenu();
-});
-document.addEventListener('pointerdown', (event) => {
-  if (!menu.hidden && !(event.target as HTMLElement).closest('.menu-anchor')) closeMenu();
-});
+// Couleur et noms ne referment pas le menu, pour enchaîner.
+const { close: closeMenu } = setupMenu(menuToggle, menu, [namesButton, handsButton]);
 
 // Boucle sur un passage : panneau sous la barre d'outils.
 const loopToggle = $<HTMLButtonElement>('loop-toggle');

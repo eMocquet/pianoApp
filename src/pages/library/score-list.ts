@@ -105,7 +105,7 @@ export interface ScoreListHost {
 /** Liste des partitions de l'onglet ouvert : recherche, filtres, tri, regroupement et cœurs. */
 export function setupScoreList(host: ScoreListHost): { render: () => void; fillSuggestions: () => void } {
   const list = $<HTMLUListElement>('list');
-  const empty = $<HTMLParagraphElement>('empty');
+  const empty = $<HTMLElement>('empty');
   const search = $<HTMLInputElement>('search');
   const sort = $<HTMLSelectElement>('sort');
   const level = $<HTMLSelectElement>('level');
@@ -208,11 +208,12 @@ export function setupScoreList(host: ScoreListHost): { render: () => void; fillS
     foldAll.hidden = true;
     empty.hidden = shown.length > 0;
     const onShelf = entries.some((entry) => shelfOf(entry) === shelf);
-    empty.textContent = onShelf
+    $('empty-import').hidden = onShelf;
+    $('empty-text').textContent = onShelf
       ? 'Aucune partition ne correspond à la recherche.'
       : entries.length
         ? `Aucune partition dans les ${SHELF_LABELS[shelf].toLowerCase()} : ce qu'on importe dans cet onglet y est rangé, et « Modifier » déplace une partition d'une bibliothèque à l'autre.`
-      : 'La bibliothèque est vide : « Importer… » ou « Dossier… » ajoute des partitions MusicXML (.musicxml, .xml, .mxl) ou MIDI (.mid, converties).';
+      : 'La bibliothèque est vide. On peut y ajouter des partitions MusicXML (.musicxml, .xml, .mxl) ou MIDI (.mid, converties).';
     if (!shown.length) return;
     list.append(headerRow());
     const key = grouping.value as GroupKey | '';

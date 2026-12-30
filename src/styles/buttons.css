@@ -3,6 +3,7 @@
 .edit-dialog button,
 .score-item button,
 .course button,
+.library-empty button,
 .scale-actions button,
 .exercise-bar button,
 .session-panel button,
@@ -18,6 +19,7 @@
 }
 /* Action principale, en vert. */
 .course button.primary,
+.library-empty button.primary,
 .routine-bar button.primary,
 .exercise-bar button.primary {
   background: var(--accent-green);

@@ -19,7 +19,7 @@ const when = (iso?: string) =>
 function describeFolder(state: FolderStatus): string {
   switch (state.status) {
     case 'unsupported':
-      return 'Ce navigateur ne sait pas écrire dans un dossier de l’appareil : utiliser « Exporter » pour sauvegarder.';
+      return 'Ce navigateur ne sait pas écrire dans un dossier de l’appareil : utiliser « Exporter la bibliothèque » (menu Partitions) pour sauvegarder.';
     case 'none':
       return 'Aucun dossier relié : la bibliothèque n’est que dans le navigateur.';
     case 'needs-permission':

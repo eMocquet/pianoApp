@@ -63,8 +63,8 @@ app.innerHTML = `
         <li><strong>Brancher le piano</strong> : câble USB entre la prise <em>USB TO HOST</em> du piano et la tablette (USB‑C, câble ou adaptateur OTG) ou le PC. Allumer le piano.</li>
         <li><strong>Ouvrir l'app dans Chrome</strong> puis, sur la tablette, menu ⋮ › « Ajouter à l'écran d'accueil » : elle s'ouvre alors en plein écran et marche hors connexion.</li>
         <li><strong>Connecter le piano</strong> : entrée ${ic('plug', 'Piano')} du menu ${ic('menu', '')} de l'écran Partition (ou « Connecter le piano » de l'entraînement), puis accepter la demande de Chrome. Ensuite, le piano est reconnecté tout seul.</li>
-        <li><strong>Ajouter des partitions</strong> : ${ic('importFile', 'Importer')} ou ${ic('importFolder', 'Importer un dossier')} dans la Bibliothèque (voir <a href="#import">Importer</a>).</li>
-        <li><strong>Relier un dossier de l'appareil</strong> (${ic('storage', 'Stockage')}) pour ne pas dépendre de la mémoire du navigateur (voir <a href="#stockage">Stockage</a>).</li>
+        <li><strong>Ajouter des partitions</strong> : menu ${ic('folder', 'Partitions')} de la Bibliothèque, « Importer des partitions… » ou « Importer un dossier… » (voir <a href="#import">Importer</a>).</li>
+        <li><strong>Relier un dossier de l'appareil</strong> (menu ${ic('folder', 'Partitions')} › ${ic('storage', 'Dossier de l’appareil…')}) pour ne pas dépendre de la mémoire du navigateur (voir <a href="#stockage">Stockage</a>).</li>
       </ol>
       <p>Une partition te semble pleine de signes inconnus ? Voir le <a href="#glossaire">glossaire des notes et des signes</a>.</p>
     </section>
@@ -75,18 +75,22 @@ app.innerHTML = `
       <h3>Barre du haut</h3>
       <p>Les boutons sont des icônes : sur PC, laisser la souris dessus affiche leur nom.</p>
       ${keys([
-        [ic('importFile', 'Importer'), 'ajouter une ou plusieurs partitions (MusicXML ou MIDI)'],
-        [ic('importFolder', 'Importer un dossier'), 'ajouter toutes les partitions d’un dossier et de ses sous-dossiers, d’un coup'],
-        [ic('exportFile', 'Exporter'), 'enregistrer toute la bibliothèque dans un fichier de sauvegarde (.json, dossier Téléchargements)'],
-        [ic('restore', 'Restaurer'), 'ajouter les partitions d’une sauvegarde ; rien n’est écrasé'],
-        [ic('storage', 'Stockage'), 'garder la bibliothèque dans un dossier de l’appareil (voir <a href="#stockage">Stockage</a>)'],
         [ic('chords', 'Accords'), 'entraînement aux accords'],
         [ic('reading', 'Lecture de notes'), 'entraînement à la lecture de notes (voir <a href="#lecture">Lecture de notes</a>)'],
         [ic('scales', 'Gammes et arpèges'), 'exercice de gamme ou d’arpège dans toutes les tonalités, avec les doigtés (voir <a href="#gammes">Gammes et arpèges</a>)'],
         [ic('ear', 'Écoute et répète'), 'l’app joue une courte phrase, tu la rejoues d’oreille (voir <a href="#oreille">Écoute et répète</a>)'],
         [ic('stats', 'Suivi de pratique'), 'temps joué par jour, jours d’affilée, progression par partition (voir <a href="#pratique">Suivi de pratique</a>)'],
+        [ic('folder', 'Partitions ▾'), 'menu des imports et de la sauvegarde (ci-dessous)'],
         [ic('pulse', 'Test MIDI'), 'test de la liaison avec le piano'],
         [ic('help', 'Aide'), 'cette page'],
+      ])}
+      <h3>Menu Partitions</h3>
+      ${keys([
+        [ic('importFile', 'Importer des partitions…'), 'ajouter une ou plusieurs partitions (MusicXML ou MIDI) ; sur PC, on peut aussi glisser les fichiers dans la page'],
+        [ic('importFolder', 'Importer un dossier…'), 'ajouter toutes les partitions d’un dossier et de ses sous-dossiers, d’un coup'],
+        [ic('exportFile', 'Exporter la bibliothèque'), 'enregistrer toute la bibliothèque dans un fichier de sauvegarde (.json, dossier Téléchargements)'],
+        [ic('restore', 'Restaurer une sauvegarde…'), 'ajouter les partitions d’une sauvegarde ; rien n’est écrasé'],
+        [ic('storage', 'Dossier de l’appareil…'), 'garder la bibliothèque dans un dossier de l’appareil (voir <a href="#stockage">Stockage</a>)'],
       ])}
       <h3>Liste des partitions</h3>
       <p>Une ligne par partition : <strong>titre</strong> (badges <em>MIDI</em> pour une conversion, <em>Saisie</em> pour une partition jouée dans l'app, nombre de mesures, dernière ouverture, meilleurs scores, étiquettes), <strong>œuvre</strong> (film, jeu, série…), <strong>genre</strong>, <strong>compositeur</strong> (et arrangeur), <strong>conformité</strong>, <strong>difficulté</strong>, <strong>j’aime</strong> (toucher le cœur : plein pour une partition aimée, barré pour une partition écartée, puis de nouveau vide). Toucher la ligne ouvre la partition. En portrait, la colonne Genre disparaît et la conformité n'est plus qu'une pastille.</p>
@@ -138,12 +142,12 @@ app.innerHTML = `
     <section id="stockage">
       <h2>Stockage et sauvegarde</h2>
       <p>La bibliothèque vit dans la mémoire du navigateur, que Chrome peut effacer s'il manque de place. Deux façons de la mettre à l'abri :</p>
-      <h3>Dossier de l'appareil (${ic('storage', 'Stockage')})</h3>
+      <h3>Dossier de l'appareil (menu ${ic('folder', 'Partitions')} › ${ic('storage', 'Dossier de l’appareil…')})</h3>
       <ul>
         <li>« Choisir un dossier… » (par exemple Documents/pianoApp) : l'app y écrit un fichier MusicXML par partition (<code>partitions/</code>) et toutes les fiches (<code>bibliotheque.json</code> : titres, œuvres, réglages, scores…).</li>
         <li>Chaque modification y est recopiée toute seule, une seconde après.</li>
         <li>Si Chrome a effacé ses données, la bibliothèque est rechargée depuis le dossier à l'ouverture (ou « Recharger depuis le dossier »).</li>
-        <li>Après un redémarrage, Chrome peut redemander l'autorisation : « Reprendre l'accès » (fenêtre Stockage ou bas de l'écran).</li>
+        <li>Après un redémarrage, Chrome peut redemander l'autorisation : « Reprendre l'accès » (fenêtre du dossier ou bas de l'écran).</li>
         <li>Si la fenêtre dit que le navigateur ne sait pas écrire dans un dossier (certaines versions de Chrome sur Android), utiliser l'export.</li>
       </ul>
       <h3>Fichier de sauvegarde (${ic('exportFile', 'Exporter')}, ${ic('restore', 'Restaurer')})</h3>
@@ -359,7 +363,7 @@ app.innerHTML = `
         <li><strong>Rythme et nuances</strong> : à chaque passage complet, part des notes jouées à temps (en mesure seulement) et part des notes jouées à la force écrite (p, mf, f…), si la partition a des nuances et que leur jugement est coché.</li>
         <li><strong>Erreurs par mesure</strong> : une ligne par passage (les 20 derniers, le plus récent en bas), une case par mesure, plus foncée quand il y a plus d'erreurs. Toucher une colonne, puis « Travailler… » : la partition s'ouvre avec ces mesures en boucle. Pour un long morceau, une colonne regroupe plusieurs mesures.</li>
       </ul>
-      <p>Le suivi est gardé dans le navigateur et recopié dans la sauvegarde (${ic('exportFile', 'Exporter')}) et le dossier de l'appareil (${ic('storage', 'Stockage')}) ; la restauration le fusionne sans rien compter deux fois.</p>
+      <p>Le suivi est gardé dans le navigateur et recopié dans la sauvegarde (${ic('exportFile', 'Exporter')}) et le dossier de l'appareil ; la restauration le fusionne sans rien compter deux fois.</p>
     </section>
 
     <section id="depannage">
@@ -369,7 +373,7 @@ app.innerHTML = `
         <li><strong>Piano non détecté</strong> : page « MIDI » pour tester ; vérifier le câble (câble de données, pas de charge seule), allumer le piano avant de connecter, accepter la demande de Chrome. Chrome exige une adresse sécurisée (https) pour le MIDI.</li>
         <li><strong>Pas de son à la lecture</strong> : le son passe par le piano quand il est branché ; vérifier son volume. Sinon, l'app joue avec un piano enregistré : vérifier le volume de la tablette ou du PC.</li>
         <li><strong>Une partition MIDI sonne juste mais se lit mal</strong> : régler la mesure et la levée dans « Modifier » ; pour une partition propre, ouvrir le MIDI dans MuseScore sur PC, corriger, exporter en MusicXML et l'importer.</li>
-        <li><strong>Bibliothèque vide après une mise à jour de Chrome</strong> : ${ic('storage', 'Stockage')} › relier le dossier, ou ${ic('restore', 'Restaurer')} avec la dernière sauvegarde.</li>
+        <li><strong>Bibliothèque vide après une mise à jour de Chrome</strong> : menu ${ic('folder', 'Partitions')} › « Dossier de l’appareil… » pour relier le dossier, ou « Restaurer une sauvegarde… » avec la dernière sauvegarde.</li>
       </ul>
     </section>
     </div>

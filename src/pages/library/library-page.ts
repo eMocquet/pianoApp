@@ -19,6 +19,7 @@ import { forgetActiveStep } from '../../learning/routine-session';
 import { shelfOf, type ScoreEntry, type Shelf } from '../../storage/score-entry';
 import { errorText, plural } from '../../text';
 import { $, appRoot, base } from '../../ui/dom';
+import { setupMenu } from '../../ui/menu';
 import { urlOf } from '../../views';
 
 /** Partitions d'exemple, chacune ajoutée une seule fois (supprimée, elle ne revient pas) : clé du navigateur, difficulté. */
@@ -80,6 +81,19 @@ function showMessage(message: string, error = false): void {
   status.classList.toggle('error', error);
 }
 
+// Menu « Partitions » : imports et sauvegarde ; les entrées qui demandent un fichier ouvrent le choix de Chrome.
+const scoresToggle = $<HTMLButtonElement>('scores-toggle');
+const scoresMenu = $<HTMLElement>('scores-menu');
+const { close: closeScoresMenu } = setupMenu(scoresToggle, scoresMenu);
+const FILE_CHOICES = { 'import-open': 'import', 'import-folder-open': 'import-folder', 'restore-open': 'restore', 'empty-import': 'import' };
+for (const [opener, input] of Object.entries(FILE_CHOICES)) $(opener).addEventListener('click', () => $(input).click());
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || scoresMenu.hidden) return;
+  closeScoresMenu();
+  scoresToggle.focus();
+  event.preventDefault();
+});
+
 const dialogs = setupEditDialogs(showMessage, refresh);
 const scoreList = setupScoreList({
   entries: () => entries,
@@ -117,7 +131,7 @@ async function refresh(): Promise<void> {
       `${plural(entries.length, 'partition')} · ${megabytes} Mo utilisés · ` +
       (usage.persisted
         ? 'stockage protégé (Chrome ne l’effacera pas pour faire de la place)'
-        : 'stockage du navigateur non protégé : Chrome peut l’effacer si la place manque ; relier un dossier de l’appareil (« Stockage… ») ou exporter régulièrement');
+        : 'stockage du navigateur non protégé : Chrome peut l’effacer si la place manque ; relier un dossier de l’appareil (« Partitions › Dossier de l’appareil ») ou exporter régulièrement');
   }
 }
 

@@ -1,6 +1,4 @@
-/* Menu ☰ de l'écran Partition. */
-
-/* Menu ☰ de l'écran Partition : ce qui sert moins souvent, sous le bouton. */
+/* Menus des barres d'outils (☰ de l'écran Partition, « Partitions » de la Bibliothèque) : panneau sous le bouton. */
 .menu-anchor {
   position: relative;
   display: inline-flex;
@@ -70,4 +68,16 @@
   height: 1px;
   margin: 0.3rem 0.4rem;
   background: var(--line-soft);
+}
+.menu-heading {
+  padding: 0.35rem 0.7rem 0.15rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+/* Téléphone : le bouton ne garde que son icône. */
+@media (max-width: 600px) {
+  .menu-name {
+    display: none;
+  }
 }

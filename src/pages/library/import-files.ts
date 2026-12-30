@@ -12,7 +12,7 @@ export interface ImportHost {
   conversionChanged: (updated: ScoreEntry) => void;
 }
 
-/** Import par « Importer… », par « Dossier… » ou par glisser-déposer. */
+/** Import par le menu « Partitions » (fichiers ou dossier) ou par glisser-déposer. */
 export function setupImport(host: ImportHost): void {
   // Import de partitions : bouton ou glisser-déposer.
   async function importFiles(files: File[], ignored = 0): Promise<void> {
