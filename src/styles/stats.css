@@ -9,6 +9,43 @@
   --series-1: #257de0;
   --series-1-light: #a9cbf3;
   --series-2: #f47230;
+  /* Mains : couleurs distinctes pour les daltoniens aussi, contrairement au bleu et au violet du clavier. */
+  --hands-right: #257de0;
+  --hands-left: #6b21a8;
+  --hands-both: #d6457a;
+  /* Cases des cartes : une teinte par carte, du clair au foncé ; 0 = rien. */
+  --level-0: #edf0f3;
+}
+.time-0,
+.errors-0 {
+  --level: var(--level-0);
+}
+.time-1 {
+  --level: #cce3fd;
+}
+.time-2 {
+  --level: #84b9f3;
+}
+.time-3 {
+  --level: #338ced;
+}
+.time-4 {
+  --level: #1b64be;
+}
+.time-5 {
+  --level: #0e3d7e;
+}
+.errors-1 {
+  --level: #fbc8ae;
+}
+.errors-2 {
+  --level: #f47230;
+}
+.errors-3 {
+  --level: #b9450f;
+}
+.errors-4 {
+  --level: #6f2504;
 }
 .practice-stats {
   display: flex;
@@ -17,8 +54,34 @@
 }
 .stat-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(2, 1fr);
   gap: 0.75rem;
+}
+/* Graphiques côte à côte dès qu'il y a la place, l'un sous l'autre sinon. */
+.day-charts,
+.chart-pair {
+  display: grid;
+  gap: 1rem;
+}
+.day-charts > *,
+.chart-pair > * {
+  min-width: 0; /* un graphique ne doit pas élargir sa colonne */
+}
+@media (min-width: 700px) {
+  .stat-tiles {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (min-width: 1100px) {
+  .chart-pair {
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+  }
+}
+@media (min-width: 1600px) {
+  .day-charts {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 .stat-tile,
 .viz-card {
@@ -57,7 +120,6 @@
 .chart-svg {
   display: block;
   width: 100%;
-  max-width: 60rem;
   height: auto;
   font-family: system-ui, sans-serif;
 }
@@ -76,7 +138,7 @@
 }
 .chart-svg .tick {
   fill: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
 }
 .chart-svg .bar {
   fill: var(--series-1);
@@ -113,7 +175,7 @@
 }
 .chart-svg .end-label {
   fill: var(--text-primary);
-  font-size: 11px;
+  font-size: 12px;
 }
 .chart-svg .crosshair {
   stroke: var(--faint-on-dark);
@@ -121,7 +183,9 @@
 }
 .chart-legend {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0.4rem 0;
   font-size: 0.9rem;
   color: var(--text-primary);
 }
@@ -163,6 +227,11 @@
 .chart-tooltip .muted {
   color: var(--line);
 }
+/* Téléphone : le tableau défile dans son cadre, pas toute la page. */
+.wide-table,
+.chart-table > div {
+  overflow-x: auto;
+}
 .score-progress tbody tr.has-chart {
   cursor: pointer;
 }
@@ -171,4 +240,68 @@
 }
 .score-progress td:first-child {
   width: auto;
+}
+
+.viz-card h4 {
+  margin: 1.4rem 0 0.4rem;
+}
+/* Cartes : calendrier et erreurs par mesure. */
+.chart-svg rect[class*='time-'],
+.chart-svg rect[class*='errors-'] {
+  fill: var(--level);
+}
+.chart-svg .today {
+  stroke: var(--text-primary);
+  stroke-width: 1.5;
+}
+.legend-square {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 2px;
+  background: var(--level);
+}
+.chart-svg .pick {
+  cursor: pointer;
+}
+.chart-svg .chosen {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 1.5;
+}
+.errors-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+#errors-link:not([hidden]) {
+  display: inline-block;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.4rem;
+  background: var(--accent-green);
+  color: #fff;
+  text-decoration: none;
+}
+/* Tempo : une couleur et une forme de repère par main. */
+.hands-right {
+  --hand: var(--hands-right);
+}
+.hands-left {
+  --hand: var(--hands-left);
+}
+.hands-both {
+  --hand: var(--hands-both);
+}
+.chart-svg .line[class*='hands-'] {
+  stroke: var(--hand);
+}
+.dot[class*='hands-'] {
+  fill: var(--hand);
+  stroke: var(--surface-1);
+  stroke-width: 1.5;
+}
+.dot.hollow[class*='hands-'] {
+  fill: var(--surface-1);
+  stroke: var(--hand);
+  stroke-width: 2;
 }

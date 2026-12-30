@@ -16,7 +16,7 @@ const LOADERS: Record<View, () => Promise<unknown>> = {
   lecture: () => import('./pages/reading-page'),
   gammes: () => import('./pages/scales-page'),
   oreille: () => import('./pages/ear-page'),
-  pratique: () => import('./pages/practice-page'),
+  pratique: () => import('./pages/practice/practice-page'),
   'midi-test': () => import('./pages/midi-test-page'),
 };
 

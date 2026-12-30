@@ -352,8 +352,11 @@ app.innerHTML = `
       <p>${ic('stats', 'Suivi de pratique')} dans la Bibliothèque. L'app compte le temps passé à jouer, à partir des notes jouées au piano, sur l'écran Partition, la lecture de notes, les accords et « Écoute et répète » : entre deux notes à moins de 10 secondes d'écart, tout le temps compte ; après une pause plus longue, le compte reprend à la note suivante. Ouvrir l'app sans jouer ne compte rien, les touches de commande non plus.</p>
       <ul>
         <li><strong>Chiffres clés</strong> : aujourd'hui, 7 derniers jours, jours d'affilée (avec le record), depuis le début. Un jour compte pour la série à partir de 5 minutes de jeu ; la série n'est pas perdue avant la fin de la journée.</li>
+        <li><strong>Calendrier</strong> : un carré par jour depuis un an, plus foncé quand tu as joué plus longtemps ; toucher un carré donne le temps du jour.</li>
         <li><strong>Temps joué par jour</strong> : les 30 derniers jours en barres (plus claires sous 5 minutes), avec le détail au survol (partitions, lecture, accords) et les chiffres dans « Voir les chiffres ».</li>
-        <li><strong>Progression par partition</strong> : temps joué, nombre de passages complets enregistrés, dernière et meilleure justesse ; toucher une partition montre la courbe de ses passages (mode attente en bleu, en mesure en orange).</li>
+        <li><strong>Progression par partition</strong> : temps joué, nombre de passages complets enregistrés, dernière et meilleure justesse ; toucher une partition montre la courbe de ses passages (mode attente en bleu, en mesure en orange), puis les deux graphiques suivants.</li>
+        <li><strong>Tempo</strong> : vitesse de chaque passage complet joué en mesure, une courbe par main. Repère plein à partir de 90 % de notes justes, vide en dessous ; en pointillés, le tempo visé d'un exercice du parcours.</li>
+        <li><strong>Erreurs par mesure</strong> : une ligne par passage (les 20 derniers, le plus récent en bas), une case par mesure, plus foncée quand il y a plus d'erreurs. Toucher une colonne, puis « Travailler… » : la partition s'ouvre avec ces mesures en boucle. Pour un long morceau, une colonne regroupe plusieurs mesures.</li>
       </ul>
       <p>Le suivi est gardé dans le navigateur et recopié dans la sauvegarde (${ic('exportFile', 'Exporter')}) et le dossier de l'appareil (${ic('storage', 'Stockage')}) ; la restauration le fusionne sans rien compter deux fois.</p>
     </section>

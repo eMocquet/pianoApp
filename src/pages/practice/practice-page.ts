@@ -1,5 +1,5 @@
-import { homeLink, icon, labelled } from '../ui/icons';
-import { listScores } from '../storage/library';
+import { homeLink, icon, labelled } from '../../ui/icons';
+import { listScores } from '../../storage/library';
 import {
   STREAK_DAY_MS,
   formatPractice,
@@ -9,19 +9,23 @@ import {
   streaks,
   totalsByScore,
   type PracticeLog,
-} from '../storage/practice-log';
-import { $, appRoot } from '../ui/dom';
-import type { ScoreEntry, ScoreResult } from '../storage/score-entry';
-import { urlOf } from '../views';
+} from '../../storage/practice-log';
+import { $, appRoot } from '../../ui/dom';
+import type { ScoreEntry, ScoreResult } from '../../storage/score-entry';
+import { urlOf } from '../../views';
+import { renderCalendar } from './calendar-chart';
+import { bindTip, chartWidth, dateFormat, endLabels, newChart, numbersTable, passDate, passDateShort, passLabel, shortDate, svg, toDate } from './chart';
+import { renderErrorMap } from './error-map';
+import { renderTempoChart } from './tempo-chart';
 
 /**
- * Suivi de pratique (?vue=pratique) : temps joué par jour, jours d'affilée, et progression de chaque partition
- * (justesse de ses passages enregistrés). Graphiques en SVG faits ici, avec infobulles et tableau des chiffres.
+ * Suivi de pratique (?vue=pratique) : temps joué par jour, jours d'affilée, calendrier de l'année, et progression de
+ * chaque partition (justesse, tempo et erreurs de ses passages enregistrés). Graphiques en SVG, avec infobulles et
+ * tableau des chiffres.
  */
 
 const app = appRoot();
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const DAYS = 30;
 
 app.innerHTML = `
@@ -33,52 +37,55 @@ app.innerHTML = `
   </header>
   <main class="panel practice-stats viz-root">
     <section class="stat-tiles" id="tiles"></section>
-    <section class="viz-card">
-      <h2>Temps joué par jour <span class="muted">· ${DAYS} derniers jours</span></h2>
-      <div id="days-chart" class="chart"></div>
-      <details class="chart-table"><summary>Voir les chiffres</summary><div id="days-table"></div></details>
-    </section>
+    <div class="day-charts">
+      <section class="viz-card">
+        <h2>Calendrier <span id="calendar-period" class="muted"></span></h2>
+        <div id="calendar-chart" class="chart"></div>
+        <div id="calendar-legend" class="chart-legend"></div>
+        <details class="chart-table"><summary>Voir les chiffres</summary><div id="calendar-table"></div></details>
+      </section>
+      <section class="viz-card">
+        <h2>Temps joué par jour <span class="muted">· ${DAYS} derniers jours</span></h2>
+        <div id="days-chart" class="chart"></div>
+        <details class="chart-table"><summary>Voir les chiffres</summary><div id="days-table"></div></details>
+      </section>
+    </div>
     <section class="viz-card">
       <h2>Progression par partition</h2>
-      <p class="muted">Justesse de chaque passage complet enregistré (fenêtre de fin de morceau), et temps joué sur la partition. Toucher une ligne pour voir sa courbe.</p>
-      <div id="scores"></div>
+      <p class="muted">Justesse de chaque passage complet enregistré (fenêtre de fin de morceau), et temps joué sur la partition. Toucher une ligne pour voir ses courbes.</p>
+      <div id="scores" class="wide-table"></div>
       <div id="score-chart-block" hidden>
         <h3 id="score-chart-title"></h3>
-        <div id="score-legend" class="chart-legend"></div>
-        <div id="score-chart" class="chart"></div>
-        <details class="chart-table"><summary>Voir les chiffres</summary><div id="score-table"></div></details>
+        <div class="chart-pair">
+          <div>
+            <h4>Justesse</h4>
+            <div id="score-legend" class="chart-legend"></div>
+            <div id="score-chart" class="chart"></div>
+            <details class="chart-table"><summary>Voir les chiffres</summary><div id="score-table"></div></details>
+          </div>
+          <div>
+            <h4>Tempo</h4>
+            <p id="tempo-empty" class="muted">Rien encore : le tempo est relevé quand tu joues ce morceau en entier, en mesure.</p>
+            <div id="tempo-block">
+              <div id="tempo-legend" class="chart-legend"></div>
+              <div id="tempo-chart" class="chart"></div>
+              <details class="chart-table"><summary>Voir les chiffres</summary><div id="tempo-table"></div></details>
+            </div>
+          </div>
+        </div>
+        <h4>Erreurs par mesure</h4>
+        <p id="errors-empty" class="muted">Rien encore : les erreurs de chaque mesure sont relevées quand tu joues ce morceau en entier.</p>
+        <div id="errors-block">
+          <div id="errors-legend" class="chart-legend"></div>
+          <div id="errors-chart" class="chart"></div>
+          <p class="errors-pick"><span id="errors-text"></span> <a id="errors-link" href=""></a></p>
+          <details class="chart-table"><summary>Voir les chiffres</summary><div id="errors-table"></div></details>
+        </div>
       </div>
     </section>
   </main>
   <div id="tooltip" class="chart-tooltip" role="status" hidden></div>
 `;
-
-const tooltip = $<HTMLDivElement>('tooltip');
-
-const dateFormat = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
-const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'numeric' });
-const toDate = (day: string) => {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d);
-};
-
-function svg(tag: string, attributes: Record<string, string | number>): SVGElement {
-  const element = document.createElementNS(SVG_NS, tag);
-  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
-  return element;
-}
-
-/** Infobulle près du pointeur (gardée dans la fenêtre). */
-function showTip(event: PointerEvent, html: string): void {
-  tooltip.innerHTML = html;
-  tooltip.hidden = false;
-  const { width, height } = tooltip.getBoundingClientRect();
-  const x = Math.min(event.clientX + 14, innerWidth - width - 8);
-  const y = event.clientY - height - 12 < 8 ? event.clientY + 16 : event.clientY - height - 12;
-  tooltip.style.left = `${x}px`;
-  tooltip.style.top = `${y}px`;
-}
-const hideTip = () => (tooltip.hidden = true);
 
 /** Graduation « ronde » de l'axe des minutes : 4 lignes au plus. */
 function niceStep(max: number): number {
@@ -107,9 +114,9 @@ function renderTiles(log: PracticeLog, today: string): void {
 /** Barres des minutes jouées par jour, avec la ligne du temps qui fait compter un jour. */
 function renderDays(log: PracticeLog, today: string): void {
   const days = lastDays(log, today, DAYS);
-  const width = 720;
+  const width = chartWidth('days-chart');
   const height = 230;
-  const pad = { left: 40, right: 84, top: 24, bottom: 28 };
+  const pad = { left: 48, right: 84, top: 24, bottom: 28 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
   const maxMin = Math.max(STREAK_DAY_MS / 60_000 + 1, ...days.map((d) => d.ms / 60_000));
@@ -117,12 +124,12 @@ function renderDays(log: PracticeLog, today: string): void {
   const top = Math.ceil(maxMin / step) * step;
   const y = (min: number) => pad.top + plotH - (min / top) * plotH;
   const band = plotW / days.length;
-  const barW = Math.min(24, band - 2);
-  const chart = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'chart-svg', role: 'img', 'aria-label': `Minutes jouées par jour sur ${DAYS} jours` });
+  const barW = Math.min(32, band - 2);
+  const chart = newChart(width, height, `Minutes jouées par jour sur ${DAYS} jours`);
   for (let min = 0; min <= top; min += step) {
     chart.append(svg('line', { x1: pad.left, x2: width - pad.right, y1: y(min), y2: y(min), class: min ? 'grid' : 'axis' }));
     const label = svg('text', { x: pad.left - 6, y: y(min) + 4, class: 'tick', 'text-anchor': 'end' });
-    label.textContent = min >= 60 ? `${min / 60} h` : `${min}`;
+    label.textContent = min < 60 ? `${min}` : min % 60 ? `${Math.floor(min / 60)} h ${min % 60}` : `${min / 60} h`;
     chart.append(label);
   }
   const unit = svg('text', { x: pad.left - 6, y: pad.top - 12, class: 'tick', 'text-anchor': 'end' });
@@ -161,7 +168,7 @@ function renderDays(log: PracticeLog, today: string): void {
     }
     // Zone de survol : toute la colonne du jour.
     const hit = svg('rect', { x: pad.left + band * index, y: pad.top, width: band, height: plotH, class: 'hit' });
-    hit.addEventListener('pointermove', (event) => {
+    bindTip(hit, () => {
       const detail = log[day];
       const parts = detail
         ? [
@@ -171,9 +178,8 @@ function renderDays(log: PracticeLog, today: string): void {
             detail.ear && `oreille ${formatPractice(detail.ear)}`,
           ].filter(Boolean)
         : [];
-      showTip(event as PointerEvent, `<strong>${dateFormat.format(toDate(day))}</strong><br>${ms ? formatPractice(ms) : 'pas joué'}${parts.length ? `<br><span class="muted">${parts.join(' · ')}</span>` : ''}`);
+      return `<strong>${dateFormat.format(toDate(day))}</strong><br>${ms ? formatPractice(ms) : 'pas joué'}${parts.length ? `<br><span class="muted">${parts.join(' · ')}</span>` : ''}`;
     });
-    hit.addEventListener('pointerleave', hideTip);
     chart.append(hit);
   });
   $('days-chart').replaceChildren(chart);
@@ -195,15 +201,15 @@ function renderScoreChart(entry: ScoreEntry): void {
   const results = entry.results;
   $('score-chart-block').hidden = false;
   $('score-chart-title').textContent = entry.title;
-  const width = 720;
+  const width = chartWidth('score-chart');
   const height = 240;
-  const pad = { left: 40, right: 150, top: 14, bottom: 30 };
+  const pad = { left: 48, right: 150, top: 14, bottom: 30 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
   const n = results.length;
   const x = (index: number) => pad.left + (n <= 1 ? plotW / 2 : (index / (n - 1)) * plotW);
   const y = (percent: number) => pad.top + plotH - (percent / 100) * plotH;
-  const chart = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'chart-svg', role: 'img', 'aria-label': `Justesse des passages de ${entry.title}` });
+  const chart = newChart(width, height, `Justesse des passages de ${entry.title}`);
   for (const percent of [0, 25, 50, 75, 100]) {
     chart.append(svg('line', { x1: pad.left, x2: pad.left + plotW, y1: y(percent), y2: y(percent), class: percent ? 'grid' : 'axis' }));
     const label = svg('text', { x: pad.left - 6, y: y(percent) + 4, class: 'tick', 'text-anchor': 'end' });
@@ -212,11 +218,11 @@ function renderScoreChart(entry: ScoreEntry): void {
   }
   for (const index of n <= 1 ? [0] : [0, n - 1]) {
     const label = svg('text', { x: x(index), y: height - 10, class: 'tick', 'text-anchor': index === 0 && n > 1 ? 'start' : 'end' });
-    label.textContent = `passage ${index + 1} · ${shortDate.format(new Date(results[index].date))}`;
+    label.textContent = passLabel(index, results[index], plotW);
     chart.append(label);
   }
   const present = MODES.filter(({ mode }) => results.some((r) => modeOf(r) === mode));
-  const endLabels: { y: number; text: string }[] = [];
+  const labels: { y: number; text: string }[] = [];
   for (const { mode, label, className } of present) {
     const points = results.map((r, i) => ({ r, i })).filter(({ r }) => modeOf(r) === mode);
     if (points.length > 1) {
@@ -225,44 +231,38 @@ function renderScoreChart(entry: ScoreEntry): void {
     for (const { r, i } of points) chart.append(svg('circle', { cx: x(i), cy: y(r.accuracy), r: 4.5, class: `dot ${className}` }));
     // Étiquette directe au bout de la ligne (texte en couleur de texte, repère de couleur à côté).
     const last = points[points.length - 1];
-    endLabels.push({ y: y(last.r.accuracy) + 4, text: `${label} ${last.r.accuracy} %` });
+    labels.push({ y: y(last.r.accuracy) + 4, text: `${label} ${last.r.accuracy} %` });
   }
-  // Étiquettes de bout de ligne écartées d'au moins 14 px quand les valeurs sont proches.
-  endLabels.sort((a, b) => a.y - b.y);
-  for (let i = 1; i < endLabels.length; i++) endLabels[i].y = Math.max(endLabels[i].y, endLabels[i - 1].y + 14);
-  for (const { y: labelY, text } of endLabels) {
-    const tag = svg('text', { x: pad.left + plotW + 10, y: labelY, class: 'end-label' });
-    tag.textContent = text;
-    chart.append(tag);
-  }
+  endLabels(chart, pad.left + plotW + 10, labels);
   // Survol : ligne verticale qui suit le passage le plus proche.
   const cross = svg('line', { y1: pad.top, y2: pad.top + plotH, class: 'crosshair', visibility: 'hidden' });
   chart.append(cross);
   const hit = svg('rect', { x: pad.left - 10, y: pad.top, width: plotW + 20, height: plotH, class: 'hit' });
-  hit.addEventListener('pointermove', (event) => {
-    const box = chart.getBoundingClientRect();
-    const px = (((event as PointerEvent).clientX - box.left) / box.width) * width;
-    const index = n <= 1 ? 0 : Math.max(0, Math.min(n - 1, Math.round(((px - pad.left) / plotW) * (n - 1))));
-    const r = results[index];
-    cross.setAttribute('x1', String(x(index)));
-    cross.setAttribute('x2', String(x(index)));
-    cross.setAttribute('visibility', 'visible');
-    const time = new Date(r.date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
-    const onTime = r.onTimePercent === undefined ? '' : ` · ${r.onTimePercent} % à temps`;
-    showTip(event as PointerEvent, `<strong>Passage ${index + 1}</strong> · ${time}<br>${MODES.find((m) => m.mode === modeOf(r))!.label} : <strong>${r.accuracy} %</strong>${onTime}`);
-  });
-  hit.addEventListener('pointerleave', () => {
-    cross.setAttribute('visibility', 'hidden');
-    hideTip();
-  });
   chart.append(hit);
+  bindTip(
+    hit,
+    (px) => {
+      const index = n <= 1 ? 0 : Math.max(0, Math.min(n - 1, Math.round(((px - pad.left) / plotW) * (n - 1))));
+      const r = results[index];
+      cross.setAttribute('x1', String(x(index)));
+      cross.setAttribute('x2', String(x(index)));
+      cross.setAttribute('visibility', 'visible');
+      const onTime = r.onTimePercent === undefined ? '' : ` · ${r.onTimePercent} % à temps`;
+      return `<strong>Passage ${index + 1}</strong> · ${passDate(r)}<br>${MODES.find((m) => m.mode === modeOf(r))!.label} : <strong>${r.accuracy} %</strong>${onTime}`;
+    },
+    () => cross.setAttribute('visibility', 'hidden'),
+  );
   $('score-chart').replaceChildren(chart);
   $('score-legend').innerHTML =
     present.length > 1 ? present.map(({ label, className }) => `<span class="legend-item"><span class="legend-swatch ${className}"></span>${label}</span>`).join('') : '';
-  $('score-table').innerHTML = `<table class="help-table"><thead><tr><th>Passage</th><th>Date</th><th>Exercice</th><th>Justesse</th></tr></thead><tbody>${results
-    .map((r, i) => `<tr><td>${i + 1}</td><td>${new Date(r.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${MODES.find((m) => m.mode === modeOf(r))!.label}</td><td>${r.accuracy} %</td></tr>`)
-    .join('')}</tbody></table>`;
+  $('score-table').innerHTML = numbersTable(
+    ['Passage', 'Date', 'Exercice', 'Justesse'],
+    results.map((r, i) => [i + 1, passDateShort(r), MODES.find((m) => m.mode === modeOf(r))!.label, `${r.accuracy} %`]),
+  );
 }
+
+/** Redessine les graphiques de la partition choisie. */
+let drawChosen = () => {};
 
 async function renderScores(log: PracticeLog): Promise<void> {
   const entries = await listScores();
@@ -286,7 +286,12 @@ async function renderScores(log: PracticeLog): Promise<void> {
     const entry = rows.find((row) => row.id === id);
     if (!entry?.results.length) return;
     for (const row of document.querySelectorAll('.score-progress tr')) row.classList.toggle('selected', (row as HTMLElement).dataset.id === id);
-    renderScoreChart(entry);
+    drawChosen = () => {
+      renderScoreChart(entry);
+      renderTempoChart(entry);
+      renderErrorMap(entry);
+    };
+    drawChosen();
   };
   for (const row of document.querySelectorAll<HTMLTableRowElement>('.score-progress tbody tr')) {
     row.addEventListener('click', () => select(row.dataset.id!));
@@ -299,5 +304,14 @@ async function renderScores(log: PracticeLog): Promise<void> {
 const log = loadLog();
 const today = localDay(new Date());
 renderTiles(log, today);
-renderDays(log, today);
 void renderScores(log);
+
+// Graphiques dessinés à la largeur de leur place : refaits quand elle change (fenêtre, tablette tournée).
+let drawnWidth = 0;
+new ResizeObserver(([{ contentRect }]) => {
+  if (contentRect.width === drawnWidth) return;
+  drawnWidth = contentRect.width;
+  renderCalendar(log, today);
+  renderDays(log, today);
+  drawChosen();
+}).observe(document.querySelector('main')!);

@@ -747,6 +747,22 @@ function showError(message: string): void {
   status.classList.add('error');
 }
 
+/** Mesures demandées par l'adresse (« mesures=12-14 », carte des erreurs du suivi de pratique) : mises en boucle, une fois. */
+function openAskedMeasures(): void {
+  const address = new URL(location.href);
+  const [, from, to] = address.searchParams.get('mesures')?.match(/^(\d+)-(\d+)$/) ?? [];
+  if (!from) return;
+  // Oubliées ensuite : recharger la page ne doit pas remettre une boucle retirée entre-temps.
+  address.searchParams.delete('mesures');
+  history.replaceState(history.state, '', address);
+  if (study.active) {
+    showToast('Parcours d’étude en cours sur ce morceau : gardé tel quel.', 3000);
+    return;
+  }
+  view.setLoop({ from: Number(from), to: Number(to) });
+  view.goToMeasure(view.loop!.from);
+}
+
 /** Ouvre la partition de la bibliothèque et lui rend ses réglages (mesure, zoom, boucle, tempo, mains jouées). */
 async function openFromLibrary(): Promise<void> {
   const entry = scoreId ? await getScore(scoreId) : undefined;
@@ -777,6 +793,7 @@ async function openFromLibrary(): Promise<void> {
   // Parcours d'étude en cours : repris en pause, sur son passage.
   study.restore(settings.study);
   saver.markSaved();
+  openAskedMeasures();
   showLoop();
   showStatus();
   void updateScore(entry.id, (saved) => {

@@ -20,11 +20,15 @@ const TITLES = {
 export type View = keyof typeof TITLES;
 export const viewTitle = (view: View) => TITLES[view];
 
-/** Adresse d'une vue : `id` d'une partition, `hash` d'une section (aide). */
-export function urlOf(view: View, { id, hash }: { id?: string; hash?: string } = {}): string {
+/** Adresse d'une vue : `id` d'une partition, `measures` à y mettre en boucle, `hash` d'une section (aide). */
+export function urlOf(
+  view: View,
+  { id, measures, hash }: { id?: string; measures?: { from: number; to: number }; hash?: string } = {},
+): string {
   const query = new URLSearchParams();
   if (view !== 'bibliotheque') query.set('vue', view);
   if (id !== undefined) query.set('id', id);
+  if (measures) query.set('mesures', `${measures.from}-${measures.to}`);
   return `${base}${query.size ? `?${query}` : ''}${hash ? `#${hash}` : ''}`;
 }
 
