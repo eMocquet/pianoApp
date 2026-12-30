@@ -37,8 +37,10 @@
     display: block;
     padding: 0;
   }
-  .print-pages svg {
+  .print-pages svg,
+  .print-pages[data-format='A4_L'] svg {
     width: 100%;
+    max-height: 99.9vh; /* un arrondi de trop ajouterait une page blanche */
     box-shadow: none;
     break-after: page;
   }

@@ -11,7 +11,18 @@ import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
  */
 
 const FORMAT_KEY = 'pianoApp.printFormat';
-const SCALE_KEY = 'pianoApp.printScale';
+// Clé changée le 2026-12-30 : les tailles gardées avant dépendaient de la largeur de la fenêtre.
+const SCALE_KEY = 'pianoApp.printSize';
+
+/** Feuilles : règle @page et largeur en millimètres. */
+const SHEETS: Record<string, { size: string; width: number }> = {
+  A4_P: { size: 'A4 portrait', width: 210 },
+  A4_L: { size: 'A4 landscape', width: 297 },
+  Letter_P: { size: 'letter portrait', width: 215.9 },
+};
+/** Hauteur d'une portée imprimée à 100 % (réglage d'origine de MuseScore), et hauteur dessinée par OSMD. */
+const STAFF_MM = 7;
+const STAFF_PIXELS = 40;
 
 const app = appRoot();
 document.body.classList.add('print-page');
@@ -49,19 +60,18 @@ const printButton = $<HTMLButtonElement>('print');
 const pages = $<HTMLElement>('pages');
 format.value = localStorage.getItem(FORMAT_KEY) ?? 'A4_P';
 if (!format.value) format.value = 'A4_P';
-scale.value = localStorage.getItem(SCALE_KEY) ?? '0.85';
-if (!scale.value) scale.value = '0.85';
+scale.value = localStorage.getItem(SCALE_KEY) ?? '1';
+if (!scale.value) scale.value = '1';
 
 /** Taille de la feuille pour la règle @page, d'après le format choisi. */
 function applyPageSize(): void {
-  const sizes: Record<string, string> = { A4_P: 'A4 portrait', A4_L: 'A4 landscape', Letter_P: 'letter portrait' };
   let style = document.getElementById('page-size') as HTMLStyleElement | null;
   if (!style) {
     style = document.createElement('style');
     style.id = 'page-size';
     document.head.append(style);
   }
-  style.textContent = `@page { size: ${sizes[format.value] ?? 'A4 portrait'}; margin: 0; }`;
+  style.textContent = `@page { size: ${SHEETS[format.value].size}; margin: 0; }`;
   pages.dataset.format = format.value;
 }
 
@@ -74,7 +84,13 @@ function draw(): void {
   applyPageSize();
   osmd.setOptions({ pageFormat: format.value });
   osmd.Zoom = Number(scale.value);
-  osmd.render();
+  // OSMD dessine à la largeur de son cadre : fixée le temps du dessin, sinon la taille imprimée suivrait la fenêtre.
+  pages.style.width = `${Math.round((SHEETS[format.value].width * STAFF_PIXELS) / STAFF_MM)}px`;
+  try {
+    osmd.render();
+  } finally {
+    pages.style.width = '';
+  }
   const count = pages.querySelectorAll('svg').length;
   status.textContent = `${count} page${count > 1 ? 's' : ''} (${Math.round(performance.now() - started)} ms). « Imprimer / PDF… » puis, comme imprimante, « Enregistrer au format PDF ».`;
   printButton.disabled = false;
