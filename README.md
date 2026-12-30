@@ -260,6 +260,14 @@ Essai du 2026-12-23 sur de vraies partitions gravées (PDF du Mutopia Project, d
 
 Une partition gravée et nette passe donc bien ; il reste à relire l'armure, les 8va et les premières mesures dans MuseScore.
 
+**PDF exporté par MuseScore 3 ou 4** (`pdfinfo partition.pdf` affiche « Creator: MuseScore… ») : à préférer à Audiveris, les signes y sont des caractères et se lisent sans reconnaissance optique :
+
+```bash
+python3 tools/musescore-pdf-musicxml.py indications.json partition.pdf sortie.musicxml
+```
+
+`indications.json` : `{"titre", "compositeur", "arrangeur", "source"}`, rien d'autre. Notes, voix, triolets, changements d'armure et de mesure, liaisons, doigtés, nuances et tempos viennent du PDF. Limites : deux portées, deux voix par portée ; pas de reprises, ni pédale, ni césures ; les PDF de MuseScore 2 ne sont pas lus. Toute mesure dont la durée est fausse est signalée. Essayé le 2026-12-30 sur deux partitions (269 mesures, toutes justes).
+
 **SVG de MuseScore (une page par fichier)** : pas de reconnaissance optique, chaque objet (tête, hampe, barre, altération) est nommé dans le fichier, donc bien plus fidèle qu'Audiveris :
 
 ```bash
@@ -349,6 +357,7 @@ Le code est rangé par rôle dans `src/` (2026-12-29) :
 - `public/samples/burgmuller-op100-*.musicxml` : dix études de Burgmüller du parcours par niveaux (domaine public).
 - `public/samples/czerny-op840-*.musicxml` : cinq études de Czerny du même parcours (domaine public).
 - `tools/lilypond-musicxml.py` : conversion LilyPond (Mutopia) vers MusicXML, outil de développement gardé en local (hors de l'app et de git).
+- `tools/musescore-pdf-musicxml.py` : conversion d'un PDF de piano exporté par MuseScore (3 ou 4) vers MusicXML, outil de développement gardé en local (hors de l'app et de git).
 - `tools/musescore-svg-musicxml.py` : conversion d'une partition de piano MuseScore en SVG vers MusicXML, outil de développement gardé en local (hors de l'app et de git).
 - `public/samples/exercice-do-majeur.musicxml` : partition d'exemple écrite pour l'app (libre de droits, sans compositeur), avec les indications de la première version : deux portées, tempo, nuances, crescendo, doigtés, accent, staccato, accords, pédale, point d'orgue.
 - `public/` : fichiers servis tels quels : icônes de l'app (`icon.svg`, et `icon-192.png`, `icon-512.png` tirées du SVG).
