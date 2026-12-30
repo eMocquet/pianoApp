@@ -167,6 +167,8 @@ function noteheadsOf(graphicalNotes: GraphicalNote[]): Map<GraphicalNote, Elemen
 /** Noms des notes affichés sous les têtes : aucun, en français (do ré mi) ou en anglais (C D E). */
 export type NoteNames = 'off' | 'fr' | 'en';
 
+/** Unités du dessin SVG par unité d'OSMD (un interligne), quel que soit le zoom. */
+const SVG_UNITS = 10;
 /** Distance d'une portée (en interlignes) où un toucher compte encore pour sa mesure : notes très graves ou aiguës. */
 const MEASURE_REACH = 10;
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -438,7 +440,7 @@ export class ScoreView {
     if (!range || !this.osmd.GraphicSheet) return;
     const measures = this.osmd.GraphicSheet.MeasureList;
     // Cadres des mesures de la boucle, regroupés par système (une boucle peut s'étendre sur plusieurs lignes).
-    const systems = new Map<unknown, { svg: SVGSVGElement; boxes: DOMRect[] }>();
+    const systems = new Map<unknown, { svg: SVGSVGElement; boxes: DOMRect[]; left: number; right: number }>();
     const numbers = this.measureNumbers;
     for (let index = 0; index < measures.length; index++) {
       if (numbers[index] < range.from || numbers[index] > range.to) continue;
@@ -447,16 +449,18 @@ export class ScoreView {
         const svg = group?.ownerSVGElement;
         if (!group || !svg) continue;
         const key = measure.ParentStaffLine?.ParentMusicSystem ?? group;
-        const system = systems.get(key) ?? { svg, boxes: [] };
+        const system = systems.get(key) ?? { svg, boxes: [], left: Infinity, right: -Infinity };
         system.boxes.push(group.getBBox());
+        // À gauche et à droite, les barres de mesure : le dessin déborde sur la mesure voisine (liaisons).
+        const x = measure.PositionAndShape.AbsolutePosition.x;
+        system.left = Math.min(system.left, x * SVG_UNITS);
+        system.right = Math.max(system.right, (x + measure.PositionAndShape.Size.width) * SVG_UNITS);
         systems.set(key, system);
       }
     }
-    for (const { svg, boxes } of systems.values()) {
+    for (const { svg, boxes, left, right } of systems.values()) {
       const top = Math.min(...boxes.map((box) => box.y));
       const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-      const left = Math.min(...boxes.map((box) => box.x));
-      const right = Math.max(...boxes.map((box) => box.x + box.width));
       const zone = document.createElementNS(SVG_NS, 'rect');
       zone.classList.add('loop-zone');
       zone.setAttribute('x', String(left));
