@@ -4,41 +4,31 @@ import { VirtualKeyboard } from '../../ui/keyboard';
 import { ScreenAwake } from '../../ui/screen-awake';
 import { setIcon } from '../../ui/icons';
 import { Player, type MyHands, type PlayerState } from '../../score/player';
-import { Practice, type PracticeReport, type PracticeState } from '../../exercise/practice';
+import { Practice, type PracticeState } from '../../exercise/practice';
 import { Metronome, SoundChooser } from '../../midi/sound';
-import { COMMANDS, COMMAND_KEY_STORAGE, PianoCommands, savedCommandKey, type PianoCommand } from '../../midi/piano-commands';
-import { commandKeyboardSvg } from '../../ui/command-keyboard';
-import { TempoPractice, type TempoReport, type TempoState } from '../../exercise/tempo-practice';
+import type { PianoCommand } from '../../midi/piano-commands';
+import { TempoPractice, type TempoState } from '../../exercise/tempo-practice';
 import { DEFAULT_LADDER, nextTempo } from '../../exercise/tempo-ladder';
 import { loadTake, saveTake, type Take } from '../../exercise/take';
-import type { DynamicsSummary } from '../../score/dynamics';
-import {
-  STUDY_STEPS,
-  REQUIRED_STREAK,
-  skipStep,
-  startStudy,
-  stepTempo,
-  studyPass,
-  type StudyState,
-} from '../../exercise/study-path';
 import type { SessionPlan } from '../../exercise/session-plan';
+import { setupPianoCommands } from './command-settings';
+import { ReportDialog } from './report-dialog';
 import { SessionPanel } from './session-panel';
+import { SettingsSaver } from './settings-saver';
+import { StudyFlow } from './study-flow';
+import { showToast } from './toast';
 import { activeStep, showRoutineBar } from '../../learning/routine-session';
-import { courseStepOf, meetsGoal, missingForGoal } from '../../learning/course';
+import { courseStepOf } from '../../learning/course';
 import { ScoreView, type NoteNames } from '../../score/score-view';
 import { getFile, getScore, updateScore } from '../../storage/library';
 import { pupilStorage } from '../../storage/pupils';
 import { appRoot, base, $ } from '../../ui/dom';
-import { bestAccuracy, weakSpot, type ExerciseMode, type ScoreResult, type ScoreSettings } from '../../storage/score-entry';
+import { weakSpot, type ExerciseMode, type ScoreSettings } from '../../storage/score-entry';
 import {
   MODE_HINTS,
-  PARTIAL_TEXT,
   describeDynamic,
-  describeDynamics,
   describeLast,
-  formatDuration,
   formatTimings,
-  tendency,
 } from './score-texts';
 import { scoreTemplate } from './score-template';
 import { errorText, plural } from '../../text';
@@ -170,7 +160,7 @@ function climbTempo(state: TempoState): void {
   }
   if (state.loopPass === ladderPass || state.lastPassAccuracy === undefined) return;
   ladderPass = state.loopPass;
-  if (study) return studyLoopPass(state.lastPassAccuracy);
+  if (study.active) return study.loopPass(state.lastPassAccuracy);
   if (!ladderBox.checked) return;
   const current = Math.round(player.tempoFactor * 100);
   const { tempo: next, change } = nextTempo(current, state.lastPassAccuracy, {
@@ -304,10 +294,7 @@ function toggleLoopPanel(): void {
 
 function changeLoop(range: { from: number; to: number } | undefined): void {
   // Boucle changée à la main pendant un parcours : il ne vaut plus pour ce passage.
-  if (study && !studySettingLoop && (range?.from !== study.from || range?.to !== study.to)) {
-    finishStudy();
-    showToast('Boucle changée : parcours d’étude arrêté', 2500);
-  }
+  study.loopChanged(range);
   tempo.stop();
   view.setLoop(range);
   if (practice.state.active) practice.restartLoop();
@@ -410,170 +397,23 @@ function showStatus(): void {
   setText($('sound-label'), sounds.label);
   setText(zoomLabel, `${Math.round(view.zoom * 100)} %`);
   if (!view.isLoaded) return;
-  scheduleSave();
+  saver.schedule();
   // Dans la barre du haut, à droite : temps mesurés (cachés si la barre est étroite) et mesure du curseur.
   showExerciseBar();
   setText($('status-timings'), timingsText);
   setText($('status-position'), view.atEnd ? 'fin de la partition' : `mesure ${view.currentMeasure}`);
 }
 
-const reportDialog = $<HTMLDialogElement>('report');
-let reportShown = false;
-
-
-
-/**
- * Fenêtre de fin de morceau : pourcentage, détails et mesures à retravailler (chacune mise en boucle d'un clic, qui
- * relance l'exercice).
- */
-function openReport(options: {
-  mode: ExerciseMode;
-  accuracy: number;
-  details: string[];
-  measures: { measure: number; label: string }[];
-  dynamics?: DynamicsSummary;
-}): void {
-  const { accuracy } = options;
-  $('report-title').textContent = accuracy >= 95 ? 'Excellent !' : accuracy >= 80 ? 'Bien joué !' : 'Morceau terminé';
-  $('report-accuracy').textContent = `${accuracy} %`;
-  const details = $('report-details');
-  details.replaceChildren(
-    ...options.details.flatMap((line, index) => (index ? [document.createElement('br'), line] : [line])),
-  );
-  const dynamics = $('report-dynamics');
-  dynamics.hidden = !options.dynamics;
-  dynamics.textContent = options.dynamics ? describeDynamics(options.dynamics) : '';
-  const measures = $('report-measures');
-  measures.innerHTML = '';
-  if (options.measures.length === 0) {
-    measures.innerHTML = '<p>Aucune mesure à retravailler.</p>';
-  } else {
-    const intro = document.createElement('p');
-    intro.textContent = 'Mesures à retravailler (un clic pour les mettre en boucle) :';
-    measures.append(intro);
-    for (const { measure, label } of options.measures.slice(0, 5)) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'rework';
-      button.textContent = `Mesure ${measure} — ${label}`;
-      button.addEventListener('click', () => {
-        reportDialog.close();
-        changeLoop({ from: measure, to: measure });
-        void startExercise(options.mode);
-      });
-      measures.append(button);
-    }
-  }
-  $('report-best').textContent = '';
-  $('report-replay').hidden = options.mode !== 'mesure'; // seul le mode en mesure enregistre une prise
-  reportMode = options.mode;
-  reportDialog.showModal();
-}
-
-let reportMode: ExerciseMode = 'attente';
-
-
-
-
-function showReport(report: PracticeReport): void {
-  openReport({
-    mode: 'attente',
-    accuracy: report.accuracy,
-    details: [
-      `justes du premier coup · ${plural(report.notes, 'note')}, ${plural(report.wrongs, 'fausse note', 'fausses notes')}, en ${formatDuration(report.durationMs)}`,
-    ],
-    measures: report.measuresToRework.map(({ measure, wrongs }) => ({ measure, label: plural(wrongs, 'fausse note', 'fausses notes') })),
-    dynamics: report.dynamics,
-  });
-  if (report.partial) {
-    $('report-best').textContent = PARTIAL_TEXT;
-    return;
-  }
-  const { partial: _, ...result } = report;
-  void recordResult('attente', {
-    ...result,
-    dynamics: report.dynamics?.okPercent,
-    measures: report.measuresToRework.map(({ measure, wrongs }) => ({ measure, errors: wrongs })),
-  });
-}
-
-
-function showTempoReport(report: TempoReport): void {
-  const { stats } = report;
-  openReport({
-    mode: 'mesure',
-    accuracy: report.accuracy,
-    details: [
-      `notes justes · ${plural(stats.missed, 'manquée')}, ${plural(stats.wrongs, 'fausse note', 'fausses notes')}, en ${formatDuration(report.durationMs)}`,
-      `${report.onTimePercent} % à temps (${stats.onTime}) · en avance ${stats.early} · en retard ${stats.late}`,
-      `${tendency(report.meanOffset)} · régularité ± ${report.spread} ms`,
-    ],
-    measures: report.measuresToRework.map(({ measure, problems }) => ({ measure, label: plural(problems, 'erreur') })),
-    dynamics: report.dynamics,
-  });
-  if (report.partial) {
-    $('report-best').textContent = PARTIAL_TEXT;
-    return;
-  }
-  void recordResult('mesure', {
-    accuracy: report.accuracy,
-    notes: stats.onTime + stats.early + stats.late,
-    wrongs: stats.wrongs,
-    durationMs: report.durationMs,
-    onTimePercent: report.onTimePercent,
-    bpm: report.bpm,
-    hands: report.hands,
-    measures: report.measuresToRework.map(({ measure, problems }) => ({ measure, errors: problems })),
-    dynamics: report.dynamics?.okPercent,
-  });
-}
-
-/** Garde le score du passage dans la fiche de la partition, et dit s'il bat le meilleur précédent du même exercice. */
-async function recordResult(
-  mode: ExerciseMode,
-  report: Omit<ScoreResult, 'date' | 'mode'>,
-): Promise<void> {
-  let previousBest: number | undefined;
-  let courseLine = '';
-  const entry = await updateScore(scoreId, (entry) => {
-    previousBest = bestAccuracy(entry, mode);
-    // Exercice du parcours par niveaux : dit s'il vient d'être acquis, ou ce qu'il manque.
-    const course = mode === 'mesure' ? courseStepOf(entry) : undefined;
-    if (course && !entry.results.some((result) => meetsGoal(course.step, result))) {
-      courseLine = meetsGoal(course.step, { ...report, mode })
-        ? ` Exercice acquis (parcours, niveau ${course.level.difficulty}) !`
-        : ` ${missingForGoal(course.step, report)}`;
-    }
-    entry.results.push({
-      date: new Date().toISOString(),
-      accuracy: report.accuracy,
-      notes: report.notes,
-      wrongs: report.wrongs,
-      durationMs: report.durationMs,
-      mode,
-      onTimePercent: report.onTimePercent,
-      bpm: report.bpm,
-      hands: report.hands,
-      measures: report.measures,
-      dynamics: report.dynamics,
-    });
-  });
-  if (!entry) return;
-  $('report-best').textContent =
-    previousBest === undefined
-      ? 'Premier passage enregistré.'
-      : report.accuracy > previousBest
-        ? `Nouveau record ! (précédent : ${previousBest} %)`
-        : `Meilleur score : ${previousBest} %.`;
-  $('report-best').textContent += courseLine;
-  void routineBar.then((bar) => bar?.refresh()); // passage complet : l'étape « en entier » est faite
-}
-
-$('report-restart').addEventListener('click', () => {
-  reportDialog.close();
-  void startExercise(reportMode);
+// Fenêtre de fin de morceau, qui garde aussi le score du passage.
+const report = new ReportDialog(scoreId, {
+  rework: (measure, mode) => {
+    changeLoop({ from: measure, to: measure });
+    void startExercise(mode);
+  },
+  restart: (mode) => void startExercise(mode),
+  recorded: () => void routineBar.then((bar) => bar?.refresh()), // passage complet : l'étape « en entier » est faite
 });
-$('report-close').addEventListener('click', () => reportDialog.close());
+let reportShown = false;
 
 /** Points faibles : met en boucle les mesures les plus ratées des derniers passages, et lance l'exercice si le piano est là. */
 async function workWeakSpot(): Promise<void> {
@@ -583,7 +423,7 @@ async function workWeakSpot(): Promise<void> {
     showToast('Pas encore de points faibles : joue le morceau en entier une fois (mode attente ou en mesure).', 4000);
     return;
   }
-  reportDialog.close();
+  report.close();
   changeLoop({ from: spot.from, to: spot.to });
   // Avec la montée de tempo en mesure, le passage repart lentement.
   if (ladderBox.checked && exercise === 'mesure' && player.tempoFactor * 100 > 70) applyTempo(70);
@@ -593,117 +433,28 @@ async function workWeakSpot(): Promise<void> {
 }
 $('weak-spot').addEventListener('click', () => void workWeakSpot());
 
-// Parcours d'étude d'un passage (src/exercise/study-path.ts) : mains séparées puis ensemble, lentement puis au tempo.
-let study: StudyState | undefined;
-let studySettingLoop = false;
-let studyTimer: number | undefined;
-const studyBar = $<HTMLDivElement>('study-bar');
-
-function showStudy(): void {
-  studyBar.hidden = !study;
-  if (view.isLoaded) showExerciseBar(); // ses boutons laissent la place à ceux du parcours, et reviennent après
-  if (!study) return;
-  const current = study.step;
-  $('study-steps').innerHTML = STUDY_STEPS.map(
-    (step, index) =>
-      `<li class="${index < current ? 'done' : index === current ? 'current' : ''}">${index < current ? '✓' : index + 1} ${step.short}</li>`,
-  ).join('');
-  const step = STUDY_STEPS[current];
-  const progress =
-    step.tempo === 'climb'
-      ? `tempo ${Math.round(player.tempoFactor * 100)} % → ${study.target} %`
-      : `réussis ${study.streak}/${REQUIRED_STREAK}`;
-  $('study-text').textContent = `${study.from === study.to ? `m. ${study.from}` : `m. ${study.from}–${study.to}`} · ${progress}`;
-  $('study-resume').hidden = tempo.state.active;
-}
-
-/** Règle et lance l'étape en cours ; `entering` : début de l'étape (tempo de départ), sinon reprise au tempo atteint. */
-async function runStudyStep(entering: boolean): Promise<void> {
-  if (!study) return;
-  clearTimeout(studyTimer);
-  const step = STUDY_STEPS[study.step];
-  if (!view.loop || view.loop.from !== study.from || view.loop.to !== study.to) {
-    studySettingLoop = true;
-    changeLoop({ from: study.from, to: study.to });
-    studySettingLoop = false;
-  }
-  applyMyHands(step.hands);
-  if (entering || step.tempo !== 'climb') applyTempo(stepTempo(step));
-  showStudy();
-  scheduleSave();
-  if (practiceButton.disabled) {
-    showToast('Connecte le piano (menu ☰) puis « Reprendre »', 3000);
-    return;
-  }
-  await startExercise('mesure');
-  showStudy();
-}
-
-async function startStudyFlow(chosen?: { from: number; to: number }): Promise<void> {
-  closeMenu();
-  if (study) return runStudyStep(false);
-  const { last } = view.measureRange;
-  const range = chosen ?? view.loop ?? { from: view.currentMeasure, to: Math.min(view.currentMeasure + 3, last) };
-  study = startStudy(range.from, range.to, Number(ladderTarget.value), player.myHands);
-  showToast(`Parcours d'étude, mesures ${range.from}–${range.to} : étape 1, ${STUDY_STEPS[0].label}`, 3500);
-  await runStudyStep(true);
-}
-
-/** Bilan d'un passage de boucle pendant le parcours. */
-function studyLoopPass(accuracy: number): void {
-  if (!study) return;
-  const current = Math.round(player.tempoFactor * 100);
-  const { state, action } = studyPass(study, accuracy, current);
-  study = state;
-  if (action.kind === 'tempo') {
-    applyTempo(action.tempo);
-    showToast(`Passage à ${accuracy} % : tempo ${current} → ${action.tempo} %`);
-  } else if (action.kind === 'next') {
-    tempo.stop();
-    const step = STUDY_STEPS[study.step];
-    showToast(`Étape validée ! Étape ${study.step + 1} : ${step.label}`, 3500);
-    studyTimer = window.setTimeout(() => void runStudyStep(true), 2500);
-  } else if (action.kind === 'done') {
-    tempo.stop();
-    const { from, to } = study;
-    finishStudy();
-    showToast(`Passage maîtrisé ! Mesures ${from}–${to} au tempo de ${current} %`, 5000);
-  } else {
-    showToast(`Passage à ${accuracy} %${accuracy >= DEFAULT_LADDER.success ? ' ✓' : ''}`);
-  }
-  showStudy();
-  scheduleSave();
-}
-
-/** Fin du parcours (réussi ou abandonné) : la main jouée d'avant revient. */
-function finishStudy(): void {
-  clearTimeout(studyTimer);
-  const before = study?.handsBefore;
-  study = undefined;
-  if (before) applyMyHands(before);
-  showStudy();
-  scheduleSave();
-}
-
-$('study').addEventListener('click', () => void startStudyFlow());
-$('study-resume').addEventListener('click', () => void runStudyStep(false));
-$('study-skip').addEventListener('click', () => {
-  if (!study) return;
-  tempo.stop();
-  const next = skipStep(study);
-  if (!next) {
-    finishStudy();
-    showToast('Parcours d’étude terminé');
-    return;
-  }
-  study = next;
-  showToast(`Étape ${study.step + 1} : ${STUDY_STEPS[study.step].label}`, 3000);
-  void runStudyStep(true);
+// Parcours d'étude d'un passage : mains séparées puis ensemble, lentement puis au tempo.
+const study = new StudyFlow({
+  view,
+  tempo: () => Math.round(player.tempoFactor * 100),
+  target: () => Number(ladderTarget.value),
+  hands: () => player.myHands,
+  applyMyHands,
+  applyTempo,
+  changeLoop,
+  pianoReady: () => !practiceButton.disabled,
+  measuring: () => tempo.state.active,
+  start: () => startExercise('mesure'),
+  stop: () => tempo.stop(),
+  // Ses boutons prennent la place de ceux de l'exercice, qui reviennent après.
+  shown: () => {
+    if (view.isLoaded) showExerciseBar();
+  },
+  changed: () => saver.schedule(),
 });
-$('study-quit').addEventListener('click', () => {
-  tempo.stop();
-  finishStudy();
-  showToast('Parcours d’étude quitté');
+$('study').addEventListener('click', () => {
+  closeMenu();
+  void study.start();
 });
 $('report-weak').addEventListener('click', () => void workWeakSpot());
 
@@ -712,7 +463,7 @@ function showPractice(state: PracticeState): void {
   // La fenêtre de fin s'ouvre une seule fois par morceau terminé.
   if (state.finished && state.report && !reportShown) {
     reportShown = true;
-    showReport(state.report);
+    report.showPractice(state.report);
   } else if (!state.finished) {
     reportShown = false;
   }
@@ -738,7 +489,6 @@ function showPractice(state: PracticeState): void {
 // Mode « en mesure ».
 let tempoReportShown = false;
 
-
 function showTempo(state: TempoState): void {
   updateAwake();
   if (!state.active && restoreAfterReplay) {
@@ -748,12 +498,12 @@ function showTempo(state: TempoState): void {
     showToast(state.report?.replay ? `Fin de la réécoute (${state.report.accuracy} %)` : 'Fin de la réécoute', 2500);
   }
   climbTempo(state);
-  if (study) showStudy(); // bouton « Reprendre » quand l'exercice s'arrête
+  if (study.active) study.show(); // bouton « Reprendre » quand l'exercice s'arrête
   if (state.finished && state.report?.replay) {
     tempoReportShown = true; // pas de fenêtre de fin ni d'enregistrement pour une réécoute
   } else if (state.finished && state.report && !tempoReportShown) {
     tempoReportShown = true;
-    showTempoReport(state.report);
+    report.showTempo(state.report);
   } else if (!state.finished) {
     tempoReportShown = false;
   }
@@ -804,7 +554,7 @@ tempo.onTake = (take) => {
 /** Réécoute la dernière prise : notes, tempo, boucle et mains de la prise, couleurs et clavier comme en direct. */
 async function replayTake(): Promise<void> {
   if (!view.isLoaded) return;
-  if (reportDialog.open) reportDialog.close();
+  report.close();
   practice.stop();
   tempo.stop(); // un exercice en cours devient la dernière prise
   player.pause();
@@ -907,7 +657,7 @@ async function startExercise(mode: ExerciseMode, fromCursor = false): Promise<vo
 const exerciseRunning = () => tempo.state.active || (practice.state.active && !practice.state.finished);
 
 /** Début de la partition ou de la boucle : là où un exercice commence quand il n'y a rien à reprendre. */
-const nothingToResume = () => !!study || !!view.loop || view.atEnd || view.playedTime < 1e-6;
+const nothingToResume = () => study.active || !!view.loop || view.atEnd || view.playedTime < 1e-6;
 
 /** Lance l'exercice à la mesure du curseur : après une pause, un changement de mode ou un déplacement. */
 async function startHere(mode: ExerciseMode): Promise<void> {
@@ -941,15 +691,15 @@ async function launchSession(plan: SessionPlan, range: { from: number; to: numbe
   tempo.stop();
   player.pause();
   if (plan.goal === 'apprendre') {
-    const started = startStudyFlow(range);
-    saveSettings();
+    const started = study.start(range);
+    saver.save();
     return started;
   }
   changeLoop(range);
   if (plan.passage?.kind === 'tout') view.restart();
   applyMyHands(plan.goal === 'ecouter' ? 'both' : plan.hands!);
   if (plan.goal !== 'decouvrir') applyTempo(plan.tempo!);
-  saveSettings(); // tout de suite : l'enregistrement différé attend une pause du jeu
+  saver.save(); // tout de suite : l'enregistrement différé attend une pause du jeu
   if (plan.goal === 'ecouter') {
     if (range) view.goToMeasure(range.from);
     player.start(await sounds.prepare());
@@ -962,13 +712,13 @@ async function launchSession(plan: SessionPlan, range: { from: number; to: numbe
 function showExerciseBar(): void {
   const running = exerciseRunning();
   const connected = midi.devices.some((device) => device.connected);
-  const ready = connected && !running && !study; // le parcours d'étude a ses propres boutons
-  if (running || study) sessionPanel.close(); // exercice lancé autrement (barre, touche de commande)
-  $('exercise-bar').hidden = sessionPanel.isOpen || (!!study && connected && !running && practiceStatus.hidden);
-  $('exercise-prepare').hidden = running || !!study;
-  $('exercise-modes').hidden = !!study;
+  const ready = connected && !running && !study.active; // le parcours d'étude a ses propres boutons
+  if (running || study.active) sessionPanel.close(); // exercice lancé autrement (barre, touche de commande)
+  $('exercise-bar').hidden = sessionPanel.isOpen || (study.active && connected && !running && practiceStatus.hidden);
+  $('exercise-prepare').hidden = running || study.active;
+  $('exercise-modes').hidden = study.active;
   // Boucle retirée d'un toucher, lecture en cours comprise ; pas pendant un exercice, qui recommencerait au début.
-  $('loop-clear').hidden = !view.loop || running || !!study;
+  $('loop-clear').hidden = !view.loop || running || study.active;
   if (view.loop) setText($('loop-clear'), `✕ Boucle ${view.loop.from}–${view.loop.to}`);
   for (const mode of ['attente', 'mesure'] as const) {
     const button = $(`mode-${mode}`);
@@ -991,7 +741,6 @@ function showExerciseBar(): void {
     connected || practiceButton.disabled ? MODE_HINTS[exercise] : 'Piano non détecté : vérifie qu’il est allumé et que le câble est branché.',
   );
 }
-
 
 function showError(message: string): void {
   status.textContent = message;
@@ -1026,12 +775,8 @@ async function openFromLibrary(): Promise<void> {
   if (settings.measure !== undefined && settings.measure <= last && (view.loop || !courseStepOf(entry))) view.goToMeasure(settings.measure);
   sessionPlan = settings.plan;
   // Parcours d'étude en cours : repris en pause, sur son passage.
-  if (settings.study && settings.study.to <= last && STUDY_STEPS[settings.study.step]) {
-    study = settings.study;
-    if (!view.loop || view.loop.from !== study.from || view.loop.to !== study.to) view.setLoop({ from: study.from, to: study.to });
-  }
-  showStudy();
-  lastSaved = JSON.stringify(currentSettings());
+  study.restore(settings.study);
+  saver.markSaved();
   showLoop();
   showStatus();
   void updateScore(entry.id, (saved) => {
@@ -1046,7 +791,7 @@ async function openFromLibrary(): Promise<void> {
 async function prepareRoutineStep(): Promise<void> {
   const step = activeStep(scoreId);
   if (!view.isLoaded || (step !== 'weak' && step !== 'piece')) return;
-  if (study) {
+  if (study.active) {
     showToast('Parcours d’étude en cours sur ce morceau : gardé tel quel.', 3000);
     return;
   }
@@ -1066,10 +811,7 @@ async function prepareRoutineStep(): Promise<void> {
   showToast(`Points faibles en boucle : ${spot.from === spot.to ? `mesure ${spot.from}` : `mesures ${spot.from}–${spot.to}`}`, 3000);
 }
 
-// Réglages de la partition, enregistrés peu après chaque changement (et en quittant la page).
-let lastSaved = '';
-let saveTimer: number | undefined;
-
+/** Réglages propres à cette partition, tels qu'enregistrés dans sa fiche. */
 function currentSettings(): ScoreSettings {
   return {
     measure: view.atEnd ? undefined : view.currentMeasure,
@@ -1078,39 +820,16 @@ function currentSettings(): ScoreSettings {
     tempo: Math.round(player.tempoFactor * 100),
     steadyTempo: view.steadyTempo || undefined,
     myHands: player.myHands,
-    study,
+    study: study.state,
     plan: sessionPlan,
   };
 }
 
-function saveSettings(): void {
-  clearTimeout(saveTimer);
-  saveTimer = undefined;
-  if (!view.isLoaded) return;
-  const settings = currentSettings();
-  const json = JSON.stringify(settings);
-  if (json === lastSaved) return;
-  lastSaved = json;
-  void updateScore(scoreId, (entry) => {
-    entry.settings = settings;
-  });
-}
-
-/** Réglages sans la mesure du curseur, qui change sans cesse pendant le jeu. */
-const withoutMeasure = (settings: ScoreSettings) => JSON.stringify({ ...settings, measure: undefined });
-
-/**
- * Enregistre bientôt. À l'arrêt : une fois les changements finis. Pendant un exercice ou la lecture, appelé à chaque
- * pas : seulement si un réglage a changé (la mesure attend la pause), sans que les pas suivants repoussent l'échéance.
- */
-function scheduleSave(): void {
-  if (player.state.playing || exerciseRunning()) {
-    if (saveTimer !== undefined || (lastSaved && withoutMeasure(currentSettings()) === withoutMeasure(JSON.parse(lastSaved)))) return;
-  }
-  clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(saveSettings, 800);
-}
-window.addEventListener('pagehide', saveSettings);
+const saver = new SettingsSaver(scoreId, {
+  loaded: () => view.isLoaded,
+  playing: () => player.state.playing || exerciseRunning(),
+  current: currentSettings,
+});
 
 async function connectPiano(): Promise<void> {
   connectButton.disabled = true;
@@ -1174,58 +893,15 @@ const zoom = (change: () => void) => () => {
   showStatus();
 };
 
-// Touches de commande du piano : tenir la touche de commande (la0 par défaut), puis une touche blanche au-dessus.
-const COMMANDS_KEY = 'pianoApp.pianoCommands';
-const COMMAND_KEY_KEY = COMMAND_KEY_STORAGE;
-const RESTART_KEY = 'pianoApp.restartOnWrong';
-const commands = new PianoCommands(midi, (command) => void runCommand(command));
-const commandsBox = $<HTMLInputElement>('piano-commands');
-const commandKeyButton = $<HTMLButtonElement>('command-key');
-const restartBox = $<HTMLInputElement>('restart-on-wrong');
-commands.enabled = commandsBox.checked = localStorage.getItem(COMMANDS_KEY) !== 'off';
-commands.commandKey = savedCommandKey();
-practice.restartOnWrong = restartBox.checked = pupilStorage.getItem(RESTART_KEY) === 'on';
+setupPianoCommands(midi, (command) => void runCommand(command));
 
-function showCommands(): void {
-  const key = commands.commandKey;
-  commandKeyButton.textContent = commands.isLearning ? 'Enfoncer une touche du piano…' : `Touche : ${frenchNoteName(key)}`;
-  commandKeyButton.classList.toggle('active', commands.isLearning);
-  const help = $('command-help');
-  help.hidden = !commands.enabled;
-  // Miniature du clavier : la touche à tenir et les touches numérotées, avec leur commande.
-  const legend = COMMANDS.map(({ short }, index) => `<b>${index + 1}</b> ${short}`).join(' · ');
-  help.innerHTML = `${commandKeyboardSvg(key, { labels: false })}<span>Tenir <strong>${frenchNoteName(key)}</strong> (en orange) puis la touche numérotée :<br>${legend}</span>`;
-}
-commandsBox.addEventListener('change', () => {
-  commands.enabled = commandsBox.checked;
-  localStorage.setItem(COMMANDS_KEY, commandsBox.checked ? 'on' : 'off');
-  showCommands();
-});
-commandKeyButton.addEventListener('click', () => {
-  if (commands.isLearning) commands.cancelLearning();
-  else
-    commands.learn((key) => {
-      localStorage.setItem(COMMAND_KEY_KEY, String(key));
-      showCommands();
-      showToast(`Touche de commande : ${frenchNoteName(key)}`);
-    });
-  showCommands();
-});
+const RESTART_KEY = 'pianoApp.restartOnWrong';
+const restartBox = $<HTMLInputElement>('restart-on-wrong');
+practice.restartOnWrong = restartBox.checked = pupilStorage.getItem(RESTART_KEY) === 'on';
 restartBox.addEventListener('change', () => {
   practice.restartOnWrong = restartBox.checked;
   pupilStorage.setItem(RESTART_KEY, restartBox.checked ? 'on' : 'off');
 });
-showCommands();
-
-/** Bulle brève au milieu de l'écran : confirme une commande donnée depuis le piano. */
-const toast = $('toast');
-let toastTimer: number | undefined;
-function showToast(text: string, ms = 1500): void {
-  toast.textContent = text;
-  toast.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (toast.hidden = true), ms);
-}
 
 /**
  * Saut de mesure (précédente, suivante) ou retour au début, sans casser ce qui tourne : le mode attente reprend à la

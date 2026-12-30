@@ -333,6 +333,7 @@ Le code est rangé par rôle dans `src/` (2026-12-29) :
 - `?vue=lecture`, `src/pages/reading-page.ts` : page de lecture de notes ; `src/learning/reading.ts` : niveaux, tirage pondéré, statistiques et note en MusicXML (sans affichage).
 - `?vue=pratique`, `src/pages/practice-page.ts` : page de suivi de pratique (chiffres clés, graphiques SVG) ; `src/storage/practice-log.ts` : journal du temps joué (comptage branché sur le piano, jours, séries, fusion, enregistrement).
 - `?vue=oreille`, `src/pages/ear-page.ts` : page « Écoute et répète » ; `src/learning/ear.ts` : niveaux, tirage des phrases, réponse et MusicXML (sans affichage).
+- `src/pages/score/` : `score-page.ts` assemble l'écran Partition ; à part, `report-dialog.ts` (fenêtre de fin et enregistrement du score), `study-flow.ts` (déroulé du parcours d'étude et son bandeau), `command-settings.ts` (réglages des touches de commande), `settings-saver.ts` (enregistrement des réglages de la partition), `toast.ts` (bulle au milieu de l'écran).
 - `src/pages/score/session-panel.ts`, `src/exercise/session-plan.ts`, `src/styles/session.css` : panneau « Préparer » de l'écran Partition.
 - `?vue=gammes`, `src/pages/scales-page.ts` : page des gammes et arpèges ; `src/learning/scales.ts` : notes, doigtés et MusicXML des gammes et arpèges (sans affichage).
 - `src/score/dynamics.ts` : nuances (carte des nuances d'une partition, vélocités visées, jugement et cumul).
