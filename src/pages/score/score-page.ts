@@ -1078,6 +1078,7 @@ function currentSettings(): ScoreSettings {
 
 function saveSettings(): void {
   clearTimeout(saveTimer);
+  saveTimer = undefined;
   if (!view.isLoaded) return;
   const settings = currentSettings();
   const json = JSON.stringify(settings);
@@ -1088,7 +1089,17 @@ function saveSettings(): void {
   });
 }
 
+/** Réglages sans la mesure du curseur, qui change sans cesse pendant le jeu. */
+const withoutMeasure = (settings: ScoreSettings) => JSON.stringify({ ...settings, measure: undefined });
+
+/**
+ * Enregistre bientôt. À l'arrêt : une fois les changements finis. Pendant un exercice ou la lecture, appelé à chaque
+ * pas : seulement si un réglage a changé (la mesure attend la pause), sans que les pas suivants repoussent l'échéance.
+ */
 function scheduleSave(): void {
+  if (player.state.playing || exerciseRunning()) {
+    if (saveTimer !== undefined || (lastSaved && withoutMeasure(currentSettings()) === withoutMeasure(JSON.parse(lastSaved)))) return;
+  }
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(saveSettings, 800);
 }
