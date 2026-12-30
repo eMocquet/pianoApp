@@ -82,6 +82,9 @@
   .day-charts {
     grid-template-columns: 1fr 1fr;
   }
+  .weeks {
+    grid-column: 1 / -1;
+  }
 }
 .stat-tile,
 .viz-card {
@@ -304,4 +307,26 @@
   fill: var(--surface-1);
   stroke: var(--hand);
   stroke-width: 2;
+}
+/* Temps par semaine : une couleur par activité, dans l'ordre validé de la palette (voisines distinctes pour tous). */
+.activity-pieces {
+  --level: #257de0;
+}
+.activity-exercises {
+  --level: #f47230;
+}
+.activity-reading {
+  --level: #00b894;
+}
+.activity-chords {
+  --level: #f2a600;
+}
+.activity-ear {
+  --level: #ee7fac;
+}
+.chart-svg [class*='activity-'] {
+  fill: var(--level);
+}
+.chart-tooltip .legend-square {
+  display: inline-block;
 }

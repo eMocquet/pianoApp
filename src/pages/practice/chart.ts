@@ -26,6 +26,17 @@ export const chartWidth = (id: string) => Math.max(300, $(id).clientWidth);
 export const newChart = (width: number, height: number, label: string) =>
   svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'chart-svg', role: 'img', 'aria-label': label });
 
+/** Graduation « ronde » d'un axe en minutes : 4 lignes au plus. */
+export const niceStep = (max: number) => [1, 2, 5, 10, 15, 20, 30, 60, 120, 180, 300].find((step) => max / step <= 4) ?? 600;
+export const minutesTick = (min: number) => (min < 60 ? `${min}` : min % 60 ? `${Math.floor(min / 60)} h ${min % 60}` : `${min / 60} h`);
+
+/** Barre posée sur `base`, bout arrondi en haut. */
+export function barPath(x: number, base: number, width: number, height: number): string {
+  const top = base - height;
+  const r = Math.min(4, height, width / 2);
+  return `M${x},${base} V${top + r} Q${x},${top} ${x + r},${top} H${x + width - r} Q${x + width},${top} ${x + width},${top + r} V${base} Z`;
+}
+
 /** Infobulle près du pointeur (gardée dans la fenêtre). */
 function showTip(event: PointerEvent, html: string): void {
   const tooltip = $('tooltip');

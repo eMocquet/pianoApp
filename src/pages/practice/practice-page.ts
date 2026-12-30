@@ -14,12 +14,14 @@ import { $, appRoot } from '../../ui/dom';
 import type { ScoreEntry, ScoreResult } from '../../storage/score-entry';
 import { urlOf } from '../../views';
 import { renderCalendar } from './calendar-chart';
-import { bindTip, chartWidth, dateFormat, endLabels, newChart, numbersTable, passDate, passDateShort, passLabel, shortDate, svg, toDate } from './chart';
+import { barPath, bindTip, chartWidth, dateFormat, endLabels, minutesTick, newChart, niceStep, numbersTable, passDate, passDateShort, passLabel, shortDate, svg, toDate } from './chart';
 import { renderErrorMap } from './error-map';
 import { renderTempoChart } from './tempo-chart';
+import { renderWeeks } from './week-chart';
 
 /**
- * Suivi de pratique (?vue=pratique) : temps joué par jour, jours d'affilée, calendrier de l'année, et progression de
+ * Suivi de pratique (?vue=pratique) : temps joué par jour, jours d'affilée, calendrier de l'année, temps par semaine et par
+ * activité, et progression de
  * chaque partition (justesse, tempo et erreurs de ses passages enregistrés). Graphiques en SVG, avec infobulles et
  * tableau des chiffres.
  */
@@ -48,6 +50,12 @@ app.innerHTML = `
         <h2>Temps joué par jour <span class="muted">· ${DAYS} derniers jours</span></h2>
         <div id="days-chart" class="chart"></div>
         <details class="chart-table"><summary>Voir les chiffres</summary><div id="days-table"></div></details>
+      </section>
+      <section class="viz-card weeks">
+        <h2>Temps par semaine et par activité <span id="weeks-period" class="muted"></span></h2>
+        <div id="weeks-legend" class="chart-legend"></div>
+        <div id="weeks-chart" class="chart"></div>
+        <details class="chart-table"><summary>Voir les chiffres</summary><div id="weeks-table"></div></details>
       </section>
     </div>
     <section class="viz-card">
@@ -87,12 +95,6 @@ app.innerHTML = `
   <div id="tooltip" class="chart-tooltip" role="status" hidden></div>
 `;
 
-/** Graduation « ronde » de l'axe des minutes : 4 lignes au plus. */
-function niceStep(max: number): number {
-  for (const step of [1, 2, 5, 10, 15, 20, 30, 60, 120]) if (max / step <= 4) return step;
-  return 240;
-}
-
 function renderTiles(log: PracticeLog, today: string): void {
   const days = lastDays(log, today, 7);
   const week = days.reduce((sum, d) => sum + d.ms, 0);
@@ -129,7 +131,7 @@ function renderDays(log: PracticeLog, today: string): void {
   for (let min = 0; min <= top; min += step) {
     chart.append(svg('line', { x1: pad.left, x2: width - pad.right, y1: y(min), y2: y(min), class: min ? 'grid' : 'axis' }));
     const label = svg('text', { x: pad.left - 6, y: y(min) + 4, class: 'tick', 'text-anchor': 'end' });
-    label.textContent = min < 60 ? `${min}` : min % 60 ? `${Math.floor(min / 60)} h ${min % 60}` : `${min / 60} h`;
+    label.textContent = minutesTick(min);
     chart.append(label);
   }
   const unit = svg('text', { x: pad.left - 6, y: pad.top - 12, class: 'tick', 'text-anchor': 'end' });
@@ -150,16 +152,7 @@ function renderDays(log: PracticeLog, today: string): void {
     const cx = pad.left + band * index + band / 2;
     if (ms > 0) {
       const h = Math.max(2, (min / top) * plotH);
-      const x0 = cx - barW / 2;
-      const yTop = pad.top + plotH - h;
-      const r = Math.min(4, h, barW / 2);
-      // Bout arrondi en haut, carré sur l'axe.
-      chart.append(
-        svg('path', {
-          d: `M${x0},${pad.top + plotH} V${yTop + r} Q${x0},${yTop} ${x0 + r},${yTop} H${x0 + barW - r} Q${x0 + barW},${yTop} ${x0 + barW},${yTop + r} V${pad.top + plotH} Z`,
-          class: `bar${ms >= STREAK_DAY_MS ? '' : ' bar-short'}`,
-        }),
-      );
+      chart.append(svg('path', { d: barPath(cx - barW / 2, pad.top + plotH, barW, h), class: `bar${ms >= STREAK_DAY_MS ? '' : ' bar-short'}` }));
     }
     if (index % 7 === (days.length - 1) % 7) {
       const label = svg('text', { x: cx, y: height - 8, class: 'tick', 'text-anchor': 'middle' });
@@ -264,8 +257,7 @@ function renderScoreChart(entry: ScoreEntry): void {
 /** Redessine les graphiques de la partition choisie. */
 let drawChosen = () => {};
 
-async function renderScores(log: PracticeLog): Promise<void> {
-  const entries = await listScores();
+function renderScores(log: PracticeLog, entries: ScoreEntry[]): void {
   const totals = totalsByScore(log);
   const rows = entries
     .filter((entry) => totals.has(entry.id) || entry.results.length)
@@ -304,7 +296,13 @@ async function renderScores(log: PracticeLog): Promise<void> {
 const log = loadLog();
 const today = localDay(new Date());
 renderTiles(log, today);
-void renderScores(log);
+/** Fiches de la bibliothèque, une fois lues : elles disent quels temps sont des morceaux et lesquels des exercices. */
+let entries: ScoreEntry[] | undefined;
+void listScores().then((scores) => {
+  entries = scores;
+  renderWeeks(log, today, entries);
+  renderScores(log, entries);
+});
 
 // Graphiques dessinés à la largeur de leur place : refaits quand elle change (fenêtre, tablette tournée).
 let drawnWidth = 0;
@@ -313,5 +311,6 @@ new ResizeObserver(([{ contentRect }]) => {
   drawnWidth = contentRect.width;
   renderCalendar(log, today);
   renderDays(log, today);
+  if (entries) renderWeeks(log, today, entries);
   drawChosen();
 }).observe(document.querySelector('main')!);
