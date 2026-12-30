@@ -22,7 +22,7 @@ export const scoreTemplate = () => `
       </span>
     </span>
     <span class="separator"></span>
-    <button id="reset" type="button" class="icon-button" ${labelled('Début', 'Début (Origine)')}>${icon('first')}</button>
+    <button id="reset" type="button" class="icon-button" ${labelled('Début', 'Début de la partition, ou de la boucle (Origine)')}>${icon('first')}</button>
     <button id="prev" type="button" class="icon-button" ${labelled('Précédent', 'Précédent (←)')}>${icon('previous')}</button>
     <button id="next" type="button" class="icon-button" ${labelled('Suivant', 'Suivant (→ ou Espace)')}>${icon('next')}</button>
     <span class="separator"></span>
@@ -115,6 +115,7 @@ export const scoreTemplate = () => `
     <button id="exercise-connect" type="button" class="primary">${icon('plug')}<span>Connecter le piano</span></button>
     <button id="exercise-go" type="button" class="primary">${icon('play')}<span id="exercise-go-text">Commencer</span></button>
     <button id="exercise-prepare" type="button" title="Choisir pas à pas : but, passage, main, tempo">${icon('settings')}Préparer</button>
+    <button id="loop-clear" type="button" title="Retirer la boucle : lecture et exercices reprennent sur toute la partition" hidden></button>
     <button id="exercise-restart" type="button">${icon('first')}Depuis le début</button>
     <button id="exercise-pause" type="button">${icon('pause')}<span id="exercise-pause-text">Pause</span></button>
     <span id="exercise-hint" class="exercise-hint"></span>

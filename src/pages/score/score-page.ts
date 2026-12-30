@@ -328,6 +328,10 @@ $('loop-to-cursor').addEventListener('click', () => {
 loopApply.addEventListener('click', () => {
   changeLoop(view.loop ? undefined : { from: Number(loopFrom.value), to: Number(loopTo.value) });
 });
+$('loop-clear').addEventListener('click', () => {
+  changeLoop(undefined);
+  showToast('Boucle retirée');
+});
 // Bornes modifiées pendant que la boucle est active : appliquées tout de suite.
 for (const input of [loopFrom, loopTo]) {
   input.addEventListener('change', () => {
@@ -963,6 +967,9 @@ function showExerciseBar(): void {
   $('exercise-bar').hidden = sessionPanel.isOpen || (!!study && connected && !running && practiceStatus.hidden);
   $('exercise-prepare').hidden = running || !!study;
   $('exercise-modes').hidden = !!study;
+  // Boucle retirée d'un toucher, lecture en cours comprise ; pas pendant un exercice, qui recommencerait au début.
+  $('loop-clear').hidden = !view.loop || running || !!study;
+  if (view.loop) setText($('loop-clear'), `✕ Boucle ${view.loop.from}–${view.loop.to}`);
   for (const mode of ['attente', 'mesure'] as const) {
     const button = $(`mode-${mode}`);
     button.classList.toggle('active', exercise === mode);
@@ -1283,7 +1290,8 @@ async function runCommand(command: PianoCommand): Promise<void> {
 }
 
 const actions: Record<string, () => void> = {
-  reset: moveCursor(() => view.reset()),
+  // Début de la boucle s'il y en a une ; en pleine lecture, elle repart de là (sinon la première note serait sautée).
+  reset: () => (player.state.playing && !tempo.state.active ? jump('restart') : moveCursor(() => view.restart())()),
   prev: moveCursor(() => view.previous()),
   next: moveCursor(() => view.next()),
   'zoom-in': zoom(() => view.zoomIn()),

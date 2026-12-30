@@ -153,7 +153,7 @@ app.innerHTML = `
       ${keys([
         [ic('home', 'Accueil'), 'retour à la bibliothèque (la maison est en tête de la barre sur toutes les pages)'],
         [ic('menu', 'Menu'), 'ce qui sert moins souvent (voir ci-dessous) ; une boucle active s’affiche à côté (« 3–5 »)'],
-        [`${icon('first')}${icon('previous')}${icon('next')}`, 'curseur au début, pas précédent, pas suivant'],
+        [`${icon('first')}${icon('previous')}${icon('next')}`, 'curseur au début (de la boucle s’il y en a une), pas précédent, pas suivant'],
         [`${icon('zoomOut')} 100 % ${icon('zoomIn')}`, 'zoom de 50 à 200 %'],
         [ic('keyboard', 'Clavier'), 'afficher ou masquer le clavier à l’écran : masqué, on travaille la lecture de la partition sans aide'],
         [ic('focus', 'Concentration'), 'partition seule, sans barre ni clavier ; en sortir par F, Échap, le petit bouton en haut à droite ou la touche de commande du piano'],
@@ -175,7 +175,7 @@ app.innerHTML = `
       <p>Le menu se referme en touchant ailleurs ou avec Échap ; il reste ouvert après « Noms des notes » et « Couleur par main », pour essayer plusieurs choix.</p>
       <h3>Réglages</h3>
       <ul>
-        <li><strong>Boucle</strong> : mesures A à B (« A = curseur », « B = curseur »), puis « Activer » ; lecture et exercices tournent sur ce passage.</li>
+        <li><strong>Boucle</strong> : mesures A à B (« A = curseur », « B = curseur »), puis « Activer » ; lecture et exercices tournent sur ce passage. Pour la retirer : « ✕ Boucle 3–5 », sous la barre (exercice en pause).</li>
         <li><strong>Je joue</strong> : les deux mains, ou une seule (l'app joue l'autre en accompagnement).</li>
         <li><strong>Exercice</strong> : mode attente ou en mesure ; métronome ; reprendre la mesure après une faute (mode attente) ; juger les nuances (voir <a href="#nuances">Nuances</a>) ; réécoute avec la partition en sourdine (voir <a href="#reecoute">Réécouter sa prise</a>).</li>
         <li><strong>Touches de commande</strong> : commander l'app depuis le piano (voir <a href="#commandes">ci-dessous</a>) ; le bouton « Touche : … » change la touche de commande (enfoncer la touche voulue).</li>
