@@ -60,9 +60,9 @@ svg .note-wrong,
   stroke-linejoin: round;
   pointer-events: none;
 }
-/* Mesures de la boucle, surlignées derrière la partition. */
+/* Mesures de la boucle, surlignées derrière la partition. Translucide : le curseur d'OSMD est dessous. */
 .loop-zone {
-  fill: #fff4cc;
+  fill: rgb(255 200 0 / 20%);
   stroke: #f0b429;
   stroke-width: 1;
   pointer-events: none;
