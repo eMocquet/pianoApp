@@ -11,18 +11,19 @@ import {
   type PracticeLog,
 } from '../../storage/practice-log';
 import { $, appRoot } from '../../ui/dom';
-import type { ScoreEntry, ScoreResult } from '../../storage/score-entry';
+import type { ExerciseMode, ScoreEntry, ScoreResult } from '../../storage/score-entry';
 import { urlOf } from '../../views';
 import { renderCalendar } from './calendar-chart';
-import { barPath, bindTip, chartWidth, dateFormat, endLabels, minutesTick, newChart, niceStep, numbersTable, passDate, passDateShort, passLabel, shortDate, svg, toDate } from './chart';
+import { barPath, bindTip, chartWidth, dateFormat, minutesTick, newChart, niceStep, numbersTable, shortDate, svg, toDate } from './chart';
 import { renderErrorMap } from './error-map';
+import { renderPercentChart } from './percent-chart';
 import { renderTempoChart } from './tempo-chart';
 import { renderWeeks } from './week-chart';
 
 /**
  * Suivi de pratique (?vue=pratique) : temps joué par jour, jours d'affilée, calendrier de l'année, temps par semaine et par
  * activité, et progression de
- * chaque partition (justesse, tempo et erreurs de ses passages enregistrés). Graphiques en SVG, avec infobulles et
+ * chaque partition (justesse, tempo, rythme, nuances et erreurs de ses passages enregistrés). Graphiques en SVG, avec infobulles et
  * tableau des chiffres.
  */
 
@@ -78,6 +79,15 @@ app.innerHTML = `
               <div id="tempo-legend" class="chart-legend"></div>
               <div id="tempo-chart" class="chart"></div>
               <details class="chart-table"><summary>Voir les chiffres</summary><div id="tempo-table"></div></details>
+            </div>
+          </div>
+          <div>
+            <h4>Rythme et nuances</h4>
+            <p id="quality-empty" class="muted">Rien encore : le rythme est relevé quand tu joues ce morceau en entier, en mesure ; les nuances, dans les deux modes, si la partition en a.</p>
+            <div id="quality-block">
+              <div id="quality-legend" class="chart-legend"></div>
+              <div id="quality-chart" class="chart"></div>
+              <details class="chart-table"><summary>Voir les chiffres</summary><div id="quality-table"></div></details>
             </div>
           </div>
         </div>
@@ -176,81 +186,47 @@ function renderDays(log: PracticeLog, today: string): void {
     chart.append(hit);
   });
   $('days-chart').replaceChildren(chart);
-  $('days-table').innerHTML = `<table class="help-table"><thead><tr><th>Jour</th><th>Temps joué</th></tr></thead><tbody>${[...days]
-    .reverse()
-    .map(({ day, ms }) => `<tr><td>${dateFormat.format(toDate(day))}</td><td>${ms ? formatPractice(ms) : '—'}</td></tr>`)
-    .join('')}</tbody></table>`;
+  $('days-table').innerHTML = numbersTable(
+    ['Jour', 'Temps joué'],
+    [...days].reverse().map(({ day, ms }) => [dateFormat.format(toDate(day)), ms ? formatPractice(ms) : '—']),
+  );
 }
 
-const MODES = [
-  { mode: 'attente', label: 'mode attente', className: 'series-1' },
-  { mode: 'mesure', label: 'en mesure', className: 'series-2' },
-] as const;
+const inMode = (mode: ExerciseMode) => (result: ScoreResult) => ((result.mode ?? 'attente') === mode ? result.accuracy : undefined);
 
-const modeOf = (result: ScoreResult) => result.mode ?? 'attente';
-
-/** Courbe de justesse des passages d'une partition : une ligne par exercice, de 0 à 100 %. */
-function renderScoreChart(entry: ScoreEntry): void {
-  const results = entry.results;
+/** Courbe de justesse des passages d'une partition : une ligne par exercice. */
+function renderAccuracy(entry: ScoreEntry): void {
   $('score-chart-block').hidden = false;
   $('score-chart-title').textContent = entry.title;
-  const width = chartWidth('score-chart');
-  const height = 240;
-  const pad = { left: 48, right: 150, top: 14, bottom: 30 };
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
-  const n = results.length;
-  const x = (index: number) => pad.left + (n <= 1 ? plotW / 2 : (index / (n - 1)) * plotW);
-  const y = (percent: number) => pad.top + plotH - (percent / 100) * plotH;
-  const chart = newChart(width, height, `Justesse des passages de ${entry.title}`);
-  for (const percent of [0, 25, 50, 75, 100]) {
-    chart.append(svg('line', { x1: pad.left, x2: pad.left + plotW, y1: y(percent), y2: y(percent), class: percent ? 'grid' : 'axis' }));
-    const label = svg('text', { x: pad.left - 6, y: y(percent) + 4, class: 'tick', 'text-anchor': 'end' });
-    label.textContent = `${percent} %`;
-    chart.append(label);
-  }
-  for (const index of n <= 1 ? [0] : [0, n - 1]) {
-    const label = svg('text', { x: x(index), y: height - 10, class: 'tick', 'text-anchor': index === 0 && n > 1 ? 'start' : 'end' });
-    label.textContent = passLabel(index, results[index], plotW);
-    chart.append(label);
-  }
-  const present = MODES.filter(({ mode }) => results.some((r) => modeOf(r) === mode));
-  const labels: { y: number; text: string }[] = [];
-  for (const { mode, label, className } of present) {
-    const points = results.map((r, i) => ({ r, i })).filter(({ r }) => modeOf(r) === mode);
-    if (points.length > 1) {
-      chart.append(svg('polyline', { points: points.map(({ r, i }) => `${x(i)},${y(r.accuracy)}`).join(' '), class: `line ${className}` }));
-    }
-    for (const { r, i } of points) chart.append(svg('circle', { cx: x(i), cy: y(r.accuracy), r: 4.5, class: `dot ${className}` }));
-    // Étiquette directe au bout de la ligne (texte en couleur de texte, repère de couleur à côté).
-    const last = points[points.length - 1];
-    labels.push({ y: y(last.r.accuracy) + 4, text: `${label} ${last.r.accuracy} %` });
-  }
-  endLabels(chart, pad.left + plotW + 10, labels);
-  // Survol : ligne verticale qui suit le passage le plus proche.
-  const cross = svg('line', { y1: pad.top, y2: pad.top + plotH, class: 'crosshair', visibility: 'hidden' });
-  chart.append(cross);
-  const hit = svg('rect', { x: pad.left - 10, y: pad.top, width: plotW + 20, height: plotH, class: 'hit' });
-  chart.append(hit);
-  bindTip(
-    hit,
-    (px) => {
-      const index = n <= 1 ? 0 : Math.max(0, Math.min(n - 1, Math.round(((px - pad.left) / plotW) * (n - 1))));
-      const r = results[index];
-      cross.setAttribute('x1', String(x(index)));
-      cross.setAttribute('x2', String(x(index)));
-      cross.setAttribute('visibility', 'visible');
-      const onTime = r.onTimePercent === undefined ? '' : ` · ${r.onTimePercent} % à temps`;
-      return `<strong>Passage ${index + 1}</strong> · ${passDate(r)}<br>${MODES.find((m) => m.mode === modeOf(r))!.label} : <strong>${r.accuracy} %</strong>${onTime}`;
+  renderPercentChart(
+    {
+      id: 'score',
+      label: `Justesse des passages de ${entry.title}`,
+      series: [
+        { label: 'mode attente', className: 'series-1', value: inMode('attente') },
+        { label: 'en mesure', className: 'series-2', value: inMode('mesure') },
+      ],
+      note: ({ onTimePercent }) => (onTimePercent === undefined ? '' : ` · ${onTimePercent} % à temps`),
     },
-    () => cross.setAttribute('visibility', 'hidden'),
+    entry.results,
   );
-  $('score-chart').replaceChildren(chart);
-  $('score-legend').innerHTML =
-    present.length > 1 ? present.map(({ label, className }) => `<span class="legend-item"><span class="legend-swatch ${className}"></span>${label}</span>`).join('') : '';
-  $('score-table').innerHTML = numbersTable(
-    ['Passage', 'Date', 'Exercice', 'Justesse'],
-    results.map((r, i) => [i + 1, passDateShort(r), MODES.find((m) => m.mode === modeOf(r))!.label, `${r.accuracy} %`]),
+}
+
+/** Courbes de la part des notes jouées à temps, et de celles jouées à la force écrite. */
+function renderQuality(entry: ScoreEntry): void {
+  const known = entry.results.some(({ onTimePercent, dynamics }) => onTimePercent !== undefined || dynamics !== undefined);
+  $('quality-empty').hidden = known;
+  $('quality-block').hidden = !known; // montré avant le dessin, qui prend la largeur de sa place
+  renderPercentChart(
+    {
+      id: 'quality',
+      label: `Rythme et nuances des passages de ${entry.title}`,
+      series: [
+        { label: 'à temps', className: 'series-3', value: ({ onTimePercent }) => onTimePercent },
+        { label: 'nuances', className: 'series-4', value: ({ dynamics }) => dynamics },
+      ],
+    },
+    entry.results,
   );
 }
 
@@ -279,8 +255,9 @@ function renderScores(log: PracticeLog, entries: ScoreEntry[]): void {
     if (!entry?.results.length) return;
     for (const row of document.querySelectorAll('.score-progress tr')) row.classList.toggle('selected', (row as HTMLElement).dataset.id === id);
     drawChosen = () => {
-      renderScoreChart(entry);
+      renderAccuracy(entry);
       renderTempoChart(entry);
+      renderQuality(entry);
       renderErrorMap(entry);
     };
     drawChosen();

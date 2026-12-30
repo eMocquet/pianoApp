@@ -9,6 +9,8 @@
   --series-1: #257de0;
   --series-1-light: #a9cbf3;
   --series-2: #f47230;
+  --series-3: #00a383;
+  --series-4: #6a4ce2;
   /* Mains : couleurs distinctes pour les daltoniens aussi, contrairement au bleu et au violet du clavier. */
   --hands-right: #257de0;
   --hands-left: #6b21a8;
@@ -75,7 +77,11 @@
 @media (min-width: 1100px) {
   .chart-pair {
     grid-template-columns: 1fr 1fr;
-    gap: 2rem;
+    gap: 0 2rem;
+  }
+  /* Troisième graphique seul sur sa ligne : il la prend en entier. */
+  .chart-pair > :nth-child(3) {
+    grid-column: 1 / -1;
   }
 }
 @media (min-width: 1600px) {
@@ -84,6 +90,12 @@
   }
   .weeks {
     grid-column: 1 / -1;
+  }
+  .chart-pair {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .chart-pair > :nth-child(3) {
+    grid-column: auto;
   }
 }
 .stat-tile,
@@ -165,6 +177,24 @@
 }
 .chart-svg .line.series-2 {
   stroke: var(--series-2);
+}
+.chart-svg .line.series-3 {
+  stroke: var(--series-3);
+}
+.chart-svg .line.series-4 {
+  stroke: var(--series-4);
+}
+.chart-svg .dot.series-3 {
+  fill: var(--series-3);
+}
+.chart-svg .dot.series-4 {
+  fill: var(--series-4);
+}
+.legend-swatch.series-3 {
+  background: var(--series-3);
+}
+.legend-swatch.series-4 {
+  background: var(--series-4);
 }
 .chart-svg .dot {
   stroke: var(--surface-1);
