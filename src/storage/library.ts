@@ -350,11 +350,11 @@ export async function rateOldConversions(entries: ScoreEntry[]): Promise<number>
 const MIDDLE_C_HANDS = 'séparées au do central';
 
 /** Version de la conversion MIDI : à augmenter quand elle change, pour reprendre les partitions déjà converties. */
-const CONVERTER_VERSION = 7; // 2 : triolets, tempo en vigueur à la première note ; 3 : changements de tempo ; 4 : mains ; 5 : clés ; 6 : altérations, rythme ternaire ; 7 : barres de croches
+const CONVERTER_VERSION = 8; // 2 : triolets, tempo en vigueur à la première note ; 3 : changements de tempo ; 4 : mains ; 5 : clés ; 6 : altérations, rythme ternaire ; 7 : barres de croches ; 8 : notes plus rapides que la double croche, accords arpégés
 
 /**
  * Reprend une fois les partitions faites par une conversion plus ancienne (MIDI d'origine gardé) : récrites si le
- * tempo, ses changements, les triolets, les mains, les clés, les altérations, le rythme ternaire ou les barres de croches diffèrent. Scores, réglages et curseur sont gardés. Renvoie ce qui a été corrigé.
+ * tempo, ses changements, les triolets, les mains, les clés, les altérations, le rythme ternaire, les barres de croches, les notes rapides ou les arpèges diffèrent. Scores, réglages et curseur sont gardés. Renvoie ce qui a été corrigé.
  */
 export async function correctOldConversions(entries: ScoreEntry[]): Promise<string[]> {
   const corrected: string[] = [];
@@ -372,7 +372,9 @@ export async function correctOldConversions(entries: ScoreEntry[]): Promise<stri
       (entry.converter ?? 1) < 5 && result.clefChanges ? 'clés' : '',
       (entry.converter ?? 1) < 6 && result.respelled ? 'altérations' : '',
       (entry.converter ?? 1) < 6 && result.compoundValues ? 'rythme ternaire' : '',
-      result.beams ? 'barres de croches' : '',
+      (entry.converter ?? 1) < 7 && result.beams ? 'barres de croches' : '',
+      (entry.converter ?? 1) < 8 && result.fastBeats ? 'notes rapides' : '',
+      (entry.converter ?? 1) < 8 && result.rolledChords ? 'accords arpégés' : '',
     ].filter(Boolean);
     if (changes.length) {
       await setMidiOptions(entry.id, {}, true);

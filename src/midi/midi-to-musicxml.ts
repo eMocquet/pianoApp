@@ -1,8 +1,9 @@
 import { MidiFileError, parseMidiFile, type MidiFileNote } from './midi-file';
 import { guessHands } from './hands';
 import { frenchNoteName } from './midi';
-import { FINE_UNITS, quantizeHand } from './rhythm';
-import { measureUnitsOf, writePianoScore, type TempoChange, type VoiceEvent } from '../score/musicxml-writer';
+import { FINE_UNITS, isWritten, quantizeHand, type RhythmDetail, type TimedNote } from './rhythm';
+import { gatherRolledChords } from './rolled-chords';
+import { measureUnitsOf, writePianoScore, type TempoChange, type Tuplet, type VoiceEvent } from '../score/musicxml-writer';
 
 /**
  * Conversion d'un fichier MIDI en partition MusicXML pour piano (deux portées). Le MIDI ne dit que quelles touches
@@ -15,6 +16,10 @@ export interface MidiConversion {
   measures: number;
   /** Temps écrits en triolet, les deux mains additionnées. */
   triplets: number;
+  /** Temps écrits avec des notes plus rapides que la double croche, les deux mains additionnées. */
+  fastBeats: number;
+  /** Accords arpégés (signe d'arpège). */
+  rolledChords: number;
   /** Changements de tempo écrits en cours de morceau. */
   tempoChanges: number;
   /** Changements de clé écrits pour éviter trop de lignes supplémentaires. */
@@ -174,6 +179,8 @@ export function sixteenthsName(units: number): string {
 
 /** Réglages et suggestions se comptent en doubles croches (4 par noire). */
 const UNITS_PER_QUARTER = 4;
+/** Unités par noire d'une partition à triolets, sans valeur plus rapide. */
+const TRIPLET_UNITS = 12;
 const KEY_NAMES_MAJOR = ['do♭', 'sol♭', 'ré♭', 'la♭', 'mi♭', 'si♭', 'fa', 'do', 'sol', 'ré', 'la', 'mi', 'si', 'fa♯', 'do♯'];
 const KEY_NAMES_MINOR = ['la♭', 'mi♭', 'si♭', 'fa', 'do', 'sol', 'ré', 'la', 'mi', 'si', 'fa♯', 'do♯', 'sol♯', 'ré♯', 'la♯'];
 
@@ -181,6 +188,8 @@ export interface GridNote {
   midi: number;
   start: number;
   end: number;
+  /** Note d'un accord arpégé. */
+  rolled?: boolean;
 }
 
 type Hand = 'right' | 'left';
@@ -291,29 +300,46 @@ export function midiToMusicXml(
     );
   }
 
-  // Rythme : doubles croches et triolets. Sans aucun triolet, la double croche suffit comme unité.
+  // Rythme : doubles croches, triolets et valeurs rapides. Sans rien d'autre, la double croche suffit comme unité.
   const pickup = Math.max(0, Math.min(measureUnits - 1, Math.round(options.pickup ?? 0)));
-  const quantized = (hand: Hand, allowTuplets: boolean) =>
+  const timed = (['right', 'left'] as const).flatMap((hand) =>
+    played[hand].map(({ midi, start, end }): TimedNote & { hand: Hand } => ({
+      hand,
+      midi,
+      start: start / file.ticksPerQuarter,
+      end: end / file.ticksPerQuarter,
+    })),
+  );
+  // Accords arpégés d'abord : leurs notes égrenées ne sont pas un rythme.
+  const beatOffset = (pickup % UNITS_PER_QUARTER) / UNITS_PER_QUARTER;
+  const rolled = isWritten(timed, beatOffset) ? gatherRolledChords(timed, beatOffset) : { notes: timed, count: 0 };
+  const quantized = (hand: Hand, detail: RhythmDetail) =>
     quantizeHand(
-      played[hand].map(({ midi, start, end }) => ({ midi, start: start / file.ticksPerQuarter, end: end / file.ticksPerQuarter })),
+      rolled.notes.filter((note) => note.hand === hand),
       pickup * (FINE_UNITS / UNITS_PER_QUARTER),
-      allowTuplets,
+      detail,
     );
-  const rhythm = { right: quantized('right', beatType <= 4), left: quantized('left', beatType <= 4) };
-  const triplets = rhythm.right.tuplets.size + rhythm.left.tuplets.size;
+  const detail: RhythmDetail = beatType <= 4 ? 'complet' : 'sans-triolets';
+  const rhythm = { right: quantized('right', detail), left: quantized('left', detail) };
+  const fastBeats = rhythm.right.fastBeats + rhythm.left.fastBeats;
+  const triplets = [...rhythm.right.tuplets, ...rhythm.left.tuplets].filter(({ from, to, step }) => to - from === FINE_UNITS && step !== FINE_UNITS / 5).length;
   /** Unités par noire et par double croche de la partition écrite. */
-  const upq = triplets ? FINE_UNITS : UNITS_PER_QUARTER;
+  const upq = fastBeats ? FINE_UNITS : triplets ? TRIPLET_UNITS : UNITS_PER_QUARTER;
   const perSixteenth = upq / UNITS_PER_QUARTER;
   const scaled = (notes: GridNote[], units: number): GridNote[] =>
-    notes.map(({ midi, start, end }) => ({ midi, start: (start * units) / FINE_UNITS, end: (end * units) / FINE_UNITS }));
+    notes.map(({ midi, start, end, rolled }) => ({ midi, rolled, start: (start * units) / FINE_UNITS, end: (end * units) / FINE_UNITS }));
+  const scaledTuplets = (tuplets: Tuplet[]): Tuplet[] =>
+    tuplets.map(({ from, to, step }) => ({ from: (from * upq) / FINE_UNITS, to: (to * upq) / FINE_UNITS, step: (step * upq) / FINE_UNITS }));
   const hands: Record<Hand, GridNote[]> = { right: scaled(rhythm.right.notes, upq), left: scaled(rhythm.left.notes, upq) };
   const offGrid = rhythm.right.offGrid + rhythm.left.offGrid;
   const total = hands.right.length + hands.left.length;
   remarks.push(
-    triplets
-      ? `Rythme arrondi à la double croche, et au triolet sur ${triplets} temps ; les notes plus rapides ne sont pas reconnues.`
-      : 'Rythme arrondi à la double croche (aucun triolet trouvé) ; les notes plus rapides ne sont pas reconnues.',
+    `Rythme arrondi à la double croche${triplets ? `, au triolet sur ${triplets} temps` : ' (aucun triolet trouvé)'}` +
+      `${fastBeats ? `, et à des valeurs plus rapides (triples croches, quintolets…) sur ${fastBeats} temps` : ''}.`,
   );
+  if (rolled.count) {
+    remarks.push(`Accords arpégés : ${rolled.count}, écrits en accords avec le signe d'arpège (joués plaqués par l'app).`);
+  }
   if (total > 0 && offGrid / total > 0.1) {
     remarks.push(
       `${Math.round((offGrid / total) * 100)} % des notes tombent loin de la grille (jeu enregistré librement ?) : rythme approximatif.`,
@@ -380,7 +406,7 @@ export function midiToMusicXml(
     left: voices.left,
     right2: seconds.right,
     left2: seconds.left,
-    tuplets: triplets ? { right: rhythm.right.tuplets, left: rhythm.left.tuplets } : undefined,
+    tuplets: { right: scaledTuplets(rhythm.right.tuplets), left: scaledTuplets(rhythm.left.tuplets) },
     // Mesures entières jusqu'à la dernière note (la dernière mesure est complétée de silences).
     minLength: length,
     pickup: pickup * perSixteenth,
@@ -404,6 +430,8 @@ export function midiToMusicXml(
     title,
     measures,
     triplets,
+    fastBeats,
+    rolledChords: rolled.count,
     tempoChanges: tempoChanges.length,
     clefChanges,
     respelled,
@@ -421,8 +449,8 @@ export function midiToMusicXml(
     time: { beats, beatType },
     // Toujours comptées sur la double croche : la mesure ne dépend pas des triolets.
     meterSuggestions: suggestMeters(
-      scaled(quantized('right', false).notes, UNITS_PER_QUARTER),
-      scaled(quantized('left', false).notes, UNITS_PER_QUARTER),
+      scaled(quantized('right', 'doubles').notes, UNITS_PER_QUARTER),
+      scaled(quantized('left', 'doubles').notes, UNITS_PER_QUARTER),
     ),
   };
 }
@@ -435,6 +463,7 @@ interface Chord {
   start: number;
   end: number;
   pitches: number[];
+  rolled: number[];
 }
 
 /**
@@ -454,6 +483,7 @@ function twoVoices(notes: GridNote[]): { upper: VoiceEvent[]; lower: VoiceEvent[
   let shortened = 0;
   const average = (pitches: number[]) => pitches.reduce((sum, pitch) => sum + pitch, 0) / pitches.length;
   const unique = (group: GridNote[]) => [...new Set(group.map((note) => note.midi))].sort((a, b) => a - b);
+  const rolledIn = (group: GridNote[]) => unique(group.filter((note) => note.rolled));
   /** Coupe la voix à l'instant donné si sa dernière note dure encore. */
   const cut = (lane: number, time: number) => {
     const last = lanes[lane][lanes[lane].length - 1];
@@ -478,9 +508,9 @@ function twoVoices(notes: GridNote[]): { upper: VoiceEvent[]; lower: VoiceEvent[
     if (held.length) {
       const end = Math.min(...held.map((note) => note.end));
       shortened += held.filter((note) => note.end > end).length;
-      chords.push({ start, end, pitches: unique(held) });
+      chords.push({ start, end, pitches: unique(held), rolled: rolledIn(held) });
     }
-    if (brief.length) chords.push({ start, end: Math.max(...brief.map((note) => note.end)), pitches: unique(brief) });
+    if (brief.length) chords.push({ start, end: Math.max(...brief.map((note) => note.end)), pitches: unique(brief), rolled: rolledIn(brief) });
     // Une même hauteur dans les deux accords : gardée dans le tenu seulement.
     if (chords.length === 2) {
       chords[1].pitches = chords[1].pitches.filter((pitch) => !chords[0].pitches.includes(pitch));
@@ -503,7 +533,7 @@ function twoVoices(notes: GridNote[]): { upper: VoiceEvent[]; lower: VoiceEvent[
     }
   });
   const events = (lane: Chord[]): VoiceEvent[] =>
-    lane.filter((chord) => chord.end > chord.start).map((chord) => ({ start: chord.start, end: chord.end, pitches: chord.pitches }));
+    lane.filter((chord) => chord.end > chord.start).map((chord) => ({ start: chord.start, end: chord.end, pitches: chord.pitches, rolled: chord.rolled }));
   return { upper: events(lanes[0]), lower: events(lanes[1]), shortened };
 }
 
