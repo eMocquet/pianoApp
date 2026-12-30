@@ -350,11 +350,19 @@ export async function rateOldConversions(entries: ScoreEntry[]): Promise<number>
 const MIDDLE_C_HANDS = 'séparées au do central';
 
 /** Version de la conversion MIDI : à augmenter quand elle change, pour reprendre les partitions déjà converties. */
-const CONVERTER_VERSION = 8; // 2 : triolets, tempo en vigueur à la première note ; 3 : changements de tempo ; 4 : mains ; 5 : clés ; 6 : altérations, rythme ternaire ; 7 : barres de croches ; 8 : notes plus rapides que la double croche, accords arpégés
+const CONVERTER_VERSION = 9; // 2 : triolets, tempo en vigueur à la première note ; 3 : changements de tempo ; 4 : mains ; 5 : clés ; 6 : altérations, rythme ternaire ; 7 : barres de croches ; 8 : notes plus rapides que la double croche, accords arpégés ; 9 : mains et durées plus proches de la partition d'origine
+
+/** La partition enregistrée ne contient pas les mêmes notes que la nouvelle conversion (titre et en-tête mis à part). */
+async function isRewritten(id: string, xml: string): Promise<boolean> {
+  const file = await getFile(id);
+  if (!file) return false;
+  const measures = (text: string) => text.slice(text.indexOf('<measure'));
+  return measures(await file.text()) !== measures(xml);
+}
 
 /**
  * Reprend une fois les partitions faites par une conversion plus ancienne (MIDI d'origine gardé) : récrites si le
- * tempo, ses changements, les triolets, les mains, les clés, les altérations, le rythme ternaire, les barres de croches, les notes rapides ou les arpèges diffèrent. Scores, réglages et curseur sont gardés. Renvoie ce qui a été corrigé.
+ * tempo, ses changements, les triolets, les mains, les clés, les altérations, le rythme ternaire, les barres de croches, les notes rapides, les arpèges ou l'écriture (mains, durées) diffèrent. Scores, réglages et curseur sont gardés. Renvoie ce qui a été corrigé.
  */
 export async function correctOldConversions(entries: ScoreEntry[]): Promise<string[]> {
   const corrected: string[] = [];
@@ -375,6 +383,7 @@ export async function correctOldConversions(entries: ScoreEntry[]): Promise<stri
       (entry.converter ?? 1) < 7 && result.beams ? 'barres de croches' : '',
       (entry.converter ?? 1) < 8 && result.fastBeats ? 'notes rapides' : '',
       (entry.converter ?? 1) < 8 && result.rolledChords ? 'accords arpégés' : '',
+      (entry.converter ?? 1) < 9 && (await isRewritten(entry.id, result.xml)) ? 'mains et durées' : '',
     ].filter(Boolean);
     if (changes.length) {
       await setMidiOptions(entry.id, {}, true);

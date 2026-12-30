@@ -8,7 +8,7 @@ import type { TimedNote } from './rhythm';
 const MIN_GAP = 0.008;
 const MAX_GAP = 0.14;
 /** Écart si court que ce ne peut être qu'un arpège, même si la mélodie, en haut, dure plus longtemps que l'accord. */
-const TIGHT_GAP = 0.04;
+const TIGHT_GAP = 0.1;
 /** Étalement en dessous duquel l'accord est simplement plaqué. */
 const MIN_SPREAD = 0.06;
 /** Durée tenue ensemble après la dernière note : un trait rapide, lui, relâche ses notes. */
@@ -16,6 +16,9 @@ const MIN_HOLD = 0.3;
 const SAME_PLACE = 0.02;
 /** Distance entre la dernière note et le temps (ou demi-temps) où l'arpège aboutit. */
 const LANDING = 0.15;
+
+/** Note encore tenue bien après la dernière de l'arpège. */
+const holds = (note: TimedNote, last: TimedNote) => note.end - last.start >= MIN_HOLD;
 
 /** Notes relâchées ensemble, ou l'une après l'autre au même rythme que leur attaque. */
 function endTogether(notes: TimedNote[]): boolean {
@@ -47,9 +50,11 @@ export function gatherRolledChords<T extends TimedNote>(notes: T[], offset: numb
     // Notes de la fin qui ne sont pas tenues avec les autres (une mélodie qui commence là) : hors de l'arpège.
     const heldWith = (count: number) => {
       const part = chord.slice(0, count);
-      const ends = part.map((note) => note.end);
       const tight = part.every((note, index) => index === 0 || note.start - part[index - 1].start <= TIGHT_GAP);
-      return Math.min(...ends) - part[count - 1].start >= MIN_HOLD && (tight || endTogether(part));
+      const held = part.filter((note) => holds(note, part[count - 1]));
+      if (held.length === count) return tight || endTogether(part);
+      // Une note relâchée dès l'arrivée de la dernière : encore un arpège (un trait lié relâche chaque note à la suivante).
+      return tight && count >= 3 && held.length >= 2 && part.every((note) => held.includes(note) || Math.abs(note.end - part[count - 1].start) <= TIGHT_GAP);
     };
     let size = chord.length;
     while (size >= 2 && !heldWith(size)) size--;
@@ -62,10 +67,12 @@ export function gatherRolledChords<T extends TimedNote>(notes: T[], offset: numb
     const place = Math.abs(first.start - begins) <= SAME_PLACE ? begins : lands - last.start <= LANDING ? lands : undefined;
     if (place === undefined) return;
     count++;
-    const together = endTogether(chord.slice(0, size));
+    const arpeggio = chord.slice(0, size);
+    const together = endTogether(arpeggio);
+    const shortestHeld = Math.min(...arpeggio.filter((note) => holds(note, last)).map((note) => note.end));
     for (const index of group.slice(0, size)) {
       used.add(index);
-      result[index] = { ...notes[index], start: place, end: together ? last.end : notes[index].end, rolled: true };
+      result[index] = { ...notes[index], start: place, end: together ? last.end : holds(notes[index], last) ? notes[index].end : shortestHeld, rolled: true };
     }
   });
   return { notes: result, count };

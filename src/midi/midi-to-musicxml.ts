@@ -1,7 +1,8 @@
 import { MidiFileError, parseMidiFile, type MidiFileNote } from './midi-file';
+import { endAtRestrike, writtenDurations, type PlayedNote } from './durations';
 import { guessHands } from './hands';
 import { frenchNoteName } from './midi';
-import { FINE_UNITS, isWritten, quantizeHand, type RhythmDetail, type TimedNote } from './rhythm';
+import { FINE_UNITS, isWritten, quantizeHand, type RhythmDetail } from './rhythm';
 import { gatherRolledChords } from './rolled-chords';
 import { measureUnitsOf, writePianoScore, type TempoChange, type Tuplet, type VoiceEvent } from '../score/musicxml-writer';
 
@@ -302,8 +303,8 @@ export function midiToMusicXml(
 
   // Rythme : doubles croches, triolets et valeurs rapides. Sans rien d'autre, la double croche suffit comme unité.
   const pickup = Math.max(0, Math.min(measureUnits - 1, Math.round(options.pickup ?? 0)));
-  const timed = (['right', 'left'] as const).flatMap((hand) =>
-    played[hand].map(({ midi, start, end }): TimedNote & { hand: Hand } => ({
+  const raw = (['right', 'left'] as const).flatMap((hand) =>
+    played[hand].map(({ midi, start, end }): PlayedNote => ({
       hand,
       midi,
       start: start / file.ticksPerQuarter,
@@ -312,7 +313,10 @@ export function midiToMusicXml(
   );
   // Accords arpégés d'abord : leurs notes égrenées ne sont pas un rythme.
   const beatOffset = (pickup % UNITS_PER_QUARTER) / UNITS_PER_QUARTER;
-  const rolled = isWritten(timed, beatOffset) ? gatherRolledChords(timed, beatOffset) : { notes: timed, count: 0 };
+  // Un jeu enregistré librement garde ses durées : elles ne viennent pas d'un logiciel de notation.
+  const written = isWritten(raw, beatOffset);
+  const gathered = written ? gatherRolledChords(raw, beatOffset) : { notes: raw, count: 0 };
+  const rolled = { ...gathered, notes: written ? writtenDurations(endAtRestrike(gathered.notes)) : gathered.notes };
   const quantized = (hand: Hand, detail: RhythmDetail) =>
     quantizeHand(
       rolled.notes.filter((note) => note.hand === hand),
