@@ -104,6 +104,8 @@ export type Shelf = 'morceaux' | 'exercices';
 /** Exemples fournis avec l'app, rangés dans les exercices. */
 const SAMPLE_EXERCISES = new Set(['exercice-do-majeur.musicxml', 'demonstration-notation.musicxml']);
 
+export const SHELF_LABELS: Record<Shelf, string> = { morceaux: 'Morceaux', exercices: 'Exercices' };
+
 /**
  * Bibliothèque d'une partition : celle choisie (`shelf`), sinon déduite pour les fiches d'avant ce choix : gammes
  * générées, partitions étiquetées « exercice » et exemples fournis vont dans les exercices, le reste dans les morceaux.

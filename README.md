@@ -351,6 +351,7 @@ Le code est rangé par rôle dans `src/` (2026-12-29) :
 - `src/ui/keyboard.ts` : clavier virtuel (classe `VirtualKeyboard`).
 - `src/score/score-view.ts` : affichage de la partition, curseur, notes du pas en cours et couleurs (classe `ScoreView`, autour d'OpenSheetMusicDisplay ; option `compact` sans titre ni curseur, pour l'entraînement).
 - `public/samples/demonstration-notation.musicxml` : partition de démonstration écrite pour l'app (libre de droits), avec toutes les indications de la phase 4 ; ordre de jeu attendu noté en commentaire en tête du fichier.
+- `src/pages/library/` : `library-page.ts` assemble la Bibliothèque (onglets, panneaux, nouvelle partition, démarrage) ; à part, `score-list.ts` (liste : recherche, filtres, tri, groupes, cœurs), `edit-dialogs.ts` (fenêtres « Modifier », « Modifier le groupe… » et suppression), `midi-settings.ts` (mesure et levée d'un MIDI converti, compte rendu d'import), `import-files.ts` (import par bouton, dossier ou glisser-déposer), `backup-panel.ts` (export, restauration, dossier de l'appareil).
 - `src/pages/library/welcome-panel.ts` : accueil en trois étapes d'un nouvel élève.
 - `src/storage/pupils.ts` : liste des élèves, élève de la page, mémoire propre à chacun ; `src/pages/library/pupil-dialog.ts` : bouton et fenêtre « Qui joue ? ».
 - `src/learning/routine.ts` : étapes de la routine du jour et règle « faite » (sans affichage) ; `src/learning/routine-session.ts` : réglages, ouverture d'une étape, bandeau ; `src/pages/library/routine-panel.ts` : son panneau dans la Bibliothèque.
