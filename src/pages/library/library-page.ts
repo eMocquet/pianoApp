@@ -1,6 +1,5 @@
 import {
   correctOldConversions,
-  createScore,
   importScore,
   listScores,
   protectStorage,
@@ -17,7 +16,6 @@ import { RoutinePanel } from './routine-panel';
 import { setupScoreList } from './score-list';
 import { WelcomePanel } from './welcome-panel';
 import { forgetActiveStep } from '../../learning/routine-session';
-import { emptyModel } from '../../score/score-model';
 import { shelfOf, type ScoreEntry, type Shelf } from '../../storage/score-entry';
 import { errorText, plural } from '../../text';
 import { $, appRoot, base } from '../../ui/dom';
@@ -36,7 +34,7 @@ app.innerHTML = libraryTemplate();
 
 const status = $<HTMLParagraphElement>('status');
 
-// Deux bibliothèques, en onglets : morceaux et exercices. L'onglet ouvert est gardé, et ce qu'on importe ou crée y va.
+// Deux bibliothèques, en onglets : morceaux et exercices. L'onglet ouvert est gardé, et ce qu'on importe y va.
 let shelf: Shelf = localStorage.getItem(SHELF_KEY) === 'exercices' ? 'exercices' : 'morceaux';
 const shelfTabs = [...document.querySelectorAll<HTMLButtonElement>('.shelf-tabs [role="tab"]')];
 function showShelfTabs(): void {
@@ -122,25 +120,6 @@ async function refresh(): Promise<void> {
         : 'stockage du navigateur non protégé : Chrome peut l’effacer si la place manque ; relier un dossier de l’appareil (« Stockage… ») ou exporter régulièrement');
   }
 }
-
-// Nouvelle partition à saisir au piano.
-const editorUrl = (id: string) => urlOf('saisie', { id });
-const newDialog = $<HTMLDialogElement>('new-score');
-$('new').addEventListener('click', () => {
-  newDialog.returnValue = '';
-  $<HTMLInputElement>('new-title').value = '';
-  newDialog.showModal();
-});
-newDialog.addEventListener('close', async () => {
-  if (newDialog.returnValue !== 'create') return;
-  const title = $<HTMLInputElement>('new-title').value.trim() || 'Sans titre';
-  const [beats, beatType] = $<HTMLSelectElement>('new-time').value.split('/').map(Number);
-  const tempo = Math.min(240, Math.max(30, Number($<HTMLInputElement>('new-tempo').value) || 80));
-  const model = emptyModel({ beats, beatType, fifths: Number($<HTMLSelectElement>('new-key').value), tempo });
-  const entry = await createScore({ title, composer: $<HTMLInputElement>('new-composer').value.trim() }, model, shelf);
-  void protectStorage();
-  location.assign(editorUrl(entry.id));
-});
 
 // Aide : touche ? ou F1, hors des champs de saisie.
 document.addEventListener('keydown', (event) => {

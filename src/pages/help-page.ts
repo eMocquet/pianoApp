@@ -71,13 +71,12 @@ app.innerHTML = `
 
     <section id="bibliotheque">
       <h2>Bibliothèque (écran d'accueil)</h2>
-      <p>Deux bibliothèques, en onglets sous la barre : <strong>Morceaux</strong> (les vrais morceaux) et <strong>Exercices</strong> (gammes et arpèges générés, études, exemples fournis). Le nombre de partitions de chacune est entre parenthèses. L'onglet ouvert est gardé, et ce qu'on importe ou crée y est rangé. Pour changer une partition de bibliothèque : « Modifier », champ « Bibliothèque » ; pour tout un groupe : « Modifier le groupe… ».</p>
+      <p>Deux bibliothèques, en onglets sous la barre : <strong>Morceaux</strong> (les vrais morceaux) et <strong>Exercices</strong> (gammes et arpèges générés, études, exemples fournis). Le nombre de partitions de chacune est entre parenthèses. L'onglet ouvert est gardé, et ce qu'on importe y est rangé. Pour changer une partition de bibliothèque : « Modifier », champ « Bibliothèque » ; pour tout un groupe : « Modifier le groupe… ».</p>
       <h3>Barre du haut</h3>
       <p>Les boutons sont des icônes : sur PC, laisser la souris dessus affiche leur nom.</p>
       ${keys([
         [ic('importFile', 'Importer'), 'ajouter une ou plusieurs partitions (MusicXML ou MIDI)'],
         [ic('importFolder', 'Importer un dossier'), 'ajouter toutes les partitions d’un dossier et de ses sous-dossiers, d’un coup'],
-        [ic('create', 'Nouvelle partition'), 'créer une partition en la jouant au piano (voir <a href="#saisie">Saisie</a>)'],
         [ic('exportFile', 'Exporter'), 'enregistrer toute la bibliothèque dans un fichier de sauvegarde (.json, dossier Téléchargements)'],
         [ic('restore', 'Restaurer'), 'ajouter les partitions d’une sauvegarde ; rien n’est écrasé'],
         [ic('storage', 'Stockage'), 'garder la bibliothèque dans un dossier de l’appareil (voir <a href="#stockage">Stockage</a>)'],
@@ -289,7 +288,7 @@ app.innerHTML = `
 
     <section id="saisie">
       <h2>Saisie au piano</h2>
-      <p>${ic('create', 'Nouvelle partition')} dans la Bibliothèque : titre, compositeur, mesure, armure, tempo. Puis, une main à la fois : choisir la durée, jouer la note ou l'accord au piano (l'accord est écrit quand toutes les touches sont relâchées) ou toucher le clavier à l'écran. Pour corriger : sélectionner une note (toucher, ou ◀ ▶) puis la rejouer. Tout est enregistré au fur et à mesure ; ${ic('score', 'Jouer la partition')} l'ouvre dans l'écran Partition.</p>
+      <p>Pour les partitions déjà saisies dans l'app (badge <em>Saisie</em>) : bouton « Saisir » de leur ligne dans la Bibliothèque. On n'en crée plus de nouvelles. Une main à la fois : choisir la durée, jouer la note ou l'accord au piano (l'accord est écrit quand toutes les touches sont relâchées) ou toucher le clavier à l'écran. Pour corriger : sélectionner une note (toucher, ou ◀ ▶) puis la rejouer. Tout est enregistré au fur et à mesure ; ${ic('score', 'Jouer la partition')} l'ouvre dans l'écran Partition.</p>
     </section>
 
     <section id="pdf">

@@ -42,10 +42,6 @@ export interface ScoreModel {
   hands: Record<Hand, ModelEvent[]>;
 }
 
-export function emptyModel(options: { beats: number; beatType: number; fifths: number; tempo: number }): ScoreModel {
-  return { version: 1, ...options, minor: false, hands: { right: [], left: [] } };
-}
-
 export function measureUnits(model: ScoreModel): number {
   return measureUnitsOf(model.beats, model.beatType, UNITS_PER_QUARTER);
 }

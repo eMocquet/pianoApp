@@ -4,19 +4,6 @@ import { base } from '../../ui/dom';
 import { icon, labelled } from '../../ui/icons';
 import { urlOf } from '../../views';
 
-/** Armures de 7 bémols à 7 dièses, nommées en majeur et en mineur relatif. */
-function keyOptions(): string {
-  const major = ['do♭', 'sol♭', 'ré♭', 'la♭', 'mi♭', 'si♭', 'fa', 'do', 'sol', 'ré', 'la', 'mi', 'si', 'fa♯', 'do♯'];
-  const minor = ['la♭', 'mi♭', 'si♭', 'fa', 'do', 'sol', 'ré', 'la', 'mi', 'si', 'fa♯', 'do♯', 'sol♯', 'ré♯', 'la♯'];
-  return major
-    .map((name, index) => {
-      const fifths = index - 7;
-      const signs = fifths === 0 ? 'sans altération' : `${Math.abs(fifths)} ${fifths > 0 ? '♯' : '♭'}`;
-      return `<option value="${fifths}"${fifths === 0 ? ' selected' : ''}>${name} majeur / ${minor[index]} mineur (${signs})</option>`;
-    })
-    .join('');
-}
-
 const difficultyOptions = DIFFICULTIES.map(
   (level) => `<option value="${level}">${stars(level)} ${DIFFICULTY_LABELS[level]}</option>`,
 ).join('');
@@ -36,7 +23,6 @@ export const libraryTemplate = () => `
         ${icon('importFolder')}
         <input id="import-folder" type="file" webkitdirectory multiple hidden />
       </label>
-      <button id="new" type="button" class="icon-button" ${labelled('Nouvelle partition', 'Nouvelle partition : la créer en la jouant au piano, note par note')}>${icon('create')}</button>
       <span class="separator"></span>
       <button id="export" type="button" class="icon-button" ${labelled('Exporter', 'Exporter : enregistrer toute la bibliothèque dans un fichier de sauvegarde')}>${icon('exportFile')}</button>
       <label class="button icon-button" ${labelled('Restaurer', "Restaurer : ajouter les partitions d'une sauvegarde (fichier .json exporté)")}>
@@ -237,26 +223,6 @@ export const libraryTemplate = () => `
       <div id="midi-details"></div>
       <div class="dialog-actions">
         <button value="ok" type="submit" class="primary">Compris</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog id="new-score" class="edit-dialog" aria-labelledby="new-heading">
-    <form method="dialog">
-      <h2 id="new-heading">Nouvelle partition</h2>
-      <label>Titre <input id="new-title" required /></label>
-      <label>Compositeur <input id="new-composer" /></label>
-      <label>Mesure
-        <select id="new-time">
-          ${['2/4', '3/4', '4/4', '2/2', '3/8', '6/8', '9/8', '12/8'].map((time) => `<option${time === '4/4' ? ' selected' : ''}>${time}</option>`).join('')}
-        </select>
-      </label>
-      <label>Armure
-        <select id="new-key">${keyOptions()}</select>
-      </label>
-      <label>Tempo (noires par minute) <input id="new-tempo" type="number" inputmode="numeric" min="30" max="240" value="80" /></label>
-      <div class="dialog-actions">
-        <button value="cancel" type="submit" formnovalidate>Annuler</button>
-        <button value="create" type="submit" class="primary">Créer et saisir</button>
       </div>
     </form>
   </dialog>

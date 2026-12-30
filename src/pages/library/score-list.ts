@@ -211,7 +211,7 @@ export function setupScoreList(host: ScoreListHost): { render: () => void; fillS
     empty.textContent = onShelf
       ? 'Aucune partition ne correspond à la recherche.'
       : entries.length
-        ? `Aucune partition dans les ${SHELF_LABELS[shelf].toLowerCase()} : ce qu'on importe ou crée dans cet onglet y est rangé, et « Modifier » déplace une partition d'une bibliothèque à l'autre.`
+        ? `Aucune partition dans les ${SHELF_LABELS[shelf].toLowerCase()} : ce qu'on importe dans cet onglet y est rangé, et « Modifier » déplace une partition d'une bibliothèque à l'autre.`
       : 'La bibliothèque est vide : « Importer… » ou « Dossier… » ajoute des partitions MusicXML (.musicxml, .xml, .mxl) ou MIDI (.mid, converties).';
     if (!shown.length) return;
     list.append(headerRow());

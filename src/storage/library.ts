@@ -131,35 +131,6 @@ export async function updateScore(id: string, change: (entry: ScoreEntry) => voi
   return entry;
 }
 
-/** Crée une partition vide à saisir au piano ; renvoie sa fiche. */
-export async function createScore(
-  info: { title: string; composer: string },
-  model: ScoreModel,
-  shelf?: Shelf,
-): Promise<ScoreEntry> {
-  const id = crypto.randomUUID();
-  const { xml, measures } = modelToMusicXml(model, info);
-  const data = new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' });
-  const entry: ScoreEntry = {
-    id,
-    title: info.title,
-    composer: info.composer,
-    shelf,
-    fileName: `${info.title}.musicxml`,
-    source: 'saisie',
-    model,
-    size: data.size,
-    // Pas de doublon possible : empreinte propre à la partition, stable malgré les modifications.
-    hash: `saisie:${id}`,
-    measures,
-    addedAt: new Date().toISOString(),
-    settings: {},
-    results: [],
-  };
-  await addScore(entry, data);
-  return entry;
-}
-
 /** Fiche d'un exercice généré, à sa création (ensuite, « Modifier » fait foi). Par défaut : gamme ou arpège très facile. */
 export interface ExerciseInfo {
   difficulty?: Difficulty;
