@@ -90,7 +90,14 @@ export async function conversionBlock(entry: ScoreEntry, onChange: (updated: Sco
     }
   };
 
+  let corrected = !!entry.corrected;
   const change = async (options: { time?: TimeSignature | null; pickup?: number }) => {
+    if (corrected && !confirm('Cette partition a été corrigée dans l’app. Changer la mesure ou la levée refait la conversion et efface ces corrections. Continuer ?')) {
+      timeSelect.value = entry.timeSignature ? timeText(entry.timeSignature) : '';
+      pickupSelect.value = String(entry.pickup ?? 0);
+      return;
+    }
+    corrected = false;
     const updated = await setMidiOptions(entry.id, options);
     const again = updated && (await convertMidiEntry(updated));
     if (!updated || !again) return;

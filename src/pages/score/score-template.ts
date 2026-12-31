@@ -16,6 +16,7 @@ export const scoreTemplate = () => `
         <button id="study" type="button" class="menu-item" role="menuitem" title="Apprendre le passage en boucle étape par étape : main droite, main gauche, deux mains lentement, puis jusqu'au tempo">${icon('study')}<span class="menu-label">Parcours d'étude</span></button>
         <button id="weak-spot" type="button" class="menu-item" role="menuitem" title="Met en boucle les mesures les plus ratées de tes derniers passages et lance l'exercice">${icon('weak')}<span class="menu-label">Points faibles</span><kbd>W</kbd></button>
         <button id="replay" type="button" class="menu-item" role="menuitem" title="Réécouter ta dernière prise en mesure, avec le curseur, l'accompagnement et les couleurs">${icon('replay')}<span class="menu-label">Réécouter ma prise</span><kbd>R</kbd></button>
+        <a id="correct" class="menu-item" role="menuitem" href="#" title="Corriger les notes de cette partition, à partir de la mesure en cours">${icon('pencil')}<span class="menu-label">Corriger la partition</span></a>
         <button id="loop-toggle" type="button" class="menu-item" role="menuitem" aria-expanded="false" title="Boucle, main jouée, exercice, métronome, touches de commande, tempo, son">${icon('settings')}<span class="menu-label">Réglages</span><kbd>B</kbd></button>
         <span class="menu-separator" role="separator"></span>
         <a class="menu-item" role="menuitem" href="${urlOf('aide', { hash: 'partition' })}">${icon('help')}<span class="menu-label">Aide</span><kbd>?</kbd></a>

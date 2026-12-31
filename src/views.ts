@@ -8,6 +8,7 @@ const TITLES = {
   bibliotheque: 'Bibliothèque — pianoApp',
   partition: 'Partition — pianoApp',
   saisie: 'Saisie — pianoApp',
+  corriger: 'Corriger — pianoApp',
   impression: 'Impression — pianoApp',
   aide: 'Aide — pianoApp',
   entrainement: 'pianoApp — entraînement',

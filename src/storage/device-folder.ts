@@ -1,5 +1,5 @@
 import { loadLog, mergeLogs, type PracticeLog } from './practice-log';
-import { getFile, listSavedScores } from './library';
+import { getFile, getOriginal, listSavedScores } from './library';
 import { MAIN } from './pupils';
 import { request } from './idb';
 import { backupPupils, mergeFromFolder, restorePupils, type PupilsBackup } from './backup';
@@ -42,6 +42,8 @@ export type FolderStatus =
 interface FolderScore extends ScoreEntry {
   /** Nom du fichier de la partition dans `partitions/`. */
   folderFile: string;
+  /** Partition corrigée dans l'app : nom de son fichier d'avant corrections. */
+  folderOriginal?: string;
 }
 
 interface Manifest {
@@ -162,8 +164,14 @@ function fileNameOf(entry: ScoreEntry): string {
       .replace(/^-|-$/g, '')
       .slice(0, 50) || 'partition';
   // Un MusicXML compressé importé tel quel garde son extension ; tout le reste est du MusicXML en clair.
-  const extension = entry.source !== 'midi' && entry.fileName.toLowerCase().endsWith('.mxl') ? '.mxl' : '.musicxml';
+  const extension = !entry.corrected && entry.source !== 'midi' && entry.fileName.toLowerCase().endsWith('.mxl') ? '.mxl' : '.musicxml';
   return `${slug}-${entry.id.slice(0, 8)}${extension}`;
+}
+
+/** Extension d'un fichier de partition d'après son contenu : compressé (ZIP, « PK ») ou en clair. */
+async function extensionOf(data: Blob): Promise<'.mxl' | '.musicxml'> {
+  const [first, second] = new Uint8Array(await data.slice(0, 2).arrayBuffer());
+  return first === 0x50 && second === 0x4b ? '.mxl' : '.musicxml';
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -193,17 +201,31 @@ export async function syncNow(): Promise<boolean> {
     const scores: FolderScore[] = [];
     for (const entry of await listSavedScores()) {
       const before = previous.get(entry.id);
-      const folderFile = before?.folderFile ?? fileNameOf(entry);
+      // Un .mxl corrigé devient du MusicXML en clair (et l'inverse en revenant à l'original) : son fichier change de nom.
+      const wanted = fileNameOf(entry);
+      const sameKind = before?.folderFile.endsWith('.mxl') === wanted.endsWith('.mxl');
+      const folderFile = before && sameKind ? before.folderFile : wanted;
       const stamp = entry.fileStamp ?? 'initial';
       if (!before || before.fileStamp !== stamp || !(await exists(directory, folderFile))) {
         const data = await getFile(entry.id);
         if (data) await writeFile(directory, folderFile, data);
       }
-      scores.push({ ...entry, fileStamp: stamp, folderFile });
+      if (before && before.folderFile !== folderFile) await directory.removeEntry(before.folderFile).catch(() => undefined);
+      let folderOriginal: string | undefined;
+      const original = entry.corrected && (before?.folderOriginal ? undefined : await getOriginal(entry.id));
+      if (entry.corrected) {
+        folderOriginal = before?.folderOriginal ?? (original ? folderFile.replace(/\.musicxml$/, `.original${await extensionOf(original)}`) : undefined);
+        if (original && folderOriginal) await writeFile(directory, folderOriginal, original);
+      } else if (before?.folderOriginal) {
+        await directory.removeEntry(before.folderOriginal).catch(() => undefined);
+      }
+      scores.push({ ...entry, fileStamp: stamp, folderFile, folderOriginal });
       previous.delete(entry.id);
     }
     // Partitions supprimées de la bibliothèque : leur fichier quitte le dossier.
-    for (const gone of previous.values()) await directory.removeEntry(gone.folderFile).catch(() => undefined);
+    for (const gone of previous.values()) {
+      for (const name of [gone.folderFile, gone.folderOriginal]) if (name) await directory.removeEntry(name).catch(() => undefined);
+    }
     const pupils = backupPupils();
     for (const [id, log] of Object.entries(pupils.practice)) pupils.practice[id] = mergeLogs(old?.pupils?.practice?.[id] ?? {}, log);
     const manifest: Manifest = { format: FORMAT, version: VERSION, savedAt: new Date().toISOString(), scores,
@@ -244,16 +266,18 @@ export async function loadFromFolder(): Promise<{ added: number; skipped: number
   if (manifest.version > VERSION) throw new Error('dossier écrit par une version plus récente de pianoApp');
   restorePupils(manifest.pupils, manifest.practice);
   const directory = await handle.getDirectoryHandle(SCORES_DIR, { create: true });
+  const read = async (name: string | undefined) => {
+    try {
+      return name ? await (await directory.getFileHandle(name)).getFile() : undefined;
+    } catch {
+      return undefined;
+    }
+  };
   const result = await mergeFromFolder(
-    manifest.scores.map(({ folderFile, ...entry }) => ({
+    manifest.scores.map(({ folderFile, folderOriginal, ...entry }) => ({
       entry,
-      load: async () => {
-        try {
-          return await (await directory.getFileHandle(folderFile)).getFile();
-        } catch {
-          return undefined;
-        }
-      },
+      load: () => read(folderFile),
+      loadOriginal: () => read(folderOriginal),
     })),
   );
   return result;

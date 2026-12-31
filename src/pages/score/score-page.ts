@@ -230,6 +230,13 @@ function toggleFocus(): void {
   closeMenu();
   showToast(on ? 'Mode concentration : F, Échap ou le bouton en haut à droite pour en sortir' : 'Mode concentration terminé');
 }
+// Écran Corriger, à la mesure en cours ; une partition saisie au piano se corrige dans son écran de saisie.
+$('correct').addEventListener('click', async (event) => {
+  event.preventDefault();
+  const saisie = (await getScore(scoreId))?.model;
+  const measure = view.isLoaded ? view.currentMeasure : 1;
+  location.assign(urlOf(saisie ? 'saisie' : 'corriger', { id: scoreId, measures: saisie ? undefined : { from: measure, to: measure } }));
+});
 $('focus-toggle').addEventListener('click', toggleFocus);
 $('focus-exit').addEventListener('click', toggleFocus);
 

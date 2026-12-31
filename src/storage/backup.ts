@@ -1,7 +1,7 @@
 import { MAIN, listPupils, mergePupils, type Pupil } from './pupils';
 import { importLog, loadLog, type PracticeLog } from './practice-log';
 import type { ScoreEntry } from './score-entry';
-import { addScore, findByHash, getFile, getScore, hashOf, listSavedScores } from './library';
+import { addScore, findByHash, getFile, getOriginal, getScore, hashOf, listSavedScores } from './library';
 import { fromBase64, toBase64 } from './base64';
 
 // Sauvegarde : un fichier JSON avec les fiches et les fichiers (en base64).
@@ -13,7 +13,8 @@ interface Backup {
   format: typeof BACKUP_FORMAT;
   version: number;
   exportedAt: string;
-  scores: (ScoreEntry & { file: string })[];
+  /** `original` : fichier d'avant corrections, pour une partition corrigée dans l'app (depuis le 2026-12-31). */
+  scores: (ScoreEntry & { file: string; original?: string })[];
   /** Journal de pratique (temps joué par jour), depuis le 2026-12-23 ; absent des sauvegardes plus anciennes. */
   practice?: PracticeLog;
   /** Élèves et journaux de pratique des autres élèves, depuis le 2026-12-29 (`practice` est celui du premier). */
@@ -45,7 +46,8 @@ export async function exportLibrary(): Promise<{ blob: Blob; count: number }> {
   const scores: Backup['scores'] = [];
   for (const entry of entries) {
     const data = await getFile(entry.id);
-    if (data) scores.push({ ...entry, file: await toBase64(data) });
+    const original = entry.corrected && (await getOriginal(entry.id));
+    if (data) scores.push({ ...entry, file: await toBase64(data), original: original && (await toBase64(original)) });
   }
   const backup: Backup = {
     format: BACKUP_FORMAT,
@@ -75,8 +77,8 @@ export async function restoreLibrary(file: File): Promise<{ added: number; skipp
   if (backup.version > BACKUP_VERSION) throw new Error('sauvegarde faite par une version plus récente de pianoApp');
   const result = { added: 0, skipped: 0, errors: 0 };
   restorePupils(backup.pupils, backup.practice);
-  for (const { file: encoded, ...saved } of backup.scores) {
-    await mergeSaved(saved, async () => fromBase64(encoded), result);
+  for (const { file: encoded, original, ...saved } of backup.scores) {
+    await mergeSaved(saved, async () => fromBase64(encoded), result, async () => (original ? fromBase64(original) : undefined));
   }
   return result;
 }
@@ -87,7 +89,12 @@ type MergeResult = { added: number; skipped: number; errors: number };
  * Ajoute une fiche sauvegardée (sauvegarde JSON ou dossier de l'appareil) si sa partition n'est pas déjà là (même
  * empreinte) ; elle garde son identifiant s'il est libre, avec ses réglages et ses scores.
  */
-async function mergeSaved(saved: Partial<ScoreEntry>, load: () => Promise<Blob | undefined>, result: MergeResult): Promise<void> {
+async function mergeSaved(
+  saved: Partial<ScoreEntry>,
+  load: () => Promise<Blob | undefined>,
+  result: MergeResult,
+  loadOriginal?: () => Promise<Blob | undefined>,
+): Promise<void> {
   try {
     const data = await load();
     if (!data) {
@@ -114,7 +121,7 @@ async function mergeSaved(saved: Partial<ScoreEntry>, load: () => Promise<Blob |
       settings: saved.settings ?? {},
       results: saved.results ?? [],
     } as ScoreEntry;
-    await addScore(entry, data);
+    await addScore(entry, data, await loadOriginal?.());
     result.added++;
   } catch {
     result.errors++;
@@ -123,9 +130,9 @@ async function mergeSaved(saved: Partial<ScoreEntry>, load: () => Promise<Blob |
 
 /** Fusionne les fiches lues dans le dossier de l'appareil (chacune avec de quoi lire son fichier). */
 export async function mergeFromFolder(
-  items: { entry: Partial<ScoreEntry>; load: () => Promise<Blob | undefined> }[],
+  items: { entry: Partial<ScoreEntry>; load: () => Promise<Blob | undefined>; loadOriginal?: () => Promise<Blob | undefined> }[],
 ): Promise<MergeResult> {
   const result = { added: 0, skipped: 0, errors: 0 };
-  for (const item of items) await mergeSaved(item.entry, item.load, result);
+  for (const item of items) await mergeSaved(item.entry, item.load, result, item.loadOriginal);
   return result;
 }

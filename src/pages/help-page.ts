@@ -45,6 +45,7 @@ app.innerHTML = `
       <a href="#commandes">Touches de commande du piano</a>
       <a href="#raccourcis">Raccourcis clavier</a>
       <a href="#saisie">Saisie au piano</a>
+      <a href="#corriger">Corriger une partition</a>
       <a href="#pdf">PDF et impression</a>
       <a href="#accords">Entraînement aux accords</a>
       <a href="#lecture">Lecture de notes</a>
@@ -293,6 +294,19 @@ app.innerHTML = `
     <section id="saisie">
       <h2>Saisie au piano</h2>
       <p>Pour les partitions déjà saisies dans l'app (badge <em>Saisie</em>) : bouton « Saisir » de leur ligne dans la Bibliothèque. On n'en crée plus de nouvelles. Une main à la fois : choisir la durée, jouer la note ou l'accord au piano (l'accord est écrit quand toutes les touches sont relâchées) ou toucher le clavier à l'écran. Pour corriger : sélectionner une note (toucher, ou ◀ ▶) puis la rejouer. Tout est enregistré au fur et à mesure ; ${ic('score', 'Jouer la partition')} l'ouvre dans l'écran Partition.</p>
+    </section>
+
+    <section id="corriger">
+      <h2>Corriger une partition</h2>
+      <p>Dans l'écran Partition, menu ${ic('menu', 'Menu')}, « Corriger la partition » : quelques mesures s'affichent autour de celle en cours. Les partitions saisies au piano s'ouvrent, elles, dans l'écran Saisie.</p>
+      <ul>
+        <li><strong>Changer une note</strong> : la toucher (elle devient orange), puis jouer la bonne au piano ou sur le clavier à l'écran. Le rythme ne change pas ; une note prolongée par une liaison change en entier.</li>
+        <li><strong>Ajouter à l'accord</strong> : bouton allumé, chaque touche jouée s'ajoute à l'accord de la note choisie. Sur un silence, la touche jouée écrit une note à sa place.</li>
+        <li><strong>Supprimer</strong> : retire la note choisie ; seule, elle laisse un silence.</li>
+        <li><strong>♯ ↔ ♭</strong> : même touche, autre écriture (do♯ ou ré♭).</li>
+        <li>${ic('undo', 'Annuler')} et ${ic('redo', 'Rétablir')} ; ${ic('play', 'Écouter')} joue la mesure choisie en boucle.</li>
+      </ul>
+      <p>Tout est enregistré au fur et à mesure. L'original est gardé : « Revenir à l'original » efface toutes les corrections. Une partition corrigée porte le badge <em>Corrigée</em> dans la Bibliothèque. Les reprises ne sont pas dessinées dans l'extrait, mais elles restent dans la partition.</p>
     </section>
 
     <section id="pdf">

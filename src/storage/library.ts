@@ -91,6 +91,50 @@ export async function getFile(id: string): Promise<Blob | undefined> {
   return record?.data;
 }
 
+/** Rangement du fichier d'avant corrections, à côté de celui de la partition : lu seulement au besoin. */
+const originalId = (id: string) => `${id}:original`;
+
+/** Fichier d'une partition corrigée tel qu'il était avant sa première correction. */
+export const getOriginal = (id: string) => getFile(originalId(id));
+
+/** Enregistre une partition corrigée ; son fichier d'avant est mis de côté à la première correction. */
+export async function saveCorrection(id: string, data: Blob, corrected: number[]): Promise<void> {
+  const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
+  const files = tx.objectStore(FILES);
+  const entry = await request(tx.objectStore(SCORES).get(id) as IDBRequest<ScoreEntry | undefined>);
+  if (entry) {
+    if (!(await request(files.getKey(originalId(id))))) {
+      const before = await request(files.get(id) as IDBRequest<FileRecord | undefined>);
+      if (before) files.put({ id: originalId(id), data: before.data } satisfies FileRecord);
+    }
+    entry.corrected = corrected;
+    entry.size = data.size;
+    entry.fileStamp = newStamp();
+    tx.objectStore(SCORES).put(entry);
+    files.put({ id, data } satisfies FileRecord);
+  }
+  await finished(tx);
+  if (entry) libraryChanged();
+}
+
+/** Remet le fichier d'avant corrections. */
+export async function revertCorrection(id: string): Promise<void> {
+  const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
+  const files = tx.objectStore(FILES);
+  const entry = await request(tx.objectStore(SCORES).get(id) as IDBRequest<ScoreEntry | undefined>);
+  const original = await request(files.get(originalId(id)) as IDBRequest<FileRecord | undefined>);
+  if (entry && original) {
+    entry.corrected = undefined;
+    entry.size = original.data.size;
+    entry.fileStamp = newStamp();
+    tx.objectStore(SCORES).put(entry);
+    files.put({ id, data: original.data } satisfies FileRecord);
+    files.delete(originalId(id));
+  }
+  await finished(tx);
+  if (entry && original) libraryChanged();
+}
+
 /** Fiche enregistrée (tous élèves) qui a cette empreinte. */
 export async function findByHash(hash: string): Promise<ScoreEntry | undefined> {
   const tx = (await db()).transaction(SCORES);
@@ -107,11 +151,12 @@ export function libraryChanged(): void {
   void import('./device-folder').then((folder) => folder.scheduleSync()).catch(() => undefined);
 }
 
-export async function addScore(entry: ScoreEntry, data: Blob): Promise<void> {
+export async function addScore(entry: ScoreEntry, data: Blob, original?: Blob): Promise<void> {
   entry.fileStamp ??= newStamp();
   const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
   tx.objectStore(SCORES).put(entry);
   tx.objectStore(FILES).put({ id: entry.id, data } satisfies FileRecord);
+  if (original) tx.objectStore(FILES).put({ id: originalId(entry.id), data: original } satisfies FileRecord);
   await finished(tx);
   libraryChanged();
 }
@@ -146,6 +191,7 @@ export async function saveExerciseScore(key: string, title: string, xml: string,
   const hash = `exercice:${key}`;
   const data = new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' });
   const existing = await findByHash(hash);
+  if (existing?.corrected) return viewOf(existing); // corrigé à la main : pas réécrit
   const entry: ScoreEntry = existing
     ? { ...existing, title, size: data.size, measures, fileStamp: newStamp() }
     : {
@@ -218,7 +264,7 @@ export async function convertMidiEntry(entry: ScoreEntry, options: MidiOptions =
  * Change la levée ou la mesure d'une partition convertie depuis le MIDI : reconversion depuis le MIDI d'origine,
  * fichier remplacé, remarques, fiabilité et nombre de mesures mis à jour ; mesure du curseur et boucle oubliées (les
  * numéros changent). Le titre choisi par l'utilisateur est gardé. Une levée trop longue pour la nouvelle mesure est
- * remise à zéro. `keepPlace` : les barres ne bougent pas, curseur et boucle sont gardés.
+ * remise à zéro. Les corrections faites à la main sont perdues (la page demande avant). `keepPlace` : les barres ne bougent pas, curseur et boucle sont gardés.
  */
 export async function setMidiOptions(id: string, options: MidiOptions, keepPlace = false): Promise<ScoreEntry | undefined> {
   const entry = await getScore(id);
@@ -240,6 +286,8 @@ export async function setMidiOptions(id: string, options: MidiOptions, keepPlace
     current.quality = result.quality;
     current.converter = CONVERTER_VERSION;
     current.measures = result.measures;
+    current.corrected = undefined;
+    tx.objectStore(FILES).delete(originalId(id));
     current.size = data.size;
     current.fileStamp = newStamp();
     for (const settings of keepPlace ? [] : allSettings(current)) {
@@ -289,6 +337,7 @@ export async function deleteScore(id: string): Promise<void> {
   const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
   tx.objectStore(SCORES).delete(id);
   tx.objectStore(FILES).delete(id);
+  tx.objectStore(FILES).delete(originalId(id));
   await finished(tx);
   libraryChanged();
 }
@@ -338,6 +387,7 @@ async function isRewritten(id: string, xml: string): Promise<boolean> {
 export async function correctOldConversions(entries: ScoreEntry[]): Promise<string[]> {
   const corrected: string[] = [];
   for (const entry of entries) {
+    if (entry.corrected) continue; // corrigée à la main : une reconversion effacerait les corrections
     if (!entry.midiData || (entry.converter ?? 1) >= CONVERTER_VERSION) continue;
     const result = await convertMidiEntry(entry);
     if (!result) continue;

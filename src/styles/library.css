@@ -271,6 +271,10 @@ body.dropping .library {
   background: #e0ecff;
   color: var(--link);
 }
+.badge.corrected {
+  background: #dcfce7;
+  color: #166534;
+}
 /* Dossier de la bibliothèque sur l'appareil. */
 .folder-state {
   padding: 0.5rem 0.7rem;

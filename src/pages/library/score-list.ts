@@ -316,6 +316,13 @@ export function setupScoreList(host: ScoreListHost): { render: () => void; fillS
       [badge.textContent, badge.title] = badgeInfo;
       title.append(' ', badge);
     }
+    if (entry.corrected) {
+      const badge = document.createElement('span');
+      badge.className = 'badge corrected';
+      badge.textContent = 'Corrigée';
+      badge.title = `${plural(entry.corrected.length, 'mesure corrigée', 'mesures corrigées')} dans l’app ; l’original est gardé`;
+      title.append(' ', badge);
+    }
     const meta = document.createElement('span');
     meta.className = 'score-meta';
     const best = bestAccuracy(entry);

@@ -1,4 +1,4 @@
-import { ArpeggioType, OpenSheetMusicDisplay, PointF2D, type GraphicalNote, type GraphicalVoiceEntry, type Note } from 'opensheetmusicdisplay';
+import { ArpeggioType, OpenSheetMusicDisplay, PointF2D, type GraphicalNote, type GraphicalVoiceEntry, type MusicSheet, type Note } from 'opensheetmusicdisplay';
 import { DynamicsMap, levelFromName, type DynamicMark, type DynamicTarget, type Hairpin } from './dynamics';
 import { isOnPiano } from '../ui/keyboard';
 
@@ -206,8 +206,8 @@ export class ScoreView {
   private loopRange?: { from: number; to: number };
   /** Passage montré avant d'être choisi, à la place de la boucle. */
   private previewRange?: { from: number; to: number };
-  /** Notes surlignées (saisie) : main et intervalle de temps, en rondes. */
-  private selection?: { hand: Hand; from: number; to: number };
+  /** Notes surlignées : une main et un intervalle de temps, en rondes (saisie), ou des notes précises (correction). */
+  private selection?: { hand: Hand; from: number; to: number } | Set<Note>;
   /** Nuances de la partition chargée, lues au premier besoin. */
   private dynamicsMap?: DynamicsMap;
   private readonly container: HTMLElement;
@@ -221,10 +221,13 @@ export class ScoreView {
   private frameHeight = 0;
   private sheetTop = 0;
 
-  /** `compact` : sans titre, compositeur ni curseur (accord isolé du mode entraînement). */
+  /**
+   * `compact` : sans titre, compositeur ni curseur (accord isolé du mode entraînement) ; `onSheet` : partition lue,
+   * pas encore dessinée (écran Corriger).
+   */
   constructor(
     container: HTMLElement,
-    private readonly options: { compact?: boolean } = {},
+    private readonly options: { compact?: boolean; onSheet?: (sheet: MusicSheet) => void } = {},
   ) {
     const full = !options.compact;
     // OSMD fait sa page aussi large que son conteneur, barre de défilement verticale comprise : dans le cadre qui
@@ -281,6 +284,7 @@ export class ScoreView {
     this.loopRange = undefined; // une boucle ne vaut que pour la partition où elle a été posée
     const t0 = performance.now();
     await this.osmd.load(content, title);
+    this.options.onSheet?.(this.osmd.Sheet);
     const t1 = performance.now();
     const rules = this.osmd.EngravingRules;
     rules.StretchLastSystemLine = false;
@@ -706,7 +710,7 @@ export class ScoreView {
    * Note (ou silence) dessinée sous un point de l'écran, par exemple un toucher : sa main et son instant de début
    * (en rondes). Rien si le point est loin de toute note.
    */
-  noteAt(clientX: number, clientY: number): { hand: Hand; time: number } | undefined {
+  noteAt(clientX: number, clientY: number): { hand: Hand; time: number; note: Note } | undefined {
     const sheet = this.osmd.GraphicSheet;
     if (!this.loaded || !sheet) return undefined;
     const point = sheet.svgToOsmd(sheet.domToSvg(new PointF2D(clientX, clientY)));
@@ -728,7 +732,7 @@ export class ScoreView {
       }
     }
     if (!nearest?.sourceNote) return undefined;
-    return { hand: handOfDrawn(nearest) ?? 'right', time: nearest.sourceNote.getAbsoluteTimestamp().RealValue };
+    return { hand: handOfDrawn(nearest) ?? 'right', time: nearest.sourceNote.getAbsoluteTimestamp().RealValue, note: nearest.sourceNote };
   }
 
   /**
@@ -758,8 +762,8 @@ export class ScoreView {
     return nearest;
   }
 
-  /** Surligne les notes et silences d'une main entre deux instants (en rondes) ; sans argument, efface. */
-  setSelection(selection?: { hand: Hand; from: number; to: number }): void {
+  /** Surligne les notes et silences d'une main entre deux instants (en rondes), ou des notes précises ; sans argument, efface. */
+  setSelection(selection?: { hand: Hand; from: number; to: number } | Set<Note>): void {
     this.selection = selection;
     if (this.loaded) this.paintSelection();
   }
@@ -770,11 +774,18 @@ export class ScoreView {
     if (!selection) return;
     for (const voiceEntry of this.drawnVoiceEntries()) {
       const first = voiceEntry.notes[0];
-      if (!first || handOfDrawn(first) !== selection.hand) continue;
-      const time = first.sourceNote.getAbsoluteTimestamp().RealValue;
-      if (time < selection.from - 1e-6 || time >= selection.to - 1e-6) continue;
+      if (!first) continue;
+      const chosen = selection instanceof Set ? selection : undefined;
+      if (chosen) {
+        if (!voiceEntry.notes.some(({ sourceNote }) => chosen.has(sourceNote))) continue;
+      } else if (!(selection instanceof Set)) {
+        if (handOfDrawn(first) !== selection.hand) continue;
+        const time = first.sourceNote.getAbsoluteTimestamp().RealValue;
+        if (time < selection.from - 1e-6 || time >= selection.to - 1e-6) continue;
+      }
       const heads = noteheadsOf(voiceEntry.notes);
       for (const graphicalNote of voiceEntry.notes as DrawnNote[]) {
+        if (chosen && !chosen.has(graphicalNote.sourceNote)) continue;
         const element = graphicalNote.sourceNote.isRest() ? graphicalNote.getSVGGElement?.() : heads.get(graphicalNote);
         element?.classList.add('note-selected');
       }

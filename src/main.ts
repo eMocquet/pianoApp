@@ -10,6 +10,7 @@ const LOADERS: Record<View, () => Promise<unknown>> = {
   bibliotheque: () => import('./pages/library/library-page'),
   partition: () => import('./pages/score/score-page'),
   saisie: () => import('./pages/editor-page'),
+  corriger: () => import('./pages/correct-page'),
   impression: () => import('./pages/print-page'),
   aide: () => import('./pages/help-page'),
   entrainement: () => import('./pages/training-page'),

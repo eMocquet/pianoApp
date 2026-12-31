@@ -157,6 +157,8 @@ export interface ScoreEntry {
   quality?: ConversionQuality;
   /** État posé à la main, prioritaire sur la fiabilité calculée : relue (et corrigée), ou à relire. */
   review?: 'relue' | 'a-relire';
+  /** Corrigée dans l'app (écran Corriger) : rangs des mesures touchées ; le fichier d'avant est gardé à part (`getOriginal`). */
+  corrected?: number[];
   size: number;
   /** Change à chaque réécriture du fichier de la partition : dit au dossier de l'appareil quels fichiers recopier. */
   fileStamp?: string;
