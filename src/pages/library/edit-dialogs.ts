@@ -152,7 +152,7 @@ export function setupEditDialogs(
   function confirmDelete(entry: ScoreEntry): void {
     deleting = entry;
     const results = entry.results.length ? `, ses réglages et ses ${plural(entry.results.length, 'score')}` : ' et ses réglages';
-    $('confirm-text').textContent = `« ${entry.title} »${results} seront effacés de la tablette${listPupils().length > 1 ? ', pour tous les élèves' : ''}.`;
+    $('confirm-text').textContent = `« ${entry.title} »${results} seront effacés de la bibliothèque, ici et sur les appareils synchronisés${listPupils().length > 1 ? ', pour tous les élèves' : ''}.`;
     confirmDialog.returnValue = '';
     confirmDialog.showModal();
   }

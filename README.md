@@ -44,7 +44,12 @@ Un MIDI ne contient ni l'écriture ni les mains : la partition est devinée (`sr
 
 - **Base** (IndexedDB `pianoApp`) : magasin `scores` (fiches) et magasin `files` (partitions), pour lister sans charger les fichiers. L'app demande à Chrome de protéger ce stockage, sinon il peut l'effacer.
 - **Sauvegarde** : un fichier JSON avec tout, élèves et suivi de pratique compris. La restauration ajoute ce qui manque et n'écrase rien.
-- **Dossier de l'appareil** (`device-folder.ts`, si Chrome le permet) : copie tenue à jour, un fichier par partition et `bibliotheque.json` pour les fiches.
+- **Dossier de l'appareil** (`device-folder.ts`, si Chrome le permet ; Brave le bloque) : copie tenue à jour, un fichier par version de partition (`partitions/`) et les fiches de chaque appareil (`appareils/<appareil>.json`).
+- **Synchronisation PC ↔ tablette** (`sync-merge.ts`) : Syncthing garde les deux dossiers identiques, l'app réunit les fiches.
+  - Chaque appareil n'écrit que son fichier et lit ceux des autres, seulement depuis la Bibliothèque. Hors d'elle, la publication attend que l'app passe en arrière-plan : rien pendant le jeu.
+  - Passages réunis et temps de pratique additionné. Pour chaque champ et pour les réglages, le changement le plus récent gagne ; le zoom reste local.
+  - Partition corrigée des deux côtés : l'app demande laquelle garder. Une suppression est transmise, sauf si la partition a servi ailleurs depuis.
+  - Les heures sont comparées : les horloges des appareils doivent être justes. Deux élèves créés séparément sous le même nom restent deux élèves.
 - **Élèves** (`pupils.ts`) : partitions communes ; scores, réglages, routine et suivi propres à chacun. Le premier élève garde les données d'origine ; les autres ont des clés suffixées par `@<identifiant>` et le champ `pupils` des fiches. **Nouvelle préférence** : passer par `pupilStorage`, sauf si elle concerne l'appareil.
 
 ### Écran Partition

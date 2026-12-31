@@ -121,16 +121,19 @@ export const libraryTemplate = () => `
       <h2 id="folder-heading">Dossier de la bibliothèque sur l'appareil</h2>
       <p>
         Les partitions sont gardées dans un dossier de l'appareil que tu choisis (par exemple Documents/pianoApp) :
-        un fichier MusicXML par partition, dans <code>partitions/</code>, et toutes les fiches (titre, œuvre, réglages,
-        scores) dans <code>bibliotheque.json</code>. L'app y recopie chaque modification. Si Chrome efface ses
-        données, relier de nouveau ce dossier recharge toute la bibliothèque.
+        un fichier MusicXML par partition, et les fiches (titre, œuvre, réglages, scores). L'app y recopie les
+        modifications. Si Chrome efface ses données, relier de nouveau ce dossier recharge toute la bibliothèque.
+      </p>
+      <p>
+        Pour la même bibliothèque sur le PC et la tablette : garder leurs deux dossiers identiques avec Syncthing. L'app
+        réunit les deux à l'ouverture de la Bibliothèque, ou avec « Synchroniser ».
       </p>
       <p id="folder-state" class="folder-state"></p>
+      <p id="folder-devices" hidden></p>
       <div class="folder-actions">
         <button id="folder-choose" type="button" class="primary">Choisir un dossier…</button>
         <button id="folder-reconnect" type="button" class="primary">Reprendre l'accès</button>
-        <button id="folder-sync" type="button">Recopier maintenant</button>
-        <button id="folder-load" type="button">Recharger depuis le dossier</button>
+        <button id="folder-sync" type="button">Synchroniser</button>
         <button id="folder-forget" type="button">Ne plus utiliser</button>
       </div>
       <div class="dialog-actions">
@@ -227,6 +230,19 @@ export const libraryTemplate = () => `
       <div id="midi-details"></div>
       <div class="dialog-actions">
         <button value="ok" type="submit" class="primary">Compris</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="conflict" class="edit-dialog" aria-labelledby="conflict-heading">
+    <form method="dialog">
+      <h2 id="conflict-heading">Quelle version garder ?</h2>
+      <p id="conflict-text"></p>
+      <p id="conflict-mine"></p>
+      <p id="conflict-theirs"></p>
+      <div class="dialog-actions">
+        <button value="" type="submit">Plus tard</button>
+        <button value="mine" type="submit">Garder celle d'ici</button>
+        <button value="theirs" type="submit">Prendre l'autre</button>
       </div>
     </form>
   </dialog>

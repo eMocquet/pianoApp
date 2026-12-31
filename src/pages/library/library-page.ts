@@ -106,8 +106,6 @@ setupImport({ shelf: () => shelf, showMessage, refresh, conversionChanged: dialo
 const backup = setupBackup({
   showMessage,
   refresh,
-  count: () => entries.length,
-  hasUserScores: () => entries.some((entry) => !SAMPLES.some((sample) => sample.file === entry.fileName)),
 });
 
 async function refresh(): Promise<void> {

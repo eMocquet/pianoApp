@@ -28,7 +28,7 @@ export function listPupils(): Pupil[] {
   return [saved.find(({ id }) => id === MAIN) ?? { id: MAIN, name: DEFAULT_NAME }, ...saved.filter(({ id }) => id !== MAIN)];
 }
 
-const savePupils = (pupils: Pupil[]) => localStorage.setItem(LIST_KEY, JSON.stringify(pupils));
+export const savePupils = (pupils: Pupil[]) => localStorage.setItem(LIST_KEY, JSON.stringify(pupils));
 
 function chosenPupil(): string {
   const id = localStorage.getItem(CURRENT_KEY) ?? MAIN;

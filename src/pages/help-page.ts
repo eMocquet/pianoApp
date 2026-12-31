@@ -145,11 +145,20 @@ app.innerHTML = `
       <p>La bibliothèque vit dans la mémoire du navigateur, que Chrome peut effacer s'il manque de place. Deux façons de la mettre à l'abri :</p>
       <h3>Dossier de l'appareil (menu ${ic('folder', 'Partitions')} › ${ic('storage', 'Dossier de l’appareil…')})</h3>
       <ul>
-        <li>« Choisir un dossier… » (par exemple Documents/pianoApp) : l'app y écrit un fichier MusicXML par partition (<code>partitions/</code>) et toutes les fiches (<code>bibliotheque.json</code> : titres, œuvres, réglages, scores…).</li>
-        <li>Chaque modification y est recopiée toute seule, une seconde après.</li>
-        <li>Si Chrome a effacé ses données, la bibliothèque est rechargée depuis le dossier à l'ouverture (ou « Recharger depuis le dossier »).</li>
+        <li>« Choisir un dossier… » (par exemple Documents/pianoApp) : l'app y écrit un fichier MusicXML par partition (<code>partitions/</code>) et les fiches de l'appareil (<code>appareils/</code> : titres, œuvres, réglages, scores…).</li>
+        <li>Chaque modification y est recopiée toute seule : une seconde après dans la Bibliothèque ; sur les autres écrans, en revenant à la Bibliothèque ou en quittant l'app, pour ne pas gêner le jeu.</li>
+        <li>Si Chrome a effacé ses données, la bibliothèque est rechargée en reliant de nouveau le dossier.</li>
         <li>Après un redémarrage, Chrome peut redemander l'autorisation : « Reprendre l'accès » (fenêtre du dossier ou bas de l'écran).</li>
-        <li>Si la fenêtre dit que le navigateur ne sait pas écrire dans un dossier (certaines versions de Chrome sur Android), utiliser l'export.</li>
+        <li>Si la fenêtre dit que le navigateur ne sait pas écrire dans un dossier (certaines versions de Chrome sur Android), utiliser l'export. Sur PC, Brave bloque cet accès ; Chrome et Chromium le permettent.</li>
+      </ul>
+      <h3>Même bibliothèque sur le PC et la tablette</h3>
+      <ul>
+        <li>Garder les dossiers des deux appareils identiques avec Syncthing (PC) et Syncthing-Fork (tablette), puis relier dans pianoApp le dossier de chaque appareil.</li>
+        <li>La Bibliothèque reprend ce que l'autre appareil a changé à son ouverture, en y revenant, ou avec « Synchroniser » (bas de l'écran). Rien n'est relu pendant qu'on joue.</li>
+        <li>Les scores et le temps de pratique des deux appareils sont réunis. Pour le reste (titre, réglages…), le changement le plus récent est gardé ; le zoom reste propre à chaque écran.</li>
+        <li>Une partition supprimée l'est partout, sauf si elle a servi sur l'autre appareil depuis.</li>
+        <li>Une partition corrigée des deux côtés : l'app demande quelle version garder.</li>
+        <li>« Pas encore arrivée » : Syncthing n'a pas fini de copier ; synchroniser de nouveau un peu plus tard.</li>
       </ul>
       <h3>Fichier de sauvegarde (${ic('exportFile', 'Exporter')}, ${ic('restore', 'Restaurer')})</h3>
       <p>${ic('exportFile', 'Exporter')} télécharge <code>pianoapp-bibliotheque-AAAA-MM-JJ.json</code> avec toutes les partitions, réglages et scores. ${ic('restore', 'Restaurer')} ajoute les partitions d'une sauvegarde qui manquent, sans rien écraser.</p>

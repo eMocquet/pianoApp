@@ -342,6 +342,39 @@ export async function deleteScore(id: string): Promise<void> {
   libraryChanged();
 }
 
+/**
+ * Écriture venue d'un autre appareil (dossier partagé) : `change` reçoit la fiche enregistrée (tous élèves) et rend la
+ * nouvelle, ou undefined pour supprimer la partition. Un nouvel identifiant déplace ses fichiers. `files` remplace la
+ * partition et son original. Ne relance pas la recopie dans le dossier : c'est elle qui appelle.
+ */
+export async function writeSynced(
+  id: string,
+  change: (saved: ScoreEntry | undefined) => ScoreEntry | undefined,
+  files?: { data: Blob; original?: Blob },
+): Promise<ScoreEntry | undefined> {
+  const tx = (await db()).transaction([SCORES, FILES], 'readwrite');
+  const scores = tx.objectStore(SCORES);
+  const store = tx.objectStore(FILES);
+  const entry = change(await request(scores.get(id) as IDBRequest<ScoreEntry | undefined>));
+  const target = entry?.id ?? id;
+  if (!entry || target !== id) {
+    for (const [from, to] of [[id, target], [originalId(id), originalId(target)]]) {
+      const record = entry && (await request(store.get(from) as IDBRequest<FileRecord | undefined>));
+      if (record) store.put({ id: to, data: record.data } satisfies FileRecord);
+      store.delete(from);
+    }
+    scores.delete(id);
+  }
+  if (entry) scores.put(entry);
+  if (entry && files) {
+    store.put({ id: target, data: files.data } satisfies FileRecord);
+    if (files.original) store.put({ id: originalId(target), data: files.original } satisfies FileRecord);
+    else store.delete(originalId(target));
+  }
+  await finished(tx);
+  return entry;
+}
+
 export async function hashOf(data: Blob): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', await data.arrayBuffer());
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');

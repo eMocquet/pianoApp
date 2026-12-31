@@ -127,12 +127,3 @@ async function mergeSaved(
     result.errors++;
   }
 }
-
-/** Fusionne les fiches lues dans le dossier de l'appareil (chacune avec de quoi lire son fichier). */
-export async function mergeFromFolder(
-  items: { entry: Partial<ScoreEntry>; load: () => Promise<Blob | undefined>; loadOriginal?: () => Promise<Blob | undefined> }[],
-): Promise<MergeResult> {
-  const result = { added: 0, skipped: 0, errors: 0 };
-  for (const item of items) await mergeSaved(item.entry, item.load, result, item.loadOriginal);
-  return result;
-}
