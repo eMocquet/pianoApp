@@ -127,7 +127,7 @@ Les scripts de `tools/` sont gardés en local, hors de git. Toujours relire le r
 | Source | Moyen | Fiabilité |
 |---|---|---|
 | PDF exporté par MuseScore (`pdfinfo` : « Creator: MuseScore… ») | `python3 tools/musescore-pdf-musicxml.py indications.json partition.pdf sortie.musicxml` | très bonne ; reprises, pédale et césures à ajouter |
-| Pages SVG de MuseScore | `python3 tools/musescore-svg-musicxml.py indications.json sortie.musicxml score_0.svg score_1.svg …` | très bonne ; une seule armure |
+| Pages SVG de MuseScore | `python3 tools/musescore-svg-musicxml.py indications.json sortie.musicxml score_0.svg score_1.svg …` | très bonne ; une seule armure ; 8va à donner dans les indications |
 | LilyPond (Mutopia) | `python3 tools/lilypond-musicxml.py SOURCE.ly SORTIE.musicxml --titre T --compositeur C --source S --mouvement M --tempo N` | bonne ; comparer au MIDI de Mutopia |
 | Autre PDF ou image | Audiveris, puis correction dans MuseScore | 90 à 100 % des notes sur une gravure nette ; relire armure, 8va, clés, reprises et premières mesures |
 | MIDI | import direct dans l'app | partition devinée |
